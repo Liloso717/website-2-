@@ -169,7 +169,8 @@ export function buildFrontRooms(): FrontRoomsHandle {
     bottle.userData.navPassable = true;
     group.add(bottle);
   });
-  plant(5.22, U, 0.25, 1.1);
+  // Relocated beside the back bio credenza so the VIP Members Lounge east wing stays clear
+  plant(0.92, U, -3.32, 1.0);
 
   // ---------- steel beams under both ceilings ----------
   const steel = (y: number, to: THREE.Group, from = -0.48) => {

@@ -47,6 +47,7 @@ export type CameraPreset =
   | 'lockers'
   | 'upstairs'
   | 'loft-corner'
+  | 'vip-lounge'
   | 'studio'
   | 'bedroom'
   | 'bio'
@@ -93,7 +94,7 @@ export type ShowroomPovMode = 'third-person' | 'second-person' | 'first-person';
 export type VillaView = 'behind' | 'facing' | 'eyes' | 'house';
 
 /** Rooms Biggs can be sent to, and the two things on his wall */
-export type VillaPlace = 'shop' | 'studio' | 'garage' | 'loft' | 'museum' | 'yard' | 'front' | 'roof' | 'ledge' | 'closet' | 'calendar' | 'map';
+export type VillaPlace = 'shop' | 'studio' | 'garage' | 'loft' | 'vip' | 'museum' | 'yard' | 'front' | 'roof' | 'ledge' | 'closet' | 'calendar' | 'map';
 
 export type VillaFloor = 'upstairs' | 'downstairs' | 'stairs';
 

@@ -94,17 +94,17 @@ const own = (act: SeatAct, floor: NavFloor, label: string, x: number, z: number,
   act,
 });
 
-/** He gets to it round the end of the coffee table */
+/** VIP Members Lounge banquette seats in Biggs's 2F loft */
 export const LOFT_SOFA: Seat = {
   floor: 'upstairs',
-  label: 'Sit on the sofa',
-  x: 2.95,
-  z: -0.74,
-  top: UP + 0.42,
+  label: 'Sit in the VIP booth',
+  x: 3.12,
+  z: -0.96,
+  top: UP + 0.45,
   yaw: 0,
-  from: { x: 2.5, z: -0.2 },
+  from: { x: 2.68, z: -0.2 },
   clip: 'lounge',
-  doing: 'Chilling on the loft sofa',
+  doing: 'Chilling in the WClub VIP Lounge',
   openBack: true,
 };
 
@@ -139,7 +139,14 @@ export const SEATS: Seat[] = [
   // Clear of the globe one way, and the lamp over the pool table the other
   ...[5.55, 6.15, 6.75].map((z) => stool('upstairs', 0.72, z, UP + 0.755, LEFT, 'At the bar', [-1, 1])),
   LOFT_SOFA,
-  { ...LOFT_SOFA, x: 3.85, from: { x: 4.2, z: -0.2 } },
+  { ...LOFT_SOFA, x: 4.02, from: { x: 3.85, z: 0.42 } },
+  {
+    ...LOFT_SOFA,
+    x: 4.66,
+    z: -0.24,
+    yaw: LEFT,
+    from: { x: 4.18, z: 0.35 },
+  },
   {
     floor: 'upstairs',
     label: 'Sit on the bed',

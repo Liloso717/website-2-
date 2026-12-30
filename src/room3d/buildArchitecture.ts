@@ -36,6 +36,7 @@ import { buildJewelry, type JewelryHandle } from './buildJewelry';
 import type { MirrorSpec } from './mirrors';
 import { createEpoxyFloorBacking, createEpoxyTigerFloor, createEpoxyTigerWall, createMarbleFloors, createSolidTigerEpoxyFloor } from './marble';
 import { buildWallpaper } from './wallpaper';
+import { buildVipLounge, type VipLoungeHandle } from './buildVipLounge';
 import { createVideoCovers } from './videoCovers';
 import { createVideoReel, type VideoReelHandle } from './videoReel';
 
@@ -44,6 +45,7 @@ export interface InteractiveZoneHit {
     | 'work'
     | 'window'
     | 'lounge'
+    | 'vip'
     | 'sleep'
     | 'showroom'
     | 'lookbook'
@@ -125,6 +127,7 @@ export interface VillaArchitectureHandle {
   adSpaces: AdSpacesHandle;
   entryHall: EntryHallHandle;
   closet: ClosetHandle;
+  vipLounge: VipLoungeHandle;
   bitcoinBoard: BitcoinBoardHandle;
   mailbox: MailboxHandle;
   /** Mike's four house mirrors: showroom, UGC studio wall, walk-in closet, bed ceiling */
@@ -1501,30 +1504,18 @@ around({ x0: -0.39, x1: 5.8, z0: -3.76, z1: 1.8 + DEEPER }, STAIRWELL)
   haloPendant.add(wire, ringBody, ringGlow);
   cutawayRoofGroup.add(haloPendant);
 
-  // 7B. Cozy Modern Linen Sofa + Plush Rug + Low Travertine Coffee Table (Center-Back)
-  const loungeGroup = new THREE.Group();
-  loungeGroup.position.set(3.4, 3.6, -0.88);
-  const sofaMat = new THREE.MeshStandardMaterial({ color: 0xf1ece3, roughness: 0.9 });
-  const tealPillowMat = new THREE.MeshStandardMaterial({ color: 0x1ea99f, roughness: 0.85 });
-  const rustPillowMat = new THREE.MeshStandardMaterial({ color: 0xc25d42, roughness: 0.85 });
-  loungeGroup.add(
-    // Sofa base & cushions
-    shadowBox(1.88, 0.24, 0.82, walnutMat, 0, 0.14, 0),
-    shadowBox(0.86, 0.16, 0.72, sofaMat, -0.44, 0.34, 0.03),
-    shadowBox(0.86, 0.16, 0.72, sofaMat, 0.44, 0.34, 0.03),
-    shadowBox(1.88, 0.52, 0.18, sofaMat, 0, 0.52, -0.34),
-    shadowBox(0.18, 0.42, 0.82, sofaMat, -0.88, 0.42, 0),
-    shadowBox(0.18, 0.42, 0.82, sofaMat, 0.88, 0.42, 0),
-    // Accent pillows
-    shadowBox(0.32, 0.28, 0.11, tealPillowMat, -0.62, 0.54, -0.18),
-    shadowBox(0.3, 0.26, 0.11, rustPillowMat, 0.64, 0.53, -0.18),
-    // Low sculptural travertine coffee table
-    shadowBox(1.02, 0.06, 0.52, concreteLightMat, 0, 0.32, 0.92),
-    shadowBox(0.2, 0.28, 0.24, concreteMidMat, -0.28, 0.15, 0.92),
-    shadowBox(0.2, 0.28, 0.24, concreteMidMat, 0.28, 0.15, 0.92)
-  );
-  tagInteractable(loungeGroup, { action: 'lounge', label: 'Loft Sofa Lounge' }, interactables);
-  group.add(loungeGroup);
+  // 7B. WClub VIP Members Lounge (matching Biggs's room see-through teal epoxy tiger floor & walls)
+  const vipLounge = buildVipLounge({
+    gold: brushedGoldMat,
+    walnut: walnutMat,
+    chrome: chromeMat,
+    black: mullionMat,
+    glow: warmGlowMat,
+  });
+  emissiveWarmMaterials.push(...vipLounge.glowMaterials);
+  tagInteractable(vipLounge.interactable, { action: 'vip', label: 'WClub VIP Members Lounge' }, interactables);
+  group.add(vipLounge.group);
+  cutawayRoofGroup.add(vipLounge.overhead);
 
   // 7C. Minimalist Platform Loft Bed (Back-Right Sleeping Alcove, x = 4.52, z = -2.62)
   const bedGroup = new THREE.Group();
@@ -1783,8 +1774,10 @@ around({ x0: -0.39, x1: 5.8, z0: -3.76, z1: 1.8 + DEEPER }, STAIRWELL)
   contact.under(mannequin, FLOOR_1, 0.5);
   contact.under(rackGroup, FLOOR_1, 0.3);
   contact.patch(ficus.position.x, ficus.position.z, 0.55, 0.55, FLOOR_1, 0.55);
-  contact.patch(3.4, -0.88, 1.95, 0.9, FLOOR_2, 0.6); // sofa
-  contact.patch(3.4, 0.04, 1.05, 0.55, FLOOR_2, 0.42); // coffee table
+  contact.patch(3.72, -0.46, 2.98, 1.94, FLOOR_2, 0.36); // VIP lounge dais perimeter
+  contact.patch(3.8, -1.04, 2.28, 0.72, FLOOR_2 + 0.036, 0.56); // VIP north banquette
+  contact.patch(4.78, -0.32, 0.66, 1.18, FLOOR_2 + 0.036, 0.52); // VIP east return banquette
+  contact.patch(3.56, -0.18, 1.08, 0.54, FLOOR_2 + 0.036, 0.44); // VIP bottle-service table
   contact.under(deskGroup, FLOOR_2, 0.42);
   contact.under(execChair, FLOOR_2, 0.45);
   contact.patch(4.52, -2.62, 1.85, 2.0, FLOOR_2, 0.62); // bed
@@ -1794,7 +1787,7 @@ around({ x0: -0.39, x1: 5.8, z0: -3.76, z1: 1.8 + DEEPER }, STAIRWELL)
   contact.alongWall(3.3, -3.6, 4.9, FLOOR_2);
   group.add(contact.group);
 
-  standIn('loft', ...velvetChair.children, ...deskShapes, ...execChair.children, ...loungeGroup.children, ...bedShapes);
+  standIn('loft', ...velvetChair.children, ...deskShapes, ...execChair.children, ...bedShapes);
 
   return {
     group,
@@ -1808,7 +1801,7 @@ around({ x0: -0.39, x1: 5.8, z0: -3.76, z1: 1.8 + DEEPER }, STAIRWELL)
     monitorMat,
     interactables,
     merchRack,
-    obstacles: [workTable, ficus, globe.footprint, ...frontRooms.obstacles, ...closet.obstacles, ...museum.obstacles, library.group, ...studio.obstacles],
+    obstacles: [workTable, ficus, globe.footprint, ...frontRooms.obstacles, ...closet.obstacles, ...vipLounge.obstacles, ...museum.obstacles, library.group, ...studio.obstacles],
     bookingFolder,
     bioWall,
     scheduleWall,
@@ -1827,6 +1820,7 @@ around({ x0: -0.39, x1: 5.8, z0: -3.76, z1: 1.8 + DEEPER }, STAIRWELL)
     jewelry,
     adSpaces,
     closet,
+    vipLounge,
     entryHall,
     bitcoinBoard,
     mailbox,

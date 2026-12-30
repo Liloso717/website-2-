@@ -8,36 +8,30 @@ import { Joiner, place, seeded, tint } from '../squads/shapes';
 import { createEpoxyFloorBacking, createEpoxyTigerWall } from './marble';
 
 /**
- * The fish tank in the house, built into the wall and floor at the
- * staircase up to the roof (Mike: "Tank only at the staircase", "build in
- * the wall and floor", "fish can swim in the whole rectangle").
+ * The fish tank in the house, built into the wall, ceiling and floor at the
+ * staircase up to the roof and expanded into a seamless 360° wall-to-wall
+ * wrap across both sides of the loft and into the museum wall aquarium
+ * (Mike: "connect the fishtank from staircase to wall its a 360 fishtank
+ * wall to wall .just expand the tank to the wall both sides").
  *
- * One flat, wide, big rectangular tank on the left wall wrapped along the climb in an
- * L/diagonal: a low segment at the bottom-left (the foot of the steps),
- * rising diagonally with the stairs, then extending right along the top
- * past the head of the climb. The outline below is that one connected
- * volume — there are no other tanks, no room tanks and no water channels
- * anywhere else. Rooms see this tank through glass sections cut into the
- * walls and floors between them and the staircase (see buildArchitecture
- * and buildUgcStudio); the water itself never leaves the staircase.
+ * One continuous connected volume: the main staircase volume (low segment,
+ * diagonal climb, top segment under the see-through rooftop deck), full-height
+ * sloped stair walls meeting the sloped stair ceiling overhead with no gap,
+ * under-stair water, west-wall arms + doorway lintels + overhead/under-floor
+ * channels connecting straight into the museum wall aquarium, under-floor and
+ * overhead wall-to-wall runs across Biggs's loft, north back-wall upper bridge
+ * + ceiling tie, full east-wall expansion wrapping the untouched Live Calendar
+ * and Tour Map, closet doorway frame, and south front-wall upper valance.
  *
- * Built in, flush: the house wall design wraps the tank's outline as a
- * frame band proud of the glass on both faces, its base is sunk into the
- * loft floor with a glass floor section under and beside it (the showroom
- * below sees the fish through its ceiling), and its top is sunk into the
- * roof slab with a walk-on glass floor section over it (the rooftop and
- * hydration bar see the fish through the deck). Inside the tank, the bed
- * and lining are the house teal epoxy swirl pour matching the floors and
- * walls — with NO tiger print inside the tank.
+ * Built in, frameless: clear teal glass, soft blue glow edge, teal epoxy swirl
+ * pour lining (`createEpoxyFloorBacking(true)`) inside with NO tiger print
+ * inside, NO gold, and NO steel bars.
  *
- * Fish swim the WHOLE rectangle: every fish steers between waypoints in
- * the low, diagonal and top segments across the full length, width and
- * height of the one interior volume, never confined to a section or shell.
- * The straw over the steps is a dry thin-glass canopy with polished glow edges — tunnel feel, no second water volume.
- *
- * Phone-light: reef and coral are one merged mesh, fish, bubbles and food
- * are one instanced mesh each, shared with nothing else, and they only
- * move while drawn and near. No extra render passes.
+ * Fish swim the WHOLE 360° connected tank: one single InstancedMesh (`fishMesh`)
+ * steers continuously through every run, stair wall, museum channel, ceiling
+ * bridge, and under-floor channel. Phone-light: reef and coral are merged
+ * meshes, fish/bubbles/food are one instanced mesh each, and they only animate
+ * while drawn and near. No extra render passes or extra PointLights.
  */
 
 /** The tank's wide footprint and full extent, in house metres. Mike widened
@@ -48,7 +42,7 @@ import { createEpoxyFloorBacking, createEpoxyTigerWall } from './marble';
 export const AQUARIUM = { x0: 0.63, x1: 1.72, z0: -0.95, z1: 3.95, y0: 3.62, y1: 6.92 };
 
 /**
- * The one tank's outline in the z-y plane (z along the house, y up):
+ * The main staircase tank's outline in the z-y plane (z along the house, y up):
  * low bottom-left segment, diagonal rising with the climb, long segment
  * extending right at the top. Bottom edge sits in the loft floor (3.62),
  * top edge in the roof slab (6.92).
@@ -64,7 +58,7 @@ export const AQUARIUM_OUTLINE: [number, number][] = [
   [1.87, 3.62], // diagonal back down to the floor
 ];
 
-/** Is (z, y) inside the one tank, at least `margin` from every edge? */
+/** Is (z, y) inside the main staircase outline, at least `margin` from every edge? */
 export function insideAquarium(z: number, y: number, margin = 0): boolean {
   let inside = false;
   const pts = AQUARIUM_OUTLINE;
@@ -84,17 +78,14 @@ export function insideAquarium(z: number, y: number, margin = 0): boolean {
 }
 
 /**
- * Mike extended the ONE tank: "the ceiling going up stairs and the right
- * wall where the live calendar and tour map was and carved in doorway".
- * Still one connected volume, in three carved-in runs off the staircase
- * tank: a sloped ceiling slab over the lower climb, a flat ceiling arm
- * east across Biggs's room to the right wall, a frame carved round the
- * Live Calendar and tour map on that wall (they stay exactly where AI
- * Studio put them, untouched and readable inside the frame opening — no
- * glass over them), then on over the closet wall to a frame carved round
- * the closet doorway beside the map, opening left completely clear.
- * Every run is frameless clear teal glass, no gold, no steel, no tiger
- * print inside; fish swim the whole connected tank, every run included.
+ * All carved-in rectangular runs extending the ONE staircase tank into a
+ * complete 360° wall-to-wall perimeter (west wall + museum aquarium bridges,
+ * overhead ceiling + under-floor runs wall-to-wall both sides, north back-wall
+ * upper bridge + ceiling tie, full east wall wrapping the untouched Live
+ * Calendar & Tour Map opening, closet doorway frame, and south front valance).
+ * Every doorway (LANDING_WAY, LANDING_DOORWAY, CLOSET) and the Live Calendar /
+ * Tour Map opening stay 100% clear. Frameless clear teal glass, soft blue glow
+ * edge, teal epoxy swirl pour lining, no gold, no steel, no tiger print inside.
  */
 export interface TankBox {
   name: string;
@@ -110,7 +101,12 @@ export const TANK_RUNS: TankBox[] = [
   { name: 'tank riser at the stair foot', x0: 0.3, x1: 0.85, y0: 4.55, y1: 6.62, z0: 3.55, z1: 3.98 },
   // Flat ceiling arm east across the room, out of the main tank's top
   { name: 'tank ceiling arm to the right wall', x0: 1.55, x1: 2.75, y0: 6.42, y1: 6.9, z0: 0.65, z1: 3.65 },
-  { name: 'tank ceiling run over the calendar wall', x0: 2.55, x1: 5.62, y0: 6.42, y1: 6.9, z0: 2.8, z1: 4.2 },
+  // Overhead ceiling tank run expanded wall-to-wall BOTH sides (west wall to east wall)
+  { name: 'tank ceiling run wall to wall', x0: -0.8, x1: 5.62, y0: 6.42, y1: 6.9, z0: 2.8, z1: 4.2 },
+  // North back wall upper tank bridge (clears BACK_WINDOWS.landing top 6.3 and bioWall top 6.475)
+  { name: 'tank north back wall upper bridge', x0: -0.8, x1: 5.62, y0: 6.5, y1: 6.9, z0: -3.63, z1: -3.28 },
+  // Short ceiling tie joining the main staircase tank directly north to the back wall bridge
+  { name: 'tank ceiling tie north to back wall', x0: 0.63, x1: 1.72, y0: 6.48, y1: 6.9, z0: -3.35, z1: -0.9 },
   // Frame carved round the Live Calendar + tour map: opening z 2.02..5.30,
   // y 3.86..5.98 holds their backing (z 2.03..5.29, y 3.89..5.91) exactly
   // as placed — the tank wraps them, never covers or moves them
@@ -118,37 +114,45 @@ export const TANK_RUNS: TankBox[] = [
   { name: 'tank frame under the live calendar and tour map', x0: 5.28, x1: 5.62, y0: 3.3, y1: 3.86, z0: 1.7, z1: 5.62 },
   { name: 'tank frame beside the live calendar', x0: 5.28, x1: 5.62, y0: 3.3, y1: 6.2, z0: 1.7, z1: 2.02 },
   { name: 'tank frame beside the tour map', x0: 5.28, x1: 5.62, y0: 3.3, y1: 6.2, z0: 5.3, z1: 5.62 },
+  // East wall expansion wall-to-wall (back to front, x 5.28..5.62)
+  { name: 'tank east wall upper run north of calendar', x0: 5.28, x1: 5.62, y0: 5.98, y1: 6.62, z0: -3.63, z1: 1.75 },
+  { name: 'tank east wall lower run north of calendar', x0: 5.28, x1: 5.62, y0: 3.3, y1: 3.86, z0: -1.52, z1: 1.75 },
+  { name: 'tank north-east corner riser', x0: 5.28, x1: 5.62, y0: 3.62, y1: 6.62, z0: -3.63, z1: -3.28 },
+  { name: 'tank east wall upper run south over closet', x0: 5.28, x1: 5.62, y0: 6.02, y1: 6.56, z0: 5.56, z1: 7.66 },
   // On over the closet wall to the doorway carved frame
   { name: 'tank ceiling over the closet wall', x0: 3.12, x1: 5.62, y0: 6.02, y1: 6.5, z0: 5.0, z1: 5.32 },
   { name: 'tank frame over the closet doorway', x0: 3.12, x1: 3.48, y0: 5.85, y1: 6.5, z0: 5.0, z1: 7.7 },
   { name: 'tank frame beside the closet doorway, near side', x0: 3.12, x1: 3.48, y0: 3.58, y1: 6.1, z0: 5.42, z1: 5.7 },
   { name: 'tank frame beside the closet doorway, far side', x0: 3.12, x1: 3.48, y0: 3.58, y1: 6.1, z0: 7.42, z1: 7.7 },
-  // And on the floor too (Mike): the same one tank runs under the loft
-  // floor across Biggs's room to the right-wall frame, fish underfoot
-  // through the see-through epoxy floor (pattern unbroken over it, no
-  // black borders), glass top just under the floor sheet so walk height
-  // and nav are unchanged. Tied into the main tank through the glass
-  // floor section at its foot, and into the frame's bottom rail.
+  // South front wall upper valance tank connecting west wall, closet doorway frame, and east wall
+  { name: 'tank south front wall upper valance', x0: -0.8, x1: 5.62, y0: 6.05, y1: 6.56, z0: 7.34, z1: 7.66 },
+  // Under-floor tank run expanded wall-to-wall BOTH sides underfoot through the see-through epoxy floor
   { name: 'tank under the floor at the stair foot', x0: 0.7, x1: 1.85, y0: 3.16, y1: 3.9, z0: 3.0, z1: 3.9 },
-  { name: 'tank in the floor across Biggs room', x0: 1.6, x1: 5.62, y0: 3.16, y1: 3.55, z0: 2.6, z1: 4.4 },
-  // Aquarium on the museum wall (Mike): big flat frameless tank built into
-  // the museum's glass wall south of the library (library z ..4.55, slide
-  // opening z 5.95..), clear of every exhibit, screen and the dive doorway.
-  // Same look, lining, reef and fish as the staircase tank; its own school
-  // swims it (no water channel crosses the loft to the staircase volume).
+  { name: 'tank in the floor wall to wall', x0: -0.8, x1: 5.62, y0: 3.16, y1: 3.55, z0: 2.6, z1: 4.4 },
+  // Left / west wall of the staircase expanded wall-to-wall (back to front):
+  // x0 = -0.78 on north arm stays clear of museum video screens at x = -0.85;
+  // LANDING_WAY (z < -2.50) stays open below y = 5.76; LANDING_DOORWAY (z 3.1..5.0) stays open below y = 5.90
+  { name: 'tank west wall north arm', x0: -0.78, x1: -0.56, y0: 3.62, y1: 6.6, z0: -2.5, z1: 0.98 },
+  { name: 'tank west wall lintel over landing way', x0: -0.8, x1: -0.56, y0: 5.76, y1: 6.62, z0: -3.63, z1: -2.46 },
+  { name: 'tank west wall lintel over landing doorway', x0: -0.8, x1: -0.56, y0: 5.9, y1: 6.62, z0: 2.98, z1: 5.06 },
+  { name: 'tank west wall south panel', x0: -0.8, x1: -0.56, y0: 3.62, y1: 6.62, z0: 5.0, z1: 7.66 },
+  // Museum wall aquarium connected directly into the 360° staircase tank via overhead & under-glass-floor channels
   { name: 'museum wall aquarium', x0: -3.68, x1: -3.3, y0: 3.72, y1: 6.42, z0: 4.68, z1: 5.88 },
+  { name: 'tank ceiling channel to museum aquarium', x0: -3.68, x1: -0.56, y0: 6.22, y1: 6.58, z0: 4.85, z1: 5.65 },
+  { name: 'tank under-floor channel to museum aquarium', x0: -3.68, x1: -0.56, y0: 3.16, y1: 3.52, z0: 4.85, z1: 5.65 },
+  // Flush floor-through & under-doorway ties joining the under-glass-floor museum channel
+  // continuously to the museum wall aquarium, west wall south panel, and main floor run
+  { name: 'tank museum aquarium floor tie', x0: -3.68, x1: -3.3, y0: 3.36, y1: 3.82, z0: 4.85, z1: 5.65 },
+  { name: 'tank west wall south floor tie', x0: -0.8, x1: -0.56, y0: 3.36, y1: 3.72, z0: 5.0, z1: 5.65 },
+  { name: 'tank under-floor tie under landing doorway', x0: -0.8, x1: -0.56, y0: 3.16, y1: 3.52, z0: 4.3, z1: 4.95 },
 ];
+
 /**
- * Tank walls flanking BOTH sides of the roof staircase as Biggs goes up
- * (Mike: "Going up stairs Biggs right and left", "make a wall on right
- * staircase where instead fishtank staircase look"), plus the tank filling
- * UNDER the staircase. Each side wall is a sloped glass water wall following
- * the stair slope from below the treads to balustrade height, replacing the
- * old stringer/handrail look; the under-stair volume fills beneath the
- * slope. All three overlap each other and the main tank (right wall) with
- * shared water, no gaps: fish swim left wall, under the stairs, right wall
- * and on into the main tank. Stair width between the inner faces
- * (x -0.56..0.56) is unchanged, so Biggs and the camera still pass.
+ * Tank walls flanking BOTH sides of the roof staircase as Biggs goes up,
+ * extended upward to meet STAIR_CEILING cleanly (no vertical gap!), plus the
+ * tank filling UNDER the staircase. Stair width between inner faces
+ * (x -0.56..0.56) and headroom (>= 2.12m) are unchanged, so Biggs and the
+ * camera pass cleanly through a true 360° glass fish-tank tunnel.
  */
 export const roofStairY = (z: number) => 3.6 + ((3.0 - z) / (3.0 - 0.95)) * (7.18 - 3.6);
 export const STAIR_TANK_WALLS = [
@@ -156,40 +160,77 @@ export const STAIR_TANK_WALLS = [
   { name: 'tank wall right of the stairs', x0: 0.56, x1: 0.82 },
 ];
 export const UNDER_STAIRS = { x0: -0.68, x1: 0.7, z0: 0.92, z1: 3.02, y0: 3.6 };
-const stairWallBottom = (z: number) => roofStairY(z) - 0.35;
-const stairWallTop = (z: number) => Math.min(roofStairY(z) + 1.02, 7.08);
 /** The sloped ceiling slab over the climb, following the stair slope
  * overhead: bottom edge on the straw canopy top (stair + 2.12), 0.38
- * thick, over the lower/mid climb where it stays under the roof. */
-export const STAIR_CEILING = { x0: -0.52, x1: 0.68, z0: 2.35, z1: 3.75, thick: 0.38 };
-const stairCeilingBottom = (z: number) => Math.max(3.6 + ((3.0 - z) / (3.0 - 0.95)) * (7.18 - 3.6), 3.6) + 2.12;
+ * thick, spanning full width across both stair tank walls. */
+export const STAIR_CEILING = { x0: -0.8, x1: 0.82, z0: 1.55, z1: 3.75, thick: 0.38 };
+const stairCeilingBottom = (z: number) => Math.max(roofStairY(z), 3.6) + 2.12;
+const stairWallBottom = (z: number) => roofStairY(z) - 0.35;
+const stairWallTop = (z: number) => Math.min(stairCeilingBottom(z) + 0.08, 7.08);
+/** z where stairCeilingBottom(z) + 0.08 meets the roof cap 7.08 */
+const STAIR_WALL_TOP_FLAT_Z = 3.0 - ((7.08 - 0.08 - 2.12 - 3.6) / (7.18 - 3.6)) * (3.0 - 0.95);
 
-/** Is a point inside the ONE connected tank — main staircase volume, any
- * carved run, or the stair ceiling slab — at least `margin` from glass? */
-export function insideTank(x: number, y: number, z: number, margin = 0): boolean {
-  if (x >= AQUARIUM.x0 + margin && x <= AQUARIUM.x1 - margin && insideAquarium(z, y, margin)) return true;
+/** Is a point inside the raw union of all tank volumes, expanded by `eps` (>= 0)? */
+function insideTankRaw(x: number, y: number, z: number, eps = 0): boolean {
+  if (
+    x >= AQUARIUM.x0 - eps &&
+    x <= AQUARIUM.x1 + eps &&
+    (insideAquarium(z, y, 0) ||
+      (eps > 0 &&
+        (insideAquarium(z + eps, y, 0) ||
+          insideAquarium(z - eps, y, 0) ||
+          insideAquarium(z, y + eps, 0) ||
+          insideAquarium(z, y - eps, 0))))
+  ) {
+    return true;
+  }
   for (const b of TANK_RUNS) {
-    if (x >= b.x0 + margin && x <= b.x1 - margin && y >= b.y0 + margin && y <= b.y1 - margin && z >= b.z0 + margin && z <= b.z1 - margin) return true;
+    if (x >= b.x0 - eps && x <= b.x1 + eps && y >= b.y0 - eps && y <= b.y1 + eps && z >= b.z0 - eps && z <= b.z1 + eps) return true;
   }
   for (const w of STAIR_TANK_WALLS) {
-    if (x >= w.x0 + margin && x <= w.x1 - margin && z >= 0.92 + margin && z <= 3.02 - margin) {
-      if (y >= stairWallBottom(z) + margin && y <= stairWallTop(z) - margin) return true;
+    if (x >= w.x0 - eps && x <= w.x1 + eps && z >= 0.92 - eps && z <= 3.02 + eps) {
+      const cz = Math.max(0.92, Math.min(3.02, z));
+      if (y >= stairWallBottom(cz) - eps && y <= stairWallTop(cz) + eps) return true;
     }
   }
   const u = UNDER_STAIRS;
-  if (x >= u.x0 + margin && x <= u.x1 - margin && z >= u.z0 + margin && z <= u.z1 - margin) {
-    if (y >= u.y0 + margin && y <= roofStairY(z) - 0.08 - margin) return true;
+  if (x >= u.x0 - eps && x <= u.x1 + eps && z >= u.z0 - eps && z <= u.z1 + eps) {
+    const cz = Math.max(u.z0, Math.min(u.z1, z));
+    if (y >= u.y0 - eps && y <= roofStairY(cz) - 0.08 + eps) return true;
   }
   const c = STAIR_CEILING;
-  if (x >= c.x0 + margin && x <= c.x1 - margin && z >= c.z0 + margin && z <= c.z1 - margin) {
-    const bottom = stairCeilingBottom(z);
-    if (y >= bottom + margin && y <= bottom + c.thick - margin) return true;
+  if (x >= c.x0 - eps && x <= c.x1 + eps && z >= c.z0 - eps && z <= c.z1 + eps) {
+    const cz = Math.max(c.z0, Math.min(c.z1, z));
+    const bottom = stairCeilingBottom(cz);
+    if (y >= bottom - eps && y <= bottom + c.thick + eps) return true;
   }
   return false;
 }
 
-const FISH = 58; // 44 round the staircase tank + 14 in the museum wall aquarium
-const BUBBLES = 60;
+/** Is a point inside the ONE connected 360° tank — main staircase volume, any
+ * carved run, stair walls, under-stairs, or stair ceiling slab — at least
+ * `margin` clear of every outer glass wall (while passing freely through
+ * internal junctions where connected runs overlap)? */
+export function insideTank(x: number, y: number, z: number, margin = 0): boolean {
+  if (margin <= 0) return insideTankRaw(x, y, z, -margin);
+  if (!insideTankRaw(x, y, z, 0)) return false;
+  const d = margin * 0.7071;
+  return (
+    insideTankRaw(x + margin, y, z, 0) &&
+    insideTankRaw(x - margin, y, z, 0) &&
+    insideTankRaw(x, y + margin, z, 0) &&
+    insideTankRaw(x, y - margin, z, 0) &&
+    insideTankRaw(x, y, z + margin, 0) &&
+    insideTankRaw(x, y, z - margin, 0) &&
+    insideTankRaw(x, y + d, z + d, 0) &&
+    insideTankRaw(x, y + d, z - d, 0) &&
+    insideTankRaw(x, y - d, z + d, 0) &&
+    insideTankRaw(x, y - d, z - d, 0)
+  );
+}
+
+const FISH = 74;
+const BUBBLES = 76;
 const FLAKES = 30;
 /** How long a pinch of food lasts, in seconds */
 const MEAL = 9;
@@ -198,10 +239,10 @@ export function buildAquarium(): THREE.Group {
   const group = new THREE.Group();
   group.name = 'the one staircase fish tank, built into the wall and floor';
   // Nav solids for the tank are explicit in villaNav/cameraWalls (main
-  // volume, riser, right-wall frame, doorway jambs). The merged reef and
-  // ceiling/floor runs span the whole wrap — auto-blocking their AABBs
-  // would seal the room and the doorway, so the group is nav-passable
-  // and only the explicit solids block.
+  // volume, riser, right-wall frame, doorway jambs, west wall, NE riser,
+  // museum wall aquarium). The merged reef and ceiling/floor runs span the
+  // whole 360° wrap — auto-blocking their AABBs would seal rooms and
+  // doorways, so the group is nav-passable and only explicit solids block.
   group.userData.navPassable = true;
   const rand = seeded(717);
   const { x0, x1, y0, y1 } = AQUARIUM;
@@ -236,6 +277,61 @@ export function buildAquarium(): THREE.Group {
     return mesh;
   };
 
+  /**
+   * Returns true if (x, y, z) lies inside ANY tank volume other than the
+   * excluded one — used to suppress interior glass panes, seam bars, and
+   * floor linings wherever runs meet each other, AQUARIUM, STAIR_TANK_WALLS,
+   * UNDER_STAIRS, or STAIR_CEILING.
+   */
+  const inOtherVolume = (
+    x: number,
+    y: number,
+    z: number,
+    exclude: { run?: TankBox; stairWall?: number; kind?: 'aquarium' | 'under' | 'ceiling' } = {}
+  ): boolean => {
+    const eps = 0.015;
+    if (
+      exclude.kind !== 'aquarium' &&
+      x >= AQUARIUM.x0 - eps &&
+      x <= AQUARIUM.x1 + eps &&
+      (insideAquarium(z, y, 0) ||
+        insideAquarium(z + eps, y, 0) ||
+        insideAquarium(z - eps, y, 0) ||
+        insideAquarium(z, y + eps, 0) ||
+        insideAquarium(z, y - eps, 0))
+    ) {
+      return true;
+    }
+    for (const o of TANK_RUNS) {
+      if (o === exclude.run) continue;
+      if (x >= o.x0 - eps && x <= o.x1 + eps && y >= o.y0 - eps && y <= o.y1 + eps && z >= o.z0 - eps && z <= o.z1 + eps) return true;
+    }
+    for (let wi = 0; wi < STAIR_TANK_WALLS.length; wi++) {
+      if (wi === exclude.stairWall) continue;
+      const w = STAIR_TANK_WALLS[wi];
+      if (x >= w.x0 - eps && x <= w.x1 + eps && z >= 0.92 - eps && z <= 3.02 + eps) {
+        const cz = Math.max(0.92, Math.min(3.02, z));
+        if (y >= stairWallBottom(cz) - eps && y <= stairWallTop(cz) + eps) return true;
+      }
+    }
+    if (exclude.kind !== 'under') {
+      const u = UNDER_STAIRS;
+      if (x >= u.x0 - eps && x <= u.x1 + eps && z >= u.z0 - eps && z <= u.z1 + eps) {
+        const cz = Math.max(u.z0, Math.min(u.z1, z));
+        if (y >= u.y0 - eps && y <= roofStairY(cz) - 0.08 + eps) return true;
+      }
+    }
+    if (exclude.kind !== 'ceiling') {
+      const c = STAIR_CEILING;
+      if (x >= c.x0 - eps && x <= c.x1 + eps && z >= c.z0 - eps && z <= c.z1 + eps) {
+        const cz = Math.max(c.z0, Math.min(c.z1, z));
+        const bottom = stairCeilingBottom(cz);
+        if (y >= bottom - eps && y <= bottom + c.thick + eps) return true;
+      }
+    }
+    return false;
+  };
+
   // ---------- the wall it's built into, flush round the outline ----------
   // The house wall design (see-through teal epoxy, tiger print) wraps the
   // tank as a frame band following every edge, proud of the glass on both
@@ -260,10 +356,10 @@ export function buildAquarium(): THREE.Group {
     // outline edge, with a slim soft-blue glow line just outside it.
     // No metal trim, no mullions, no posts.
     [x0, x1].forEach((x) => {
-      const edge = bar(new THREE.Vector3(x, ay, az), new THREE.Vector3(x, by, bz), 0.028);
-      edge.name = 'staircase tank polished frameless glass edge';
-      edge.renderOrder = 7;
-      edge.castShadow = false;
+      const e = bar(new THREE.Vector3(x, ay, az), new THREE.Vector3(x, by, bz), 0.028);
+      e.name = 'staircase tank polished frameless glass edge';
+      e.renderOrder = 7;
+      e.castShadow = false;
     });
     const glowMat = new THREE.MeshBasicMaterial({ color: 0x7fd4f2, transparent: true, opacity: 0.85 });
     [x0 - 0.02, x1 + 0.02].forEach((x) => {
@@ -302,7 +398,7 @@ export function buildAquarium(): THREE.Group {
   // ---------- reef rockwork and coral through the whole volume ----------
   const rockTints = [0x3a2f3f, 0x2e3a4a, 0x4a3548, 0x27343e, 0x54404a, 0x31424a];
   const coralTints = [0xe8b13c, 0xf2a7bb, 0xd84a3a, 0x2fb3a3, 0x8b5fd6, 0xf2762e, 0xf0ead8, 0x3a7bd8, 0xe85d9e, 0x7ac74f];
-  /** A random point inside the one tank, clear of the glass */
+  /** A random point inside the main staircase tank, clear of the glass */
   const insidePoint = (margin: number) => {
     for (let tries = 0; tries < 60; tries++) {
       const z = AQUARIUM.z0 + rand() * (AQUARIUM.z1 - AQUARIUM.z0);
@@ -415,7 +511,7 @@ export function buildAquarium(): THREE.Group {
   roofGlass.renderOrder = 7;
   roofGlass.castShadow = roofGlass.receiveShadow = false;
   // No mullions: the big faces are single clear frameless panes
-  // Light bars along the low and top segments, blue spill both sides
+  // Light bars along the low and top segments, blue spill both sides (keep 2 PointLights total)
   const lightBar = (z: number, y: number, long: number) => {
     const barMesh = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0 - 0.3, 0.025, long), new THREE.MeshBasicMaterial({ color: 0xbfeaff }));
     barMesh.position.set(cx, y, z);
@@ -430,13 +526,12 @@ export function buildAquarium(): THREE.Group {
   spillEast.position.set(x1 + 0.4, 5.25, 1.6);
   group.add(spillEast);
 
-  // ---------- the carved runs: ceiling arm, right-wall frame, doorway ----------
+  // ---------- the 360° wall-to-wall carved runs ----------
   // Same one tank, same frameless clear teal glass and pour lining (no
   // tiger inside, no gold, no steel). Water volume per run, single-face
   // glass sheets on the room faces (never a transparent box), polished
-  // edges and the soft blue glow line round each run. The calendar/tour
-  // map frame opening and the closet doorway opening stay completely
-  // clear — nothing is drawn over either.
+  // edges and the soft blue glow line round each run. All doorways and
+  // the calendar/tour map opening stay completely clear.
   const glowMatRun = new THREE.MeshBasicMaterial({ color: 0x7fd4f2, transparent: true, opacity: 0.8 });
   const sheet = (w: number, h: number, x: number, y: number, z: number, rotY: number, rotX = 0) => {
     const pane = new THREE.Mesh(new THREE.PlaneGeometry(w, h), glassMat);
@@ -454,28 +549,31 @@ export function buildAquarium(): THREE.Group {
     const mx = (b.x0 + b.x1) / 2;
     const my = (b.y0 + b.y1) / 2;
     const mz = (b.z0 + b.z1) / 2;
+    const joined = (x: number, y: number, z: number) => inOtherVolume(x, y, z, { run: b });
     const vol = box(w - 0.02, h - 0.02, d - 0.02, waterMat, mx, my, mz);
     vol.name = `${b.name}, one tank water`;
     vol.renderOrder = 4;
     vol.castShadow = vol.receiveShadow = false;
     vol.raycast = () => {};
-    // Pour lining on the floor of each run, teal swirl, no tiger print
-    const lining = box(w - 0.03, 0.035, d - 0.03, pour, mx, b.y0 + 0.02, mz);
-    lining.name = `${b.name} lining, teal epoxy swirl, no tiger print`;
-    lining.castShadow = false;
-    // Glass sheets on the room faces only: a face whose centre sits
-    // inside another run (or the main tank) is a junction, not a wall —
-    // no pane there, so sections join with no seam or break between them
-    const joined = (x: number, y: number, z: number) =>
-      TANK_RUNS.some((o) => o !== b && x > o.x0 - 0.01 && x < o.x1 + 0.01 && y > o.y0 - 0.01 && y < o.y1 + 0.01 && z > o.z0 - 0.01 && z < o.z1 + 0.01) ||
-      insideTank(x, y, z, -0.01) && x >= AQUARIUM.x0 && x <= AQUARIUM.x1 && insideAquarium(z, y, -0.01);
+    // Pour lining on the floor of solid-bottom runs (teal swirl, no tiger print);
+    // skip vertical water junctions and wide overhead see-through ceiling slabs
+    // so looking up from the loft/museum sees fish swimming clearly overhead.
+    const isOverheadClearCeiling = b.y0 >= 6.0 && w > 0.45 && d > 0.45;
+    if (!joined(mx, b.y0, mz) && !isOverheadClearCeiling) {
+      const lining = box(w - 0.03, 0.035, d - 0.03, pour, mx, b.y0 + 0.02, mz);
+      lining.name = `${b.name} lining, teal epoxy swirl, no tiger print`;
+      lining.castShadow = false;
+    }
+    // Glass sheets on the room faces only: a face whose centre sits inside
+    // another run, AQUARIUM, STAIR_TANK_WALLS, UNDER_STAIRS, or STAIR_CEILING
+    // is a junction, not a wall — no pane there, so sections join seamlessly
     if (!joined(b.x0, my, mz)) sheet(d, h, b.x0 + 0.004, my, mz, -Math.PI / 2).name = `${b.name} glass`;
     if (!joined(b.x1, my, mz)) sheet(d, h, b.x1 - 0.004, my, mz, Math.PI / 2).name = `${b.name} glass`;
     if (!joined(mx, my, b.z0)) sheet(w, h, mx, my, b.z0 + 0.004, Math.PI).name = `${b.name} glass`;
     if (!joined(mx, my, b.z1)) sheet(w, h, mx, my, b.z1 - 0.004, 0).name = `${b.name} glass`;
     if (!joined(mx, b.y0, mz)) sheet(w, d, mx, b.y0 + 0.004, mz, 0, Math.PI / 2).name = `${b.name} glass underside`;
     if (!joined(mx, b.y1, mz)) sheet(w, d, mx, b.y1 - 0.004, mz, 0, -Math.PI / 2).name = `${b.name} glass top`;
-    // Polished frameless edges + glow line round the room-facing rim
+    // Polished frameless edges + soft blue glow line round the room-facing rim
     const corners: THREE.Vector3[] = [];
     [b.x0, b.x1].forEach((x) => [b.y0, b.y1].forEach((y) => [b.z0, b.z1].forEach((z) => corners.push(new THREE.Vector3(x, y, z)))));
     const edgePairs: [number, number][] = [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]];
@@ -487,24 +585,58 @@ export function buildAquarium(): THREE.Group {
       e.renderOrder = 7;
       e.castShadow = false;
     });
-    const glow = bar(new THREE.Vector3(b.x0 - 0.015, b.y0, b.z0), new THREE.Vector3(b.x0 - 0.015, b.y0, b.z1), 0.01, glowMatRun);
-    glow.name = `${b.name} soft blue glow edge, frameless`;
-    glow.castShadow = false;
+    // Glow accent along the long room-facing bottom rim (skipped if buried in a join)
+    if (w > d) {
+      const gz = !joined(mx, b.y0, b.z1) && b.z1 < 7.4 ? b.z1 + 0.015 : b.z0 - 0.015;
+      if (!joined(mx, b.y0, gz)) {
+        const glow = bar(new THREE.Vector3(b.x0, b.y0, gz), new THREE.Vector3(b.x1, b.y0, gz), 0.01, glowMatRun);
+        glow.name = `${b.name} soft blue glow edge, frameless`;
+        glow.castShadow = false;
+      }
+    } else {
+      const gx = b.x1 <= -0.5 && !joined(b.x1, b.y0, mz) ? b.x1 + 0.015 : b.x0 - 0.015;
+      if (!joined(gx, b.y0, mz)) {
+        const glow = bar(new THREE.Vector3(gx, b.y0, b.z0), new THREE.Vector3(gx, b.y0, b.z1), 0.01, glowMatRun);
+        glow.name = `${b.name} soft blue glow edge, frameless`;
+        glow.castShadow = false;
+      }
+    }
   });
-  // The sloped ceiling slab over the climb: water between two sloped
-  // glass sheets following the stair slope overhead, polished edges.
+
+  // The sloped ceiling slab over the climb: full-width extruded water volume
+  // spanning from left stair wall (-0.80) to right stair wall (0.82), with
+  // kink-accurate glass sheets and polished edges following the slope at z = 3.0.
   {
     const c = STAIR_CEILING;
-    const segs = 12;
-    const slabStrip = (yOff: number, mat: THREE.Material, name: string) => {
+    const joinedCeil = (x: number, y: number, z: number) => inOtherVolume(x, y, z, { kind: 'ceiling' });
+    const ceilOutline: [number, number][] = [
+      [c.z1, stairCeilingBottom(c.z1)],
+      [3.0, stairCeilingBottom(3.0)],
+      [c.z0, stairCeilingBottom(c.z0)],
+      [c.z0, stairCeilingBottom(c.z0) + c.thick],
+      [3.0, stairCeilingBottom(3.0) + c.thick],
+      [c.z1, stairCeilingBottom(c.z1) + c.thick],
+    ];
+    const ceilShape = new THREE.Shape(ceilOutline.map(([z, y]) => new THREE.Vector2(z, y)));
+    const ceilVolGeo = new THREE.ExtrudeGeometry(ceilShape, { depth: c.x1 - c.x0 - 0.02, bevelEnabled: false });
+    ceilVolGeo.rotateY(-Math.PI / 2);
+    ceilVolGeo.translate(c.x1 - 0.01, 0, 0);
+    const ceilVol = new THREE.Mesh(ceilVolGeo, waterMat);
+    ceilVol.name = 'tank ceiling water over the stairs, one tank';
+    ceilVol.renderOrder = 4;
+    ceilVol.raycast = () => {};
+    group.add(ceilVol);
+
+    const zKnots = [c.z0, 1.85, STAIR_WALL_TOP_FLAT_Z, 2.65, 3.0, 3.38, c.z1];
+    const slabStrip = (yOff: number, name: string) => {
       const pos: number[] = [];
       const idx: number[] = [];
-      for (let j = 0; j <= segs; j++) {
-        const z = c.z0 + ((c.z1 - c.z0) * j) / segs;
+      for (let j = 0; j < zKnots.length; j++) {
+        const z = zKnots[j];
         const y = stairCeilingBottom(z) + yOff;
         pos.push(c.x0, y, z, c.x1, y, z);
       }
-      for (let j = 0; j < segs; j++) {
+      for (let j = 0; j < zKnots.length - 1; j++) {
         const k = j * 2;
         idx.push(k, k + 2, k + 1, k + 2, k + 3, k + 1);
       }
@@ -512,42 +644,74 @@ export function buildAquarium(): THREE.Group {
       geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
       geo.setIndex(idx);
       geo.computeVertexNormals();
-      const mesh = new THREE.Mesh(geo, mat);
+      const mesh = new THREE.Mesh(geo, glassMat);
       mesh.name = name;
-      mesh.renderOrder = mat === waterMat ? 4 : 7;
+      mesh.renderOrder = 7;
       mesh.raycast = () => {};
       group.add(mesh);
     };
-    slabStrip(0.01, glassMat, 'tank ceiling glass over the stairs, frameless');
-    slabStrip(c.thick / 2, waterMat, 'tank ceiling water over the stairs, one tank');
-    slabStrip(c.thick - 0.01, glassMat, 'tank ceiling glass over the stairs, frameless');
+    slabStrip(0.01, 'tank ceiling glass over the stairs, frameless');
+    slabStrip(c.thick - 0.01, 'tank ceiling glass over the stairs, frameless');
+    [c.x0 + 0.004, c.x1 - 0.004].forEach((x) => {
+      const sideGeo = new THREE.ShapeGeometry(ceilShape);
+      sideGeo.rotateY(-Math.PI / 2);
+      sideGeo.translate(x, 0, 0);
+      const side = new THREE.Mesh(sideGeo, glassMat);
+      side.name = 'tank ceiling side glass over the stairs, frameless';
+      side.renderOrder = 7;
+      side.raycast = () => {};
+      group.add(side);
+    });
+    // Kink-accurate polished frameless edges along both slope segments (c.z0 -> 3.0 -> c.z1)
     [c.x0, c.x1].forEach((x) => {
       [0, c.thick].forEach((off) => {
-        const e = bar(
-          new THREE.Vector3(x, stairCeilingBottom(c.z0) + off, c.z0),
-          new THREE.Vector3(x, stairCeilingBottom(c.z1) + off, c.z1),
-          0.02
-        );
+        const segs: [number, number][] = [[c.z0, 3.0], [3.0, c.z1]];
+        segs.forEach(([za, zb]) => {
+          const pa = new THREE.Vector3(x, stairCeilingBottom(za) + off, za);
+          const pb = new THREE.Vector3(x, stairCeilingBottom(zb) + off, zb);
+          const mid = pa.clone().add(pb).multiplyScalar(0.5);
+          if (joinedCeil(mid.x, mid.y, mid.z)) return;
+          const e = bar(pa, pb, 0.02);
+          e.name = 'tank ceiling polished frameless glass edge over the stairs';
+          e.renderOrder = 7;
+          e.castShadow = false;
+        });
+      });
+    });
+    [c.z0, c.z1].forEach((z) => {
+      [0, c.thick].forEach((off) => {
+        const pa = new THREE.Vector3(c.x0, stairCeilingBottom(z) + off, z);
+        const pb = new THREE.Vector3(c.x1, stairCeilingBottom(z) + off, z);
+        const mid = pa.clone().add(pb).multiplyScalar(0.5);
+        if (joinedCeil(mid.x, mid.y, mid.z)) return;
+        const e = bar(pa, pb, 0.02);
         e.name = 'tank ceiling polished frameless glass edge over the stairs';
         e.renderOrder = 7;
         e.castShadow = false;
       });
     });
   }
-  // A little reef in the new runs so they read as the same tank
+
+  // Reef rockwork & coral across all 360° runs (one merged mesh)
   const runReef = new Joiner();
   TANK_RUNS.forEach((b, bi) => {
-    const n = Math.max(3, Math.round((b.x1 - b.x0 + b.z1 - b.z0) * 4));
+    const w = b.x1 - b.x0;
+    const h = b.y1 - b.y0;
+    const d = b.z1 - b.z0;
+    const minDim = Math.min(w, h, d);
+    const padX = Math.min(0.09, w * 0.34);
+    const padZ = Math.min(0.09, d * 0.34);
+    const n = Math.max(3, Math.round((w + d) * 3.5));
     for (let i = 0; i < n; i++) {
-      const r = 0.045 + rand() * 0.07;
+      const r = Math.min(0.045 + rand() * 0.065, minDim * 0.3);
       const rock = new THREE.IcosahedronGeometry(r, 0);
       rock.scale(0.7, 0.8, 1);
       runReef.add(
         place(
           rock,
-          b.x0 + 0.09 + rand() * Math.max(0.01, b.x1 - b.x0 - 0.18),
-          b.y0 + 0.06 + rand() * Math.max(0.01, Math.min(0.3, b.y1 - b.y0 - 0.15)),
-          b.z0 + 0.09 + rand() * Math.max(0.01, b.z1 - b.z0 - 0.18)
+          b.x0 + padX + rand() * Math.max(0.01, w - padX * 2),
+          b.y0 + 0.06 + rand() * Math.max(0.01, Math.min(0.3, h - 0.14)),
+          b.z0 + padZ + rand() * Math.max(0.01, d - padZ * 2)
         ),
         tint(coralTints[(bi + i) % coralTints.length], 0.85 + rand() * 0.4)
       );
@@ -557,26 +721,33 @@ export function buildAquarium(): THREE.Group {
     runReef.build(),
     new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, side: THREE.DoubleSide, emissive: 0x0d2f47, emissiveIntensity: 0.72 })
   );
-  runReefMesh.name = 'tank ceiling, right-wall and doorway reef and coral';
+  runReefMesh.name = 'tank 360 wall-to-wall reef and coral';
   group.add(runReefMesh);
 
   // ---------- tank walls both sides of the stairs + under the stairs ----------
-  // Sloped water prisms: shape in the z-y plane extruded across x, single
-  // glass sheets on both faces (never a transparent box), polished
-  // frameless edges, pour lining along the bottom, reef inside. No gold,
-  // no steel, no tiger print inside — same finish as the rest of the tank.
-  const prism = (outline: [number, number][], x0: number, x1: number, name: string) => {
-    const shape = new THREE.Shape(outline.map(([z, y]) => new THREE.Vector2(z, y)));
-    const volGeo = new THREE.ExtrudeGeometry(shape, { depth: x1 - x0 - 0.02, bevelEnabled: false });
+  // Full-height sloped water prisms meeting STAIR_CEILING cleanly (no vertical
+  // gap!): shape in the z-y plane extruded across x, single glass sheets on
+  // both faces, polished frameless edges (junction bars suppressed), pour
+  // lining along the bottom, reef inside. No gold, no steel, no tiger print.
+  const prism = (
+    outline: [number, number][],
+    x0p: number,
+    x1p: number,
+    name: string,
+    exclude: { stairWall?: number; kind?: 'under' }
+  ) => {
+    const joinedPrism = (x: number, y: number, z: number) => inOtherVolume(x, y, z, exclude);
+    const pShape = new THREE.Shape(outline.map(([z, y]) => new THREE.Vector2(z, y)));
+    const volGeo = new THREE.ExtrudeGeometry(pShape, { depth: x1p - x0p - 0.02, bevelEnabled: false });
     volGeo.rotateY(-Math.PI / 2);
-    volGeo.translate(x1 - 0.01, 0, 0);
+    volGeo.translate(x1p - 0.01, 0, 0);
     const vol = new THREE.Mesh(volGeo, waterMat);
     vol.name = `${name}, one tank water`;
     vol.renderOrder = 4;
     vol.raycast = () => {};
     group.add(vol);
-    [x0 + 0.004, x1 - 0.004].forEach((x) => {
-      const paneGeo = new THREE.ShapeGeometry(shape);
+    [x0p + 0.004, x1p - 0.004].forEach((x) => {
+      const paneGeo = new THREE.ShapeGeometry(pShape);
       paneGeo.rotateY(-Math.PI / 2);
       paneGeo.translate(x, 0, 0);
       const pane = new THREE.Mesh(paneGeo, glassMat);
@@ -587,29 +758,34 @@ export function buildAquarium(): THREE.Group {
     });
     outline.forEach(([az, ay], i) => {
       const [bz, by] = outline[(i + 1) % outline.length];
-      [x0, x1].forEach((x) => {
-        const e = bar(new THREE.Vector3(x, ay, az), new THREE.Vector3(x, by, bz), 0.02);
+      [x0p, x1p].forEach((x) => {
+        const pa = new THREE.Vector3(x, ay, az);
+        const pb = new THREE.Vector3(x, by, bz);
+        const mid = pa.clone().add(pb).multiplyScalar(0.5);
+        if (joinedPrism(mid.x, mid.y, mid.z)) return;
+        const e = bar(pa, pb, 0.02);
         e.name = `${name} polished frameless glass edge`;
         e.renderOrder = 7;
         e.castShadow = false;
       });
     });
-    const glow = bar(
-      new THREE.Vector3((x0 + x1) / 2, outline[1][1], outline[1][0]),
-      new THREE.Vector3((x0 + x1) / 2, outline[2][1], outline[2][0]),
-      0.012,
-      glowMatRun
-    );
-    glow.name = `${name} soft blue glow edge, frameless`;
-    glow.castShadow = false;
+    const glowA = new THREE.Vector3((x0p + x1p) / 2, outline[2][1], outline[2][0]);
+    const glowB = new THREE.Vector3((x0p + x1p) / 2, outline[3][1], outline[3][0]);
+    if (!joinedPrism((glowA.x + glowB.x) / 2, (glowA.y + glowB.y) / 2, (glowA.z + glowB.z) / 2)) {
+      const glow = bar(glowA, glowB, 0.012, glowMatRun);
+      glow.name = `${name} soft blue glow edge, frameless`;
+      glow.castShadow = false;
+    }
   };
   const wallOutline: [number, number][] = [
     [3.02, stairWallBottom(3.02)],
     [3.02, stairWallTop(3.02)],
-    [1.55, stairWallTop(1.55)],
+    [3.0, stairWallTop(3.0)],
+    [STAIR_WALL_TOP_FLAT_Z, 7.08],
     [0.92, 7.08],
+    [0.92, stairWallBottom(0.92)],
   ];
-  STAIR_TANK_WALLS.forEach((w) => prism(wallOutline, w.x0, w.x1, w.name));
+  STAIR_TANK_WALLS.forEach((w, wi) => prism(wallOutline, w.x0, w.x1, w.name, { stairWall: wi }));
   prism(
     [
       [UNDER_STAIRS.z1, UNDER_STAIRS.y0],
@@ -619,15 +795,24 @@ export function buildAquarium(): THREE.Group {
     ],
     UNDER_STAIRS.x0,
     UNDER_STAIRS.x1,
-    'tank under the staircase'
+    'tank under the staircase',
+    { kind: 'under' }
   );
   // Pour lining on the loft floor under the stairs, teal swirl, no tiger
-  const underLining = box(UNDER_STAIRS.x1 - UNDER_STAIRS.x0 - 0.03, 0.035, UNDER_STAIRS.z1 - UNDER_STAIRS.z0 - 0.03, pour, (UNDER_STAIRS.x0 + UNDER_STAIRS.x1) / 2, UNDER_STAIRS.y0 + 0.02, (UNDER_STAIRS.z0 + UNDER_STAIRS.z1) / 2);
+  const underLining = box(
+    UNDER_STAIRS.x1 - UNDER_STAIRS.x0 - 0.03,
+    0.035,
+    UNDER_STAIRS.z1 - UNDER_STAIRS.z0 - 0.03,
+    pour,
+    (UNDER_STAIRS.x0 + UNDER_STAIRS.x1) / 2,
+    UNDER_STAIRS.y0 + 0.02,
+    (UNDER_STAIRS.z0 + UNDER_STAIRS.z1) / 2
+  );
   underLining.name = 'tank under the staircase lining, teal epoxy swirl, no tiger print';
   underLining.castShadow = false;
   // Reef in the side walls and under the stairs, same coral as the tank
   const stairReef = new Joiner();
-  for (let i = 0; i < 70; i++) {
+  for (let i = 0; i < 84; i++) {
     const z = 1.05 + rand() * 1.85;
     const under = i % 2 === 0;
     const y = under
@@ -649,8 +834,7 @@ export function buildAquarium(): THREE.Group {
 
   // ---------- the dry glass straw over the climb ----------
   // Thin flat frameless glass sides and top following the slope, polished
-  // glow edges at foot and head. Dry: no water, no fish — the one tank beside
-  // it is the only water. Inner width clears both handrails.
+  // glow edges at foot and head. Inner width clears the stair corridor.
   const TUN = { xWest: -0.52, xEast: 0.54, h: 2.0, zFoot: 3.18, zHead: 1.85 };
   const stairY = (z: number) => 3.6 + ((3.0 - z) / (3.0 - 0.95)) * (7.18 - 3.6);
   const topY = (z: number) => Math.max(stairY(z), 3.6) + 0.12 + TUN.h;
@@ -701,7 +885,7 @@ export function buildAquarium(): THREE.Group {
     bar(new THREE.Vector3(TUN.xWest, topY(z), z), new THREE.Vector3(TUN.xEast, topY(z), z), 0.022, strawGlow).castShadow = false;
   });
 
-  // ---------- fish: one instanced mesh, the WHOLE rectangle ----------
+  // ---------- fish: one instanced mesh, the WHOLE 360° connected tank ----------
   const fishBody = new Joiner();
   const bodyGeo = new THREE.SphereGeometry(0.045, 10, 8);
   bodyGeo.scale(0.45, 0.85, 1.9);
@@ -720,69 +904,87 @@ export function buildAquarium(): THREE.Group {
     new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, emissive: 0x16293a, emissiveIntensity: 0.85 }),
     FISH
   );
-  fishMesh.name = 'staircase tank fish, whole rectangle';
+  fishMesh.name = 'staircase tank fish, whole 360 wall-to-wall perimeter';
   fishMesh.frustumCulled = false;
   const fishTints = [0xffd23c, 0x2a6fe8, 0xff7a1a, 0x9b4de8, 0x2fd4c4, 0xff6fa5, 0xf2f2f2, 0x3ce86a];
-  // Waypoint zones round the whole connected tank in swim order: main
-  // staircase volume, ceiling arm east, frame round the calendar/tour
-  // map, over the closet wall, frame round the doorway, back along the
-  // frame and ceiling, down the diagonal to the low segment, and up
-  // again. Fish cycle through every zone, so each fish traverses the
-  // ceiling, right wall and doorway runs, never confined to a section.
+  // Unified 360° waypoint circuit in topological swim order across EVERY run:
+  // main staircase volume -> north ceiling tie -> north back wall -> NE riser
+  // -> east wall north & calendar/map frame & lower east baseboard -> east wall
+  // south over closet -> south front valance & closet doorway frame -> west wall
+  // south panel -> museum overhead ceiling channel -> museum wall aquarium ->
+  // museum under-glass-floor channel -> under-floor wall-to-wall run -> stair
+  // foot & overhead ceiling wall-to-wall run -> landing doorway lintel ->
+  // sloped stair ceiling -> left stair tank wall -> under-stairs -> west wall
+  // north arm & landing way lintel -> north back wall -> right stair wall ->
+  // back into main staircase volume. Every zone passes insideTank(..., 0.05).
   // Zone = [x0, x1, y0, y1, z0, z1]
   const ZONES: [number, number, number, number, number, number][] = [
-    [0.78, 1.57, 6.0, 6.72, -0.75, 1.45], // top segment, extending right
-    [1.8, 2.45, 6.52, 6.82, 1.0, 3.4], // ceiling arm east
-    [4.5, 5.45, 6.52, 6.82, 3.0, 4.05], // ceiling run, east end
-    [5.37, 5.53, 6.08, 6.4, 4.55, 5.45], // frame over calendar/map, east end
-    [5.37, 5.53, 5.15, 5.9, 5.37, 5.55], // frame beside the tour map, upper
-    [4.75, 5.45, 6.12, 6.42, 5.07, 5.25], // ceiling over the closet wall, east
-    [3.3, 4.05, 6.12, 6.42, 5.07, 5.25], // ceiling over the closet wall, west
-    [3.2, 3.4, 5.95, 6.4, 6.85, 7.55], // frame over the doorway, far end
-    [3.2, 3.4, 4.0, 5.35, 7.49, 7.63], // frame beside the doorway, far side
-    [3.2, 3.4, 5.95, 6.4, 5.95, 6.8], // frame over the doorway, back
-    [3.2, 3.4, 4.0, 5.35, 5.49, 5.63], // frame beside the doorway, near side
-    [3.3, 4.05, 6.12, 6.42, 5.07, 5.25], // back over the closet wall
-    [4.75, 5.45, 6.12, 6.42, 5.07, 5.25],
-    [5.37, 5.53, 6.08, 6.4, 4.55, 5.45], // frame over calendar/map again
-    [5.37, 5.53, 4.15, 5.6, 5.37, 5.55], // down beside the tour map
-    [5.37, 5.53, 3.6, 3.78, 4.55, 5.45], // frame under calendar/map, east
-    [4.55, 5.4, 3.25, 3.46, 3.0, 4.0], // down into the floor run, east end
-    [3.0, 4.05, 3.25, 3.46, 3.0, 4.0], // underfoot across the room
-    [1.85, 2.7, 3.25, 3.46, 3.0, 4.0], // floor run, west end by the stairs
-    [3.0, 4.05, 3.25, 3.46, 3.0, 4.0], // back underfoot
-    [4.55, 5.4, 3.25, 3.46, 3.0, 4.0], // floor run east end again
-    [5.37, 5.53, 3.6, 3.78, 1.88, 2.65], // frame under calendar/map, west
-    [5.37, 5.53, 4.15, 5.6, 1.77, 1.95], // up beside the live calendar
-    [5.37, 5.53, 6.08, 6.4, 1.88, 2.65], // frame over calendar/map, west end
-    [2.8, 3.7, 6.52, 6.82, 3.0, 4.05], // ceiling run back west
-    [1.8, 2.45, 6.52, 6.82, 1.0, 3.4], // ceiling arm back
-    [0.78, 1.57, 6.0, 6.72, -0.75, 1.45], // top segment again
-    [0.78, 1.57, 3.85, 4.75, 2.55, 3.75], // low segment at the stair foot
-    [0.62, 0.76, 3.95, 4.4, 2.55, 2.95], // right tank wall, low
-    [0.62, 0.76, 5.15, 5.85, 1.95, 2.3], // right tank wall, mid climb
-    [-0.35, 0.45, 5.5, 6.5, 1.08, 1.45], // under the stairs, head end
-    [-0.4, 0.45, 3.95, 4.65, 2.05, 2.4], // under the stairs, mid
-    [-0.74, -0.62, 5.15, 5.85, 1.95, 2.3], // left tank wall, mid climb
-    [-0.74, -0.62, 3.95, 4.4, 2.55, 2.95], // left tank wall, low
-    [-0.35, 0.45, 3.78, 4.15, 2.35, 2.75], // under the stairs, back toward the foot
-    [0.62, 0.76, 3.95, 4.4, 2.55, 2.95], // right tank wall again
-    [0.78, 1.57, 3.85, 4.75, 2.55, 3.75], // back into the low segment
-    [0.38, 0.7, 5.9, 6.3, 3.62, 3.9], // riser into the stair ceiling
-    [-0.35, 0.5, 5.85, 6.02, 2.95, 3.3], // ceiling slab over the climb
-    [0.38, 0.7, 5.9, 6.3, 3.62, 3.9], // back down the riser
-    [0.78, 1.57, 3.85, 4.75, 2.55, 3.75], // low segment again
-    [0.78, 1.57, 4.6, 6.05, 1.15, 2.45], // diagonal up again
+    [0.78, 1.57, 6.0, 6.72, -0.75, 1.45], // 0: main staircase top segment
+    [0.78, 1.57, 6.56, 6.82, -3.2, -1.05], // 1: ceiling tie north to back wall
+    [1.4, 3.6, 6.58, 6.82, -3.55, -3.36], // 2: north back wall upper bridge, center-east
+    [4.4, 5.52, 6.58, 6.82, -3.55, -3.36], // 3: north back wall upper bridge, NE corner
+    [5.36, 5.54, 5.3, 6.45, -3.55, -3.36], // 4: NE corner riser, upper
+    [5.36, 5.54, 3.85, 5.1, -3.55, -3.36], // 5: NE corner riser, lower
+    [5.36, 5.54, 6.08, 6.52, -3.55, -3.36], // 6: back up NE corner riser
+    [5.36, 5.54, 6.08, 6.52, -2.4, -0.3], // 7: east wall upper run north of calendar
+    [5.36, 5.54, 6.08, 6.52, 0.2, 1.65], // 8: east wall upper run approaching calendar
+    [5.36, 5.54, 6.08, 6.52, 1.8, 2.6], // 9: frame over calendar/map, north end
+    [5.36, 5.54, 4.15, 5.65, 1.78, 1.94], // 10: down frame beside live calendar
+    [5.36, 5.54, 3.42, 3.76, 1.8, 2.3], // 11: frame under calendar/map, north end
+    [5.36, 5.54, 3.42, 3.76, -1.4, 0.85], // 12: east wall lower baseboard north of calendar
+    [5.36, 5.54, 3.42, 3.76, 2.2, 4.2], // 13: frame under calendar/map, mid
+    [5.36, 5.54, 3.42, 3.76, 4.55, 5.5], // 14: frame under calendar/map, south end
+    [5.36, 5.54, 4.2, 5.75, 5.38, 5.54], // 15: up frame beside tour map
+    [5.36, 5.54, 6.08, 6.52, 4.75, 5.54], // 16: frame over calendar/map, south end
+    [5.36, 5.54, 6.12, 6.46, 5.75, 7.2], // 17: east wall upper run south over closet
+    [5.36, 5.54, 6.14, 6.46, 7.42, 7.58], // 18: SE corner into south front valance
+    [3.55, 5.1, 6.14, 6.46, 7.42, 7.58], // 19: south front valance, east-mid
+    [3.2, 3.4, 4.0, 5.45, 7.5, 7.62], // 20: closet doorway frame, far side
+    [3.2, 3.4, 5.96, 6.4, 5.85, 7.2], // 21: closet doorway frame, top beam
+    [3.2, 3.4, 4.0, 5.45, 5.5, 5.62], // 22: closet doorway frame, near side
+    [3.4, 4.95, 6.12, 6.42, 5.08, 5.24], // 23: ceiling over closet wall
+    [3.2, 3.4, 5.96, 6.4, 5.3, 7.35], // 24: back along closet doorway top
+    [0.5, 3.0, 6.14, 6.46, 7.42, 7.58], // 25: south front valance, west-mid
+    [-0.72, -0.64, 6.14, 6.46, 7.42, 7.58], // 26: SW corner into west wall south panel
+    [-0.72, -0.64, 4.1, 5.95, 5.4, 7.2], // 27: west wall south panel
+    [-0.72, -0.64, 6.3, 6.5, 5.08, 5.57], // 28: west wall south panel -> museum ceiling channel
+    [-2.1, -0.85, 6.3, 6.5, 4.95, 5.55], // 29: museum overhead ceiling channel, east half
+    [-3.56, -2.3, 6.3, 6.5, 4.95, 5.55], // 30: museum overhead ceiling channel, west half
+    [-3.58, -3.4, 5.55, 6.3, 4.85, 5.72], // 31: museum wall aquarium, upper
+    [-3.58, -3.4, 4.45, 5.45, 5.1, 5.75], // 32: museum wall aquarium, mid
+    [-3.58, -3.4, 3.85, 4.55, 4.92, 5.58], // 33: museum wall aquarium, lower
+    [-3.56, -2.3, 3.24, 3.44, 4.95, 5.55], // 34: museum under-glass-floor channel, west half
+    [-2.1, -0.82, 3.24, 3.44, 4.95, 5.55], // 35: museum under-glass-floor channel, east half
+    [-0.72, -0.64, 3.24, 3.44, 4.4, 4.85], // 36: under-floor tie beneath landing doorway
+    [-0.65, 0.8, 3.24, 3.46, 2.85, 4.15], // 37: under-floor wall-to-wall run, west end
+    [1.6, 3.6, 3.24, 3.46, 2.85, 4.15], // 38: under-floor wall-to-wall run, mid loft
+    [4.1, 5.45, 3.24, 3.46, 2.85, 4.15], // 39: under-floor wall-to-wall run, east end
+    [1.0, 2.6, 3.24, 3.46, 3.05, 3.85], // 40: under-floor run back to stair foot
+    [0.78, 1.57, 3.85, 4.75, 2.55, 3.75], // 41: main staircase low segment at foot
+    [0.38, 0.74, 5.4, 6.45, 3.63, 3.9], // 42: riser at stair foot
+    [2.6, 5.2, 6.52, 6.8, 3.0, 4.0], // 43: overhead ceiling run wall-to-wall, east half
+    [1.75, 2.55, 6.52, 6.8, 1.0, 3.3], // 44: ceiling arm east
+    [-0.65, 1.6, 6.52, 6.8, 3.0, 4.0], // 45: overhead ceiling run wall-to-wall, west half
+    [-0.72, -0.64, 6.0, 6.52, 3.2, 4.85], // 46: lintel over LANDING_DOORWAY
+    [-0.55, 0.55, 5.82, 6.0, 3.08, 3.62], // 47: sloped stair ceiling, foot flat
+    [-0.55, 0.55, 6.46, 6.58, 2.62, 2.68], // 48: sloped stair ceiling, mid climb
+    [-0.55, 0.55, 7.46, 7.56, 2.05, 2.11], // 49: sloped stair ceiling, upper hatch arch
+    [-0.72, -0.64, 5.2, 6.35, 2.0, 2.45], // 50: left stair tank wall, upper-mid
+    [-0.72, -0.64, 3.95, 5.2, 2.55, 2.92], // 51: left stair tank wall, low
+    [-0.45, 0.45, 3.8, 4.55, 2.15, 2.65], // 52: under the stairs, lower-mid
+    [-0.45, 0.45, 5.4, 6.45, 1.05, 1.5], // 53: under the stairs, head end
+    [-0.7, -0.64, 4.1, 6.2, -0.4, 0.85], // 54: west wall north arm, south half
+    [-0.7, -0.64, 4.1, 6.2, -2.35, -0.7], // 55: west wall north arm, north half
+    [-0.72, -0.64, 5.88, 6.52, -3.5, -2.6], // 56: lintel over LANDING_WAY
+    [-0.65, 1.25, 6.58, 6.82, -3.55, -3.36], // 57: north back wall upper bridge, west half
+    [0.78, 1.57, 6.56, 6.82, -3.2, -1.05], // 58: ceiling tie south back into main tank
+    [0.78, 1.57, 4.65, 6.0, 1.2, 2.4], // 59: main staircase diagonal segment
+    [0.64, 0.74, 5.3, 6.35, 1.95, 2.35], // 60: right stair tank wall, upper-mid
+    [0.64, 0.74, 3.95, 5.2, 2.55, 2.92], // 61: right stair tank wall, low
+    [0.78, 1.57, 4.65, 6.0, 1.2, 2.4], // 62: diagonal climb back to top
   ];
-  // The museum wall aquarium's own school cycles its whole rectangle
-  const MUSEUM_ZONES: [number, number, number, number, number, number][] = [
-    [-3.58, -3.4, 5.6, 6.25, 4.85, 5.7],
-    [-3.58, -3.4, 4.6, 5.5, 5.15, 5.75],
-    [-3.58, -3.4, 3.9, 4.6, 4.85, 5.7],
-    [-3.58, -3.4, 4.6, 5.5, 4.8, 5.35],
-  ];
-  const waypoint = (zone: number, zones: [number, number, number, number, number, number][] = ZONES) => {
-    const [zx0, zx1, zy0, zy1, zz0, zz1] = zones[zone % zones.length];
+  const waypoint = (zone: number) => {
+    const [zx0, zx1, zy0, zy1, zz0, zz1] = ZONES[zone % ZONES.length];
     for (let tries = 0; tries < 40; tries++) {
       const p = new THREE.Vector3(
         zx0 + rand() * (zx1 - zx0),
@@ -797,29 +999,26 @@ export function buildAquarium(): THREE.Group {
           const p = new THREE.Vector3(zx0 + ((zx1 - zx0) * a) / 4, zy0 + ((zy1 - zy0) * b) / 4, zz0 + ((zz1 - zz0) * c) / 4);
           if (insideTank(p.x, p.y, p.z, 0.05)) return p;
         }
-    return zones === MUSEUM_ZONES ? new THREE.Vector3(-3.49, 5.05, 5.28) : new THREE.Vector3(cx, 4.3, 2.9);
+    return new THREE.Vector3(cx, 4.3, 2.9);
   };
   interface Fish {
     pos: THREE.Vector3;
     vel: THREE.Vector3;
     target: THREE.Vector3;
     zone: number;
-    zones: [number, number, number, number, number, number][];
     phase: number;
     size: number;
     speed: number;
   }
   const fish: Fish[] = Array.from({ length: FISH }, (_, i) => {
     fishMesh.setColorAt(i, new THREE.Color(fishTints[i % fishTints.length]));
-    const zones = i < 44 ? ZONES : MUSEUM_ZONES;
-    const zone = i % zones.length;
-    const start = waypoint(zone, zones);
+    const zone = Math.floor((i * ZONES.length) / FISH) % ZONES.length;
+    const start = waypoint(zone);
     return {
       pos: start,
       vel: new THREE.Vector3(0, 0, i % 2 ? 0.12 : -0.12),
-      target: waypoint(zone + 1, zones),
-      zone: zone + 1,
-      zones,
+      target: waypoint(zone + 1),
+      zone: (zone + 1) % ZONES.length,
       phase: rand() * Math.PI * 2,
       size: 0.75 + rand() * 0.9,
       speed: 0.22 + rand() * 0.2,
@@ -838,6 +1037,7 @@ export function buildAquarium(): THREE.Group {
   flakeMesh.frustumCulled = false;
   const flakes = Array.from({ length: FLAKES }, () => ({ pos: new THREE.Vector3(), live: false }));
   group.add(flakeMesh);
+  const feedCenter = new THREE.Vector3(cx, 4.5, 3.2);
   let fed = -Infinity;
   group.userData.feed = () => {
     fed = performance.now() / 1000;
@@ -847,7 +1047,7 @@ export function buildAquarium(): THREE.Group {
     });
   };
 
-  // ---------- bubbles rising through the whole tank ----------
+  // ---------- bubbles rising through the whole 360° tank ----------
   const bubbleMesh = new THREE.InstancedMesh(
     new THREE.SphereGeometry(0.011, 7, 6),
     new THREE.MeshBasicMaterial({ color: 0xd8f4ff, transparent: true, opacity: 0.55, depthWrite: false }),
@@ -857,18 +1057,25 @@ export function buildAquarium(): THREE.Group {
   bubbleMesh.frustumCulled = false;
   bubbleMesh.renderOrder = 5;
   const bubbleHome = () => {
-    // Half in the main staircase volume, half spread through the carved
-    // ceiling / right-wall / doorway runs
-    if (rand() < 0.4) {
+    const pick = rand();
+    if (pick < 0.25) {
       const { z, y } = insidePoint(0.14);
       return { x: cx + (rand() - 0.5) * (x1 - x0 - 0.2), z, y };
     }
-    if (rand() < 0.35) {
+    if (pick < 0.45) {
       const z = 1.1 + rand() * 1.8;
+      if (rand() < 0.5) {
+        return {
+          x: UNDER_STAIRS.x0 + 0.1 + rand() * (UNDER_STAIRS.x1 - UNDER_STAIRS.x0 - 0.2),
+          z,
+          y: UNDER_STAIRS.y0 + 0.1 + rand() * Math.max(0.05, roofStairY(z) - UNDER_STAIRS.y0 - 0.4),
+        };
+      }
+      const w = STAIR_TANK_WALLS[rand() < 0.5 ? 0 : 1];
       return {
-        x: UNDER_STAIRS.x0 + 0.1 + rand() * (UNDER_STAIRS.x1 - UNDER_STAIRS.x0 - 0.2),
+        x: w.x0 + 0.08 + rand() * Math.max(0.01, w.x1 - w.x0 - 0.16),
         z,
-        y: UNDER_STAIRS.y0 + 0.1 + rand() * Math.max(0.05, roofStairY(z) - UNDER_STAIRS.y0 - 0.4),
+        y: stairWallBottom(z) + 0.1 + rand() * Math.max(0.05, stairWallTop(z) - stairWallBottom(z) - 0.25),
       };
     }
     const b = TANK_RUNS[Math.floor(rand() * TANK_RUNS.length)];
@@ -898,7 +1105,7 @@ export function buildAquarium(): THREE.Group {
     const dt = Math.min(0.1, t - lastT);
     last = now;
     lastT = t;
-    if (camera.position.distanceTo(new THREE.Vector3(cx, 5.27, 1.5)) > 19) return;
+    if (camera.position.distanceTo(new THREE.Vector3(cx, 5.27, 1.5)) > 22) return;
     const eating = t - fed < MEAL;
     flakes.forEach((f, i) => {
       if (!eating) f.live = false;
@@ -911,17 +1118,17 @@ export function buildAquarium(): THREE.Group {
     });
     flakeMesh.instanceMatrix.needsUpdate = true;
     fish.forEach((f, i) => {
-      const food = eating && f.zones === ZONES ? flakes[i % FLAKES] : undefined;
+      const food = eating && f.pos.distanceToSquared(feedCenter) < 9 ? flakes[i % FLAKES] : undefined;
       const goal = food?.live ? food.pos : f.target;
       steer.copy(goal).sub(f.pos);
       const dist = steer.length();
       if (!food?.live && dist < 0.22) {
-        f.zone = (f.zone + 1) % f.zones.length;
-        f.target = waypoint(f.zone, f.zones);
+        f.zone = (f.zone + 1) % ZONES.length;
+        f.target = waypoint(f.zone);
       }
       if (food?.live && dist < 0.09) food.live = false;
-      // Steer toward the goal across the whole volume; the tank outline is
-      // the only bound, checked every tick so no fish leaves the rectangle
+      // Steer toward the goal across the whole 360° connected volume; the
+      // outer tank boundary is the only bound, checked every tick.
       steer.normalize().multiplyScalar(f.speed);
       f.vel.lerp(steer, Math.min(1, dt * 1.6));
       const next = f.pos.clone().addScaledVector(f.vel, dt);
@@ -929,8 +1136,7 @@ export function buildAquarium(): THREE.Group {
         f.pos.copy(next);
       } else {
         // Slide along the glass: every axis that stays in the water moves,
-        // else turn for a new waypoint. The bound is the whole connected
-        // tank, every carved run included.
+        // else turn for a new waypoint inside the current target zone.
         let slid = false;
         if (insideTank(next.x, f.pos.y, f.pos.z, 0.04)) { f.pos.x = next.x; slid = true; }
         if (insideTank(f.pos.x, next.y, f.pos.z, 0.04)) { f.pos.y = next.y; slid = true; }
@@ -938,7 +1144,7 @@ export function buildAquarium(): THREE.Group {
         if (!slid) {
           // Retarget the same zone: skipping ahead would strand a fish
           // on the wrong side of a connector run
-          f.target = waypoint(f.zone, f.zones);
+          f.target = waypoint(f.zone);
           f.vel.multiplyScalar(-0.4);
         }
       }

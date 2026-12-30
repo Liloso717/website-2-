@@ -71,6 +71,7 @@ import { LOFT_SOFA, SEAT_HEIGHT, SEATS, type Seat } from './seats';
 import { SHOP_CLOCK } from './buildShopClock';
 import { CAVE_SOFA, DONUT, IRON_MERIDIAN, POOL, STUDIO_ROOM, TREADMILL } from './buildUgcStudio';
 import { BAR, GARAGE, GLOBE, LEDGE, SCOPE, TRUCK, JEWELRY_CASE, LANDING_WAY, SCHEDULE_WALL, STAIRS, STAIRWELL, LIBRARY, LOOKBOOK_SHELF, SHOP_RACK_AT, BOWL, CLOSET, DEEPER, DIVE, FRONT_DOOR, HALL, ROOF, TALL_HALL, TRAP_DOOR } from './houseSize';
+import { VIP_LOUNGE } from './buildVipLounge';
 import { lightAllForGallery, PERSON_IN_GALLERY } from './galleryLight';
 import { JEWELRY_PIECES, MUSEUM_PHOTOS, type VillaExhibitSelection } from './museumCatalog';
 import type {
@@ -208,6 +209,8 @@ export interface VillaSceneController {
   endShow: () => void;
   /** Into the walk-in closet and up to its mirror */
   goToCloset: () => void;
+  /** Into the 2F WClub VIP Members Lounge */
+  goToVipLounge: () => void;
   /** Biggs walks to his Book Me folder, picks it up and holds it out. */
   showBookingFolder: () => void;
   putAwayBookingFolder: () => void;
@@ -801,10 +804,10 @@ const POSE_TARGETS: Record<Exclude<BiggsResolvedPose, 'walk'>, PoseTarget> = {
   },
   lounge: {
     floor: 'upstairs',
-    pos: new THREE.Vector3(3.4, UPPER_Y, -0.78),
+    pos: new THREE.Vector3(3.12, UPPER_Y + VIP_LOUNGE.daisHeight, -0.96),
     facingY: 0,
     clip: 'lounge',
-    label: 'Chilling on the loft sofa',
+    label: 'Chilling in the WClub VIP Lounge',
   },
   sleep: {
     floor: 'upstairs',
@@ -976,6 +979,12 @@ const CAMERA_PRESETS: Record<CameraPreset, CameraView> = {
     pos: new THREE.Vector3(5.32, 6.06, 1.44),
     target: new THREE.Vector3(1.55, 4.65, -2.05),
     fit: [4.55, 3.15],
+    inside: true,
+  },
+  'vip-lounge': {
+    pos: new THREE.Vector3(2.08, 5.38, 1.48),
+    target: new THREE.Vector3(3.92, 4.32, -0.68),
+    fit: [3.2, 2.5],
     inside: true,
   },
   studio: {
@@ -3191,6 +3200,18 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   /** Out the back door */
   const inYard = () => biggs.root.position.y < 1.85 && biggs.root.position.z < OUTSIDE_Z;
   const inCloset = () => currentFloor === 'upstairs' && act?.set !== 'roof' && !onRoof() && biggs.root.position.x > CLOSET.x0 - 0.1 && biggs.root.position.z > CLOSET.z0;
+  const inVipLounge = () => {
+    const { x, z } = biggs.root.position;
+    return (
+      currentFloor === 'upstairs' &&
+      act?.set !== 'roof' &&
+      !onRoof() &&
+      x >= VIP_LOUNGE.x0 - 0.08 &&
+      x <= VIP_LOUNGE.x1 + 0.08 &&
+      z >= VIP_LOUNGE.z0 - 0.08 &&
+      z <= VIP_LOUNGE.z1 + 0.08
+    );
+  };
   const onField = () => inYard() && biggs.root.position.z < FIELD_EDGE_Z;
   /** In the entry hall, behind the front door */
   const inHall = () => {
@@ -3205,9 +3226,17 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   /** On the high dive he's as high up as the loft, but still in the studio */
   const inStudio = () => act?.set === 'dive' || (biggs.root.position.y < 1.85 && biggs.root.position.x < STUDIO_EDGE_X && !inYard() && !inHall() && !outFront());
   const inGarage = () => inStudio() && act === null && biggs.root.position.x < GARAGE.x1 && biggs.root.position.z > GARAGE.z0;
-  /** The ground under him: the patio's stage and steps are higher than the rest */
+  /** The ground under him: the patio's stage, VIP dais and steps are higher than the rest */
   const groundAt = (floor: NavFloor, x: number, z: number) =>
-    floor === 'upstairs' ? UPPER_Y : floor === 'roof' ? roofHeight(x, z) : z < OUTSIDE_Z ? patioHeight(x, z) : LOWER_Y;
+    floor === 'upstairs'
+      ? x >= VIP_LOUNGE.x0 && x <= VIP_LOUNGE.x1 && z >= VIP_LOUNGE.z0 && z <= VIP_LOUNGE.z1
+        ? UPPER_Y + VIP_LOUNGE.daisHeight
+        : UPPER_Y
+      : floor === 'roof'
+      ? roofHeight(x, z)
+      : z < OUTSIDE_Z
+      ? patioHeight(x, z)
+      : LOWER_Y;
   /** The deck and the path to it stand a little proud of the gravel */
   const roofHeight = (x: number, z: number) => {
     const { deck, hatch, steps } = ROOF;
@@ -4719,10 +4748,17 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     activePose = pose;
     if (pose === 'lounge') {
       const { x, z } = LOFT_SOFA.from;
-      buildPathTo({ ...POSE_TARGETS.lounge, pos: new THREE.Vector3(x, UPPER_Y, z), clip: 'window' });
+      buildPathTo({ ...POSE_TARGETS.lounge, pos: new THREE.Vector3(x, groundAt('upstairs', x, z), z), clip: 'window' });
       seatNext = LOFT_SOFA;
     } else buildPathTo(POSE_TARGETS[pose]);
     syncBiggsShoppingBag(false);
+  }
+
+  function goToVipLounge() {
+    activityMode = 'lounge';
+    commandPose('lounge');
+    if (povMode === 'third-person') triggerCameraPreset('vip-lounge');
+    emitStateSnapshot(true);
   }
 
   const PATROL_STOPS: { floor: 'upstairs' | 'downstairs'; pos: THREE.Vector3; facingY: number; clip: BiggsClipName }[] = [
@@ -4860,7 +4896,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       sitLabel: seatNear()?.label ?? 'Sit here',
       sittingDown: (satDown && seat?.part !== 'off') || lyingBack(),
       inYard: inYard(),
-      place: act?.set === 'roof' ? 'roof' : outFront() || inHall() ? 'front' : inYard() ? 'yard' : inMuseum() ? 'museum' : inCloset() ? 'closet' : inGarage() ? 'garage' : inStudio() ? 'studio' : currentFloor === 'upstairs' ? 'loft' : 'shop',
+      place: act?.set === 'roof' ? 'roof' : outFront() || inHall() ? 'front' : inYard() ? 'yard' : inMuseum() ? 'museum' : inCloset() ? 'closet' : inVipLounge() ? 'vip' : inGarage() ? 'garage' : inStudio() ? 'studio' : currentFloor === 'upstairs' ? 'loft' : 'shop',
       usingPhone,
       writingBooking: writing,
       tryingOnItemId,
@@ -5199,6 +5235,8 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       ? 'photos'
       : inCloset()
       ? 'closet'
+      : inVipLounge()
+      ? 'vip-lounge'
       : inGarage()
       ? 'truck'
       : inStudio()
@@ -6017,6 +6055,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     if (obj?.userData.villaAction) {
       const rawAction = obj.userData.villaAction as
         | Exclude<BiggsResolvedPose, 'walk'>
+        | 'vip'
         | 'lookbook'
         | 'radio'
         | 'ipod'
@@ -6047,6 +6086,10 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       const label = String(obj.userData.villaLabel || 'Showroom');
       if (rawAction === 'pc') {
         openStudioPc();
+        return true;
+      }
+      if (rawAction === 'vip') {
+        goToVipLounge();
         return true;
       }
       if (rawAction === 'lookbook') {
@@ -11975,6 +12018,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       else options.onMirrorReached?.(held);
     },
     goToCloset: () => walkToMirror('closet'),
+    goToVipLounge,
     startDressing,
     turnBiggs: (dx) => {
       if (portrait) portrait.spin += dx * 0.012;

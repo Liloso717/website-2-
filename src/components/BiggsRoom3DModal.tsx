@@ -1976,6 +1976,10 @@ export function BiggsRoom3DModal({
       setActivityMode('showroom');
       setCameraPreset('patio');
       controllerRef.current?.goToYard();
+    } else if (place === 'vip') {
+      setActivityMode('lounge');
+      setCameraPreset('vip-lounge');
+      controllerRef.current?.goToVipLounge();
     } else if (place === 'closet') {
       setActivityMode('window');
       setCameraPreset('closet');
@@ -3048,7 +3052,7 @@ export function BiggsRoom3DModal({
               const showYardGame = snapshot.inYard && !snapshot.studioSet && !placesOpen;
               const showClosetAction = snapshot.place === 'closet' && !snapshot.isMoving && !placesOpen;
               const showIronMeridian = onManCaveSofa && ironMeridianUp && !placesOpen;
-              const showVipLounge = onManCaveSofa && !placesOpen;
+              const showVipLounge = (onManCaveSofa || (snapshot.place === 'vip' && !snapshot.isMoving)) && !placesOpen;
               const showRoofControls =
                 snapshot.roamingRoof && !snapshot.sittingDown && !snapshot.isMoving && !placesOpen;
               const showSitControl =

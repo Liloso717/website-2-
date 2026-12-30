@@ -39,6 +39,7 @@ const PLACES: { id: VillaPlace; label: string }[] = [
   { id: 'studio', label: 'TheWclubbiggs VIP' },
   { id: 'garage', label: 'Garage' },
   { id: 'loft', label: 'Loft' },
+  { id: 'vip', label: 'VIP Lounge' },
   { id: 'calendar', label: 'Live calendar' },
   { id: 'map', label: 'Tour map' },
   { id: 'closet', label: 'Walk-in closet' },
