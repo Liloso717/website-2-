@@ -28,7 +28,7 @@ export const AD_PACKAGES: AdPackage[] = [
     detail: 'Your music or brand on the house TVs every visitor sees, with your link.',
     priceUsd: 50,
     days: 7,
-    paymentLink: '',
+    paymentLink: 'https://cash.app/$thewclubbiggsllc/50',
   },
   {
     id: 'billboard',
@@ -37,7 +37,7 @@ export const AD_PACKAGES: AdPackage[] = [
     detail: 'Your name up top over the house and Nashville, seen from the roof and street.',
     priceUsd: 100,
     days: 7,
-    paymentLink: '',
+    paymentLink: 'https://cash.app/$thewclubbiggsllc/100',
   },
   {
     id: 'site-banner',
@@ -46,7 +46,7 @@ export const AD_PACKAGES: AdPackage[] = [
     detail: 'Banner on the site plus Biggs posts your music or brand to his people.',
     priceUsd: 150,
     days: 7,
-    paymentLink: '',
+    paymentLink: 'https://cash.app/$thewclubbiggsllc/150',
   },
   {
     id: 'takeover',
@@ -55,6 +55,6 @@ export const AD_PACKAGES: AdPackage[] = [
     detail: 'Every placement at once for a full week. The whole house is yours.',
     priceUsd: 300,
     days: 7,
-    paymentLink: '',
+    paymentLink: 'https://cash.app/$thewclubbiggsllc/300',
   },
 ];
