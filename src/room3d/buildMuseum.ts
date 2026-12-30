@@ -15,7 +15,7 @@ import { COVER_COUNT, type VideoCoversHandle } from './videoCovers';
 import type { VideoReelHandle } from './videoReel';
 import { BODY, drawnSurface, HEADING, siteFonts } from './wallPictures';
 import { isMobileOrLowMemDevice } from '../dressup/utils/mobilePerf';
-import { createEpoxyTigerWall } from './marble';
+import { createEpoxyTigerFloor, createEpoxyTigerWall } from './marble';
 
 interface MuseumMaterials {
   concrete: THREE.Material;
@@ -24,8 +24,6 @@ interface MuseumMaterials {
   oak: THREE.Material;
   walnut: THREE.Material;
   glass: THREE.Material;
-  /** The house epoxy pour as see-through tinted glass, for the floor */
-  epoxyGlass: THREE.Material;
 }
 
 export interface MuseumExhibitEntry {
@@ -91,12 +89,11 @@ export function buildMuseum(mats: MuseumMaterials, covers: VideoCoversHandle, re
   // The walls themselves: the floor's see-through epoxy pour, tiger print kept over it.
   // Shared house-wide; the gallery lighting below only darkens it inside this room.
   const wall = createEpoxyTigerWall();
-  const green = new THREE.MeshStandardMaterial({ color: 0x0f3732, roughness: 0.92, emissive: 0x0f3732, emissiveIntensity: 0.25 });
   const seat = new THREE.MeshStandardMaterial({ color: 0x23201e, roughness: 0.5 });
   const rope = new THREE.MeshStandardMaterial({ color: 0x138a86, roughness: 0.7 });
   const leaves = new THREE.MeshStandardMaterial({ color: 0x3b633c, roughness: 0.78 });
   // Dark in here, so the pictures and screens stand out under their spotlights
-  [plaster, wall, green, seat, rope, leaves, mats.black, mats.gold, mats.oak, mats.walnut].forEach((mat) => lightForGallery(mat));
+  [plaster, wall, seat, rope, leaves, mats.black, mats.gold, mats.oak, mats.walnut].forEach((mat) => lightForGallery(mat));
 
   const add = (geo: THREE.BufferGeometry, mat: THREE.Material, x: number, y: number, z: number, parent: THREE.Object3D = group) => {
     const mesh = new THREE.Mesh(geo, mat);
@@ -122,21 +119,25 @@ export function buildMuseum(mats: MuseumMaterials, covers: VideoCoversHandle, re
   box(6.15, 3.05, 0.2, mats.concrete, -3.82, 5.08, -3.76, walls);
   box(0.2, 3.05, 4.78, mats.concrete, -6.8, 5.08, -1.335, walls);
   box(3.36, 2.98, 0.04, wall, -5.12, 5.08, -3.63, walls);
-  box(2.66, 2.98, 0.04, green, -2.12, 5.08, -3.63, walls);
+  box(2.66, 2.98, 0.04, wall, -2.12, 5.08, -3.63, walls);
   box(0.03, 2.98, 4.6, wall, -6.685, 5.08, -1.35, walls);
-  box(0.05, 2.98, LANDING_DOORWAY.z0 - LANDING_WAY.z1, green, -0.825, 5.08, (LANDING_DOORWAY.z0 + LANDING_WAY.z1) / 2, walls);
-  box(0.05, 2.98, -0.28 + DEEPER - LANDING_DOORWAY.z1, green, -0.825, 5.08, (-0.28 + DEEPER + LANDING_DOORWAY.z1) / 2, walls);
-  box(0.05, 0.7, LANDING_DOORWAY.z1 - LANDING_DOORWAY.z0, green, -0.825, 6.22, (LANDING_DOORWAY.z0 + LANDING_DOORWAY.z1) / 2, walls);
-  box(0.05, 0.84, 3.62 + LANDING_WAY.z1, green, -0.825, 6.15, (LANDING_WAY.z1 - 3.62) / 2, walls);
+  box(0.05, 2.98, LANDING_DOORWAY.z0 - LANDING_WAY.z1, wall, -0.825, 5.08, (LANDING_DOORWAY.z0 + LANDING_WAY.z1) / 2, walls);
+  box(0.05, 2.98, -0.28 + DEEPER - LANDING_DOORWAY.z1, wall, -0.825, 5.08, (-0.28 + DEEPER + LANDING_DOORWAY.z1) / 2, walls);
+  box(0.05, 0.7, LANDING_DOORWAY.z1 - LANDING_DOORWAY.z0, wall, -0.825, 6.22, (LANDING_DOORWAY.z0 + LANDING_DOORWAY.z1) / 2, walls);
+  box(0.05, 0.84, 3.62 + LANDING_WAY.z1, wall, -0.825, 6.15, (LANDING_WAY.z1 - 3.62) / 2, walls);
   box(0.1, 2.98, 0.75, wall, -3.45, 5.08, -3.3, walls);
-  // See-through epoxy glass floor, Mike's teal swirl pour: the UGC studio
-  // below shows through the tint. One continuous seamless sheet — no square
-  // tiles or pane divisions, the swirls flow uninterrupted; only a clean
-  // steel perimeter edge. Same top height as the old oak (3.6), so walking
-  // height and nav are unchanged. Tinted glass, not a mirror — no extra
-  // render pass.
+  // See-through epoxy glass floor, Mike's teal swirl pour with the tiger
+  // print over it in the strong floor print, so the stripes read at a slant:
+  // the UGC studio below still shows through the tinted field between them.
+  // One continuous seamless sheet — no square tiles or pane divisions, the
+  // swirls and print flow uninterrupted; only a clean steel perimeter edge.
+  // Same top height as the old oak (3.6), so walking height and nav are
+  // unchanged. Tinted glass, not a mirror — no extra render pass. Like the
+  // plain glass before it, the floor isn't gallery-darkened, so the print
+  // stays readable in the dim room.
+  const floor = createEpoxyTigerFloor();
   const glassFloor = (w: number, d: number, x: number, z: number) => {
-    const paneMesh = box(w, 0.05, d, mats.epoxyGlass, x, 3.575, z);
+    const paneMesh = box(w, 0.05, d, floor, x, 3.575, z);
     paneMesh.castShadow = false;
     paneMesh.receiveShadow = false;
     paneMesh.renderOrder = 2;
@@ -373,7 +374,7 @@ export function buildMuseum(mats: MuseumMaterials, covers: VideoCoversHandle, re
   obstacles.push(lookbookWall);
   const wallLength = LOOKBOOK_WALL.z1 - LOOKBOOK_WALL.z0;
   const wallMidZ = (LOOKBOOK_WALL.z0 + LOOKBOOK_WALL.z1) / 2;
-  box(LOOKBOOK_WALL.thick, LOOKBOOK_WALL.top - FLOOR_Y, wallLength, green, LOOKBOOK_WALL.x, (FLOOR_Y + LOOKBOOK_WALL.top) / 2, wallMidZ, lookbookWall);
+  box(LOOKBOOK_WALL.thick, LOOKBOOK_WALL.top - FLOOR_Y, wallLength, wall, LOOKBOOK_WALL.x, (FLOOR_Y + LOOKBOOK_WALL.top) / 2, wallMidZ, lookbookWall);
   box(LOOKBOOK_WALL.thick + 0.08, 0.05, wallLength + 0.08, mats.black, LOOKBOOK_WALL.x, LOOKBOOK_WALL.top + 0.025, wallMidZ, lookbookWall);
   box(LOOKBOOK_WALL.thick + 0.04, 0.03, wallLength + 0.04, mats.gold, LOOKBOOK_WALL.x, LOOKBOOK_WALL.top - 0.015, wallMidZ, lookbookWall);
   box(LOOKBOOK_WALL.thick + 0.1, 0.12, wallLength + 0.1, mats.black, LOOKBOOK_WALL.x, FLOOR_Y + 0.06, wallMidZ, lookbookWall);
