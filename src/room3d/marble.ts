@@ -136,18 +136,39 @@ function pourEpoxy(): THREE.CanvasTexture {
         const poured = (from[c] * (1 - f) + until[c] * f) * shade;
         data[o + c] = poured * (1 - wisp * 0.45) + [210, 240, 234][c] * wisp * 0.45;
       }
-      // For the see-through walls and floors: the dark veins hold more tint,
-      // the pale crests let more of what's behind show through
-      data[o + 3] = 150 + vein * 85 - wisp * 40;
+      // Fully opaque on purpose. The tint for the see-through walls and
+      // floors (dark veins hold more, pale crests let more through) is
+      // derived from the pour's luminance in the shader instead of living
+      // in this alpha channel: a canvas texture with alpha is stored
+      // premultiplied, and on Mike's 2012 Mac the premultiplied mipmaps
+      // muddied the teal toward brown at desktop distance, while phones
+      // viewing close up stayed teal
+      data[o + 3] = 255;
     }
   }
   ctx.putImageData(image, 0, 0);
   const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
+  // No hardware sRGB decode: old Intel Mac drivers (Mike's 2012 Mac) mishandle
+  // SRGB8_ALPHA8 canvas textures sampled with explicit gradients in a custom
+  // shader and flip the teal epoxy brown, while phones render it correctly.
+  // The shader decodes sRGB by hand instead (see DECODE below), which is the
+  // exact same colour everywhere and never touches the buggy path
+  texture.colorSpace = THREE.NoColorSpace;
   texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
   texture.anisotropy = 8;
   return texture;
 }
+
+/**
+ * Exact sRGB-to-linear decode, done by hand in the shader so the pour and
+ * the tiger print never rely on the GPU's sRGB texture format — the path
+ * that turns the floor brown on a 2012 Mac. Same result as hardware decode
+ * on every phone, so the look Mike approved doesn't change.
+ */
+const DECODE = `
+  vec3 epoxyDecode(vec3 c) {
+    return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c));
+  }`;
 
 /** The pour is made once per live scene and shared by the floors and the walls */
 let sharedPour: THREE.CanvasTexture | undefined;
@@ -172,14 +193,17 @@ export function createMarbleFloors(): MarbleFloors {
         .replace('#include <common>', '#include <common>\nvarying vec2 vFloor;')
         .replace('#include <begin_vertex>', '#include <begin_vertex>\n  vFloor = (modelMatrix * vec4(transformed, 1.0)).xz;');
       shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', '#include <common>\nuniform sampler2D epoxy;\nvarying vec2 vFloor;')
+        .replace('#include <common>', `#include <common>\nuniform sampler2D epoxy;\nvarying vec2 vFloor;${DECODE}`)
         .replace(
           '#include <map_fragment>',
           `
   {
     vec2 at = vFloor / ${SPAN.toFixed(2)};
-    vec4 poured = textureGrad(epoxy, at, dFdx(at), dFdy(at));
-    diffuseColor.rgb *= poured.rgb;
+    // Implicit derivatives, not textureGrad: explicit-gradient sampling of
+    // a mipmapped texture is another old-Intel-Mac wrong-colour path, and
+    // nothing here needs it
+    vec3 poured = epoxyDecode(texture(epoxy, at).rgb);
+    diffuseColor.rgb *= poured;
   }`
         );
     };
@@ -246,7 +270,7 @@ function makeEpoxyTiger(solid: boolean, strongPrint: boolean): THREE.MeshPhysica
   blankCtx.fillStyle = '#33afb7';
   blankCtx.fillRect(0, 0, 1, 1);
   const blankTex = new THREE.CanvasTexture(blank);
-  blankTex.colorSpace = THREE.SRGBColorSpace;
+  blankTex.colorSpace = THREE.NoColorSpace;
   const stripes: { value: THREE.Texture } = { value: blankTex };
   let matDisposed = false;
   new THREE.TextureLoader().load(
@@ -256,7 +280,8 @@ function makeEpoxyTiger(solid: boolean, strongPrint: boolean): THREE.MeshPhysica
         tex.dispose();
         return;
       }
-      tex.colorSpace = THREE.SRGBColorSpace;
+      // Hand-decoded in the shader like the pour (see DECODE)
+      tex.colorSpace = THREE.NoColorSpace;
       tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
       tex.anisotropy = 8;
       blankTex.dispose();
@@ -307,7 +332,7 @@ function makeEpoxyTiger(solid: boolean, strongPrint: boolean): THREE.MeshPhysica
     shader.fragmentShader = shader.fragmentShader
       .replace(
         '#include <common>',
-        '#include <common>\nuniform sampler2D epoxy;\nuniform sampler2D stripes;\nvarying vec3 vWallAt;\nvarying vec3 vWallFacing;'
+        `#include <common>\nuniform sampler2D epoxy;\nuniform sampler2D stripes;\nvarying vec3 vWallAt;\nvarying vec3 vWallFacing;${DECODE}`
       )
       .replace(
         '#include <map_fragment>',
@@ -318,16 +343,24 @@ function makeEpoxyTiger(solid: boolean, strongPrint: boolean): THREE.MeshPhysica
     // flat surfaces (the pool deck, the patio) are poured in plan, like a floor
     float along = abs(facing.x) > abs(facing.z) ? -sign(facing.x) * vWallAt.z : sign(facing.z) * vWallAt.x;
     vec2 at = abs(facing.y) > 0.7 ? vWallAt.xz : vec2(along, vWallAt.y);
-    vec4 poured = textureGrad(epoxy, at / ${SPAN.toFixed(2)}, dFdx(at / ${SPAN.toFixed(2)}), dFdy(at / ${SPAN.toFixed(2)}));
+    vec3 poured = epoxyDecode(texture(epoxy, at / ${SPAN.toFixed(2)}).rgb);
     vec2 printAt = vec2(at.x / ${(strongPrint ? 1.28 : STRIPE_REPEAT.wide).toFixed(3)}, at.y / ${(strongPrint ? 1.35 : STRIPE_REPEAT.high).toFixed(3)});
-    vec4 print = textureGrad(stripes, printAt, dFdx(printAt), dFdy(printAt));
+    vec3 print = epoxyDecode(texture(stripes, printAt).rgb);
     // The print is dark stripes on teal: the dark part is the tiger, kept in
     // its own colour and near-solid; the teal field gives way to the pour.
     // On floors the stripes go near-black with a wider mask (see above), or
     // dark-teal-on-teal vanishes into the swirls
-    float tiger = 1.0 - smoothstep(${strongPrint ? '0.15, 0.30' : '0.13, 0.24'}, dot(print.rgb, vec3(0.2126, 0.7152, 0.0722)));
-    diffuseColor.rgb = mix(poured.rgb${strongPrint ? ' * 1.06' : ''}, print.rgb${strongPrint ? ' * 0.30' : ''}, tiger);
-    ${solid ? '' : 'diffuseColor.a *= mix(mix(0.30, 0.68, poured.a), 0.97, tiger);'}
+    float tiger = 1.0 - smoothstep(${strongPrint ? '0.15, 0.30' : '0.13, 0.24'}, dot(print, vec3(0.2126, 0.7152, 0.0722)));
+    diffuseColor.rgb = mix(poured${strongPrint ? ' * 1.06' : ''}, print${strongPrint ? ' * 0.30' : ''}, tiger);
+    ${
+      solid
+        ? ''
+        : `// Tint from the pour itself: dark veins hold more, pale crests let
+    // more through — the same balance the old alpha channel carried,
+    // without an alpha channel for old drivers to premultiply into mud
+    float tint = clamp(0.95 - dot(poured, vec3(0.2126, 0.7152, 0.0722)) * 1.1, 0.42, 0.92);
+    diffuseColor.a *= mix(mix(0.30, 0.68, tint), 0.97, tiger);`
+    }
   }`
       );
   };

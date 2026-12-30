@@ -1428,6 +1428,12 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   // Something for glass, chrome, gold and car paint to reflect
   const buildReflections = (): THREE.WebGLRenderTarget | null => {
     try {
+      // PMREM renders into a half-float target. Old Intel Macs (Mike's 2012
+      // Mac) often can't render to half-float in WebGL2, and instead of
+      // failing cleanly the environment comes back wrong-coloured — a warm
+      // wash over every glossy surface, worst on the clearcoat epoxy floor.
+      // No environment beats a brown one; lights still carry the gloss
+      if (!renderer.extensions.has('EXT_color_buffer_half_float')) return null;
       const pmrem = new THREE.PMREMGenerator(renderer);
       const roomEnv = new RoomEnvironment();
       const target = pmrem.fromScene(roomEnv, 0.03);
