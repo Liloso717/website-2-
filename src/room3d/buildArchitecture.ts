@@ -19,6 +19,7 @@ import lookbookCoverUrl from '../assets/images/lookbook_cover_fw_768.webp';
 import { BACK_DOOR, buildBackyard, SQUAD_BATTLE, wallWithDoorway, type BackyardHandle } from './buildBackyard';
 import { buildBioWall, type BioWallHandle } from './buildBioWall';
 import { buildBrandDecor } from './buildBrandDecor';
+import { buildActionFigure } from './buildActionFigure';
 import { buildCornerTv, type CornerTvHandle } from './buildCornerTv';
 import { buildLibrary, type LibraryHandle } from './buildLibrary';
 import { buildMuseum, type MuseumHandle } from './buildMuseum';
@@ -1409,6 +1410,11 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   bedGroup.add(bedLampBase, bedLampGlobe);
   tagInteractable(bedGroup, { action: 'sleep', label: 'Loft Platform Bed' }, interactables);
   group.add(bedGroup);
+
+  // Page 28 as a collectible action figure, on a shelf over the bedside table
+  const actionFigure = buildActionFigure();
+  actionFigure.position.set(3.28, 4.52, -3.44);
+  group.add(actionFigure);
 
   // 7D. Back-Left Credenza, with Biggs's bio and socials on the wall above it
   group.add(shadowBox(1.65, 0.68, 0.44, walnutMat, 2.05, 3.94, -3.38));

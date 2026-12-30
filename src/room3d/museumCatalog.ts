@@ -30,7 +30,6 @@ import snakeFurUrl from '../assets/images/lookbook/snake-fur.webp';
 import raceCrosswalkUrl from '../assets/images/lookbook/race-crosswalk.webp';
 import suitNecklaceUrl from '../assets/images/lookbook/suit-necklace.webp';
 import tanShirtUrl from '../assets/images/lookbook/tan-shirt.webp';
-import tigerCarUrl from '../assets/images/lookbook/tiger-car.webp';
 import tigerDetailsUrl from '../assets/images/lookbook/tiger-details.webp';
 import suvUrl from '../assets/images/lookbook/suv.webp';
 import jewelCrownUrl from '../assets/images/art/jewel-crown.webp';
@@ -117,26 +116,26 @@ export const MUSEUM_PHOTOS: MuseumPhotoSpec[] = [
       turn: -Math.PI / 2,
     })
   ),
-  // On the freestanding lookbook wall, three to a side, in step with the side-wall pictures
+  // On the freestanding lookbook wall: three facing the side-wall pictures, and
+  // the two left facing the glass recentered as a pair either side of the middle
   ...(
     [
       // Facing the side-wall pictures
-      ['lookbook-race-crosswalk', raceCrosswalkUrl, 'Race Jacket Crosswalk', [0.66, 0.88], 1],
-      ['lookbook-suit-necklace', suitNecklaceUrl, 'Brown Suit and Pendant', [0.66, 0.88], 1],
-      ['lookbook-tan-shirt', tanShirtUrl, 'Fedora and Tan Shirt', [0.66, 0.88], 1],
+      ['lookbook-race-crosswalk', raceCrosswalkUrl, 'Race Jacket Crosswalk', [0.66, 0.88], 1, FRONT_PICTURES_Z[0]],
+      ['lookbook-suit-necklace', suitNecklaceUrl, 'Brown Suit and Pendant', [0.66, 0.88], 1, FRONT_PICTURES_Z[1]],
+      ['lookbook-tan-shirt', tanShirtUrl, 'Fedora and Tan Shirt', [0.66, 0.88], 1, FRONT_PICTURES_Z[2]],
       // Facing the glass
-      ['lookbook-tiger-car', tigerCarUrl, 'Cash by the Tiger Car', [0.66, 0.88], -1],
-      ['lookbook-tiger-details', tigerDetailsUrl, 'Teal Tiger, Every Angle', [0.7, 0.74], -1],
-      ['lookbook-suv', suvUrl, 'Suit Up in the SUV', [0.7, 0.39], -1],
+      ['lookbook-tiger-details', tigerDetailsUrl, 'Teal Tiger, Every Angle', [0.7, 0.74], -1, SIDE_PICTURES_Z[0]],
+      ['lookbook-suv', suvUrl, 'Suit Up in the SUV', [0.7, 0.39], -1, SIDE_PICTURES_Z[1]],
     ] as const
   ).map(
-    ([item, url, title, size, side], i): MuseumPhotoSpec => ({
+    ([item, url, title, size, side, z]): MuseumPhotoSpec => ({
       item,
       url,
       title,
       note: 'W Club Lookbook',
       size: [size[0], size[1]],
-      at: [LOOKBOOK_WALL.x + (side * LOOKBOOK_WALL.thick) / 2, 5.1, FRONT_PICTURES_Z[i % 3]],
+      at: [LOOKBOOK_WALL.x + (side * LOOKBOOK_WALL.thick) / 2, 5.1, z],
       turn: (side * Math.PI) / 2,
     })
   ),
@@ -252,6 +251,7 @@ export const MUSEUM_PHOTOS: MuseumPhotoSpec[] = [
     crop: [0.5730, 0.2691, 0.8718, 0.5062],
   },
   {
+    // Page 29, moved out of the lookbook to hang here in the museum
     item: 'museum-tiger-airport',
     url: tigerAirportUrl,
     title: 'Teal Tiger Travel Fit',
