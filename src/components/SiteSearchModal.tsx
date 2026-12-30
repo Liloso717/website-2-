@@ -86,7 +86,7 @@ export function SiteSearchModal({
         category: 'Pages',
         title: 'Stream Music — Latest & All Songs',
         subtitle: 'Browse latest drops, 3D vinyl mixtape crate, and 100+ songs',
-        keywords: 'music songs audio stream mixtapes latest radio',
+        keywords: 'music songs audio stream mixtapes latest ipod',
         icon: <Music2 className="w-4 h-4 text-[#0071E3]" />,
         action: () => {
           onClose();
@@ -457,12 +457,12 @@ export function SiteSearchModal({
             </div>
           )}
 
-          {/* Matching Songs — 1-tap play */}
+          {/* Matching Songs — 1-tap play brings up iPod */}
           {matchedTracks.length > 0 && (
             <div>
               <div className="px-2 pb-1.5 flex items-center justify-between">
                 <span className="text-[11px] font-black uppercase tracking-[0.14em] text-[#5D564E]">
-                  Songs · Play now ({matchedTracks.length})
+                  Songs · Play on iPod ({matchedTracks.length})
                 </span>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">

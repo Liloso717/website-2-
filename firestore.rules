@@ -535,6 +535,22 @@ service cloud.firestore {
              data.createdAt is string && data.createdAt.size() > 0 && data.createdAt.size() <= 40;
     }
 
+
+    function isValidAdRequest(data) {
+      return data.keys().hasAll(['requestId', 'name', 'contact', 'packageId', 'packageName', 'priceUsd', 'status', 'createdAt']) &&
+             data.keys().hasOnly(['requestId', 'name', 'contact', 'brandLink', 'packageId', 'packageName', 'priceUsd', 'message', 'status', 'createdAt']) &&
+             isValidId(data.requestId) &&
+             data.name is string && data.name.size() > 0 && data.name.size() <= 100 &&
+             data.contact is string && data.contact.size() > 3 && data.contact.size() <= 150 &&
+             (!('brandLink' in data) || (data.brandLink is string && data.brandLink.size() <= 240)) &&
+             data.packageId is string && data.packageId.size() > 0 && data.packageId.size() <= 40 &&
+             data.packageName is string && data.packageName.size() > 0 && data.packageName.size() <= 80 &&
+             data.priceUsd is number && data.priceUsd >= 1 && data.priceUsd <= 50000 &&
+             (!('message' in data) || (data.message is string && data.message.size() <= 500)) &&
+             data.status == 'pending-payment' &&
+             data.createdAt is string && data.createdAt.size() > 0 && data.createdAt.size() <= 40;
+    }
+
     // Entity Validation: Top10ReportCard
     function isValidTop10ReportCard(data) {
       return data.keys().hasAll([
@@ -1583,6 +1599,15 @@ service cloud.firestore {
     // Tour Tickets & Event Bookings (PII protected)
     match /event_bookings/{bookingId} {
       allow create: if isValidId(bookingId) && isValidEventBooking(incoming());
+      allow read, delete: if isAdmin();
+    }
+
+
+    // Paid advertising requests (PII: create-only for fans, admin read/delete only)
+    match /ad_requests/{requestId} {
+      allow create: if isValidId(requestId) &&
+                    incoming().requestId == requestId &&
+                    isValidAdRequest(incoming());
       allow read, delete: if isAdmin();
     }
 

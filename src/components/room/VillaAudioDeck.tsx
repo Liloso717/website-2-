@@ -20,7 +20,7 @@ import {
 import type { SoundCloudTrackItem } from '../../data/soundcloudPlaylist';
 import { playIpodSound } from '../../utils/ipodSounds';
 
-export type VillaAudioDeviceMode = 'radio';
+export type VillaAudioDeviceMode = 'radio' | 'ipod';
 
 export interface VillaAudioControllerProps {
   tracks: SoundCloudTrackItem[];
@@ -43,8 +43,18 @@ export interface VillaAudioControllerProps {
 }
 
 interface VillaAudioDeckProps extends VillaAudioControllerProps {
+  mode: VillaAudioDeviceMode;
+  onSwitchMode: (mode: VillaAudioDeviceMode) => void;
   onClose: () => void;
   onInteractionGesture?: (kind: 'tune' | 'press' | 'scroll') => void;
+}
+
+function formatMs(ms: number): string {
+  if (!Number.isFinite(ms) || ms <= 0) return '0:00';
+  const totalSec = Math.floor(ms / 1000);
+  const mins = Math.floor(totalSec / 60);
+  const secs = totalSec % 60;
+  return `${mins}:${secs < 10 ? '0' : ''}${secs}`;
 }
 
 function trackIndexToFmFreq(trackIdx: number, total: number): string {
@@ -55,6 +65,8 @@ function trackIndexToFmFreq(trackIdx: number, total: number): string {
 }
 
 export const VillaAudioDeck: React.FC<VillaAudioDeckProps> = ({
+  mode,
+  onSwitchMode,
   onClose,
   tracks,
   currentTrackIndex,
@@ -63,6 +75,8 @@ export const VillaAudioDeck: React.FC<VillaAudioDeckProps> = ({
   trackArtwork,
   isPlaying,
   playbackPercent,
+  currentMs,
+  durationMs,
   isMuted,
   shuffleMode,
   onTogglePlay,
@@ -73,7 +87,7 @@ export const VillaAudioDeck: React.FC<VillaAudioDeckProps> = ({
   onToggleShuffle,
   onInteractionGesture,
 }) => {
-  const [showSongs, setShowSongs] = useState(false);
+  const [ipodScreen, setIpodScreen] = useState<'now-playing' | 'songs'>('now-playing');
   const [searchQuery, setSearchQuery] = useState('');
 
   const totalTracks = Math.max(1, tracks.length);
@@ -123,122 +137,51 @@ export const VillaAudioDeck: React.FC<VillaAudioDeckProps> = ({
     onSelectTrack(rand === safeIndex ? (rand + 1) % totalTracks : rand);
   };
 
-  return (
-    <div className="pointer-events-auto w-full max-w-[420px] rounded-2xl border border-[#d8b15a]/45 bg-[#12151a]/96 text-white shadow-[0_18px_48px_rgba(0,0,0,0.46)] overflow-hidden">
-      {/* Radio Header */}
-      <div className="flex items-center justify-between gap-2 px-3 py-2 border-b border-white/10 bg-[#181c23]">
-        <div className="flex items-center gap-2 min-w-0">
-          <Radio className="w-3.5 h-3.5 text-[#f4d482] shrink-0" />
-          <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#f4d482] truncate">
-            WCLUB 717 FM Radio
-          </span>
-          <span
-            className={`px-1.5 py-0.5 rounded text-[9px] font-black uppercase tracking-wider ${
-              isPlaying
-                ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/35'
-                : 'bg-amber-500/15 text-amber-300 border border-amber-400/25'
-            }`}
-          >
-            {isPlaying ? 'ON AIR' : 'STANDBY'}
-          </span>
-        </div>
+  if (mode === 'radio') {
+    return (
+      <div className="pointer-events-auto w-full max-w-[420px] rounded-2xl border border-[#d8b15a]/45 bg-[#12151a]/96 text-white shadow-[0_18px_48px_rgba(0,0,0,0.46)] overflow-hidden">
+        {/* Radio Header */}
+        <div className="flex items-center justify-between gap-2 px-3 py-2 border-b border-white/10 bg-[#181c23]">
+          <div className="flex items-center gap-2 min-w-0">
+            <Radio className="w-3.5 h-3.5 text-[#f4d482] shrink-0" />
+            <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#f4d482] truncate">
+              WCLUB 717 FM Radio
+            </span>
+            <span
+              className={`px-1.5 py-0.5 rounded text-[9px] font-black uppercase tracking-wider ${
+                isPlaying
+                  ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/35'
+                  : 'bg-amber-500/15 text-amber-300 border border-amber-400/25'
+              }`}
+            >
+              {isPlaying ? 'ON AIR' : 'STANDBY'}
+            </span>
+          </div>
 
-        <div className="flex items-center gap-1 shrink-0">
-          <button
-            type="button"
-            onClick={() => {
-              playIpodSound('menu', { enabled: true });
-              onInteractionGesture?.('scroll');
-              setShowSongs((open) => !open);
-            }}
-            className={`px-2 py-0.5 rounded-full text-[10px] font-bold flex items-center gap-1 transition-colors cursor-pointer ${
-              showSongs
-                ? 'bg-[#d8b15a] text-[#12151a]'
-                : 'bg-white/10 hover:bg-white/18 text-white/90'
-            }`}
-            title="Browse all songs"
-          >
-            <ListMusic className="w-3 h-3" />
-            <span>{showSongs ? 'Dial' : `${totalTracks} Songs`}</span>
-          </button>
-          <button
-            type="button"
-            onClick={onClose}
-            className="p-1 rounded-full text-white/70 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
-            aria-label="Close radio"
-          >
-            <X className="w-3.5 h-3.5" />
-          </button>
-        </div>
-      </div>
-
-      {showSongs ? (
-        /* Searchable Full 314-Song Library inside the Radio */
-        <div className="px-3 py-2.5 bg-[#151920] border-b border-white/10 flex flex-col gap-2">
-          <div className="flex items-center gap-1.5">
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => {
-                onInteractionGesture?.('scroll');
-                setSearchQuery(e.target.value);
-              }}
-              placeholder={`Search all ${totalTracks} songs...`}
-              className="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg bg-black/45 border border-white/15 text-xs text-white placeholder:text-white/45 focus:outline-none focus:border-[#d8b15a]"
-            />
+          <div className="flex items-center gap-1 shrink-0">
             <button
               type="button"
               onClick={() => {
-                playIpodSound('click', { enabled: true });
-                onInteractionGesture?.('press');
-                onToggleShuffle();
+                playIpodSound('menu', { enabled: true });
+                onSwitchMode('ipod');
               }}
-              className={`px-2.5 py-1.5 rounded-lg text-[10px] font-bold flex items-center gap-1 cursor-pointer transition-colors ${
-                shuffleMode
-                  ? 'bg-emerald-500/25 text-emerald-300 border border-emerald-400/40'
-                  : 'bg-white/8 text-white/75 hover:bg-white/15 border border-white/10'
-              }`}
-              title="Toggle shuffle"
+              className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-white/10 hover:bg-white/18 text-white/90 transition-colors cursor-pointer"
+              title="Switch to Biggs Classic iPod"
             >
-              <Shuffle className="w-3 h-3" />
-              <span>Shuffle</span>
+              iPod
+            </button>
+            <button
+              type="button"
+              onClick={onClose}
+              className="p-1 rounded-full text-white/70 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+              aria-label="Close radio"
+            >
+              <X className="w-3.5 h-3.5" />
             </button>
           </div>
-          <div className="max-h-[168px] overflow-y-auto overscroll-contain divide-y divide-white/8 pr-0.5">
-            {filteredSongs.map(({ track, idx }) => {
-              const active = idx === safeIndex;
-              return (
-                <button
-                  key={`${track.index}-${idx}`}
-                  type="button"
-                  onClick={() => {
-                    playIpodSound('radioLock', { enabled: true });
-                    onInteractionGesture?.('press');
-                    onSelectTrack(idx);
-                  }}
-                  className={`w-full text-left px-2 py-1.5 text-xs flex items-center justify-between gap-2 cursor-pointer transition-colors ${
-                    active
-                      ? 'bg-[#d8b15a]/20 text-[#fef3c7] font-bold rounded-md'
-                      : 'text-white/85 hover:bg-white/8'
-                  }`}
-                >
-                  <span className="truncate">
-                    <span className="text-[10px] text-white/45 tabular-nums mr-1.5">#{idx + 1}</span>
-                    {track.title}
-                  </span>
-                  <span className="text-[10px] text-white/50 shrink-0 truncate max-w-[90px]">
-                    {active ? (isPlaying ? '♪ Playing' : '❚❚ Paused') : track.artist}
-                  </span>
-                </button>
-              );
-            })}
-            {filteredSongs.length === 0 && (
-              <div className="py-5 text-center text-xs text-white/50">No matching songs</div>
-            )}
-          </div>
         </div>
-      ) : (
-        /* Illuminated Analog FM Dial Window */
+
+        {/* Illuminated Analog FM Dial Window */}
         <div className="px-3 pt-2.5 pb-2 bg-gradient-to-b from-[#2b1d0c] via-[#3a270f] to-[#201509] border-b border-[#d8b15a]/25">
           <div className="flex items-baseline justify-between gap-2 mb-1">
             <div className="flex items-baseline gap-1.5">
@@ -302,78 +245,303 @@ export const VillaAudioDeck: React.FC<VillaAudioDeckProps> = ({
             })}
           </div>
         </div>
-      )}
 
-      {/* Live Track Readout + Transport Controls */}
-      <div className="px-3 py-2.5 flex items-center gap-2.5">
-        <div className="w-10 h-10 rounded-lg bg-[#0c3a3d] border border-white/15 overflow-hidden flex items-center justify-center shrink-0">
-          {trackArtwork ? (
-            <img src={trackArtwork} alt={trackTitle} className="w-full h-full object-cover" />
-          ) : (
-            <Disc3 className="w-5 h-5 text-[#f4d482]" />
-          )}
-        </div>
-
-        <div className="min-w-0 flex-1">
-          <div className="text-xs font-bold truncate text-white">{trackTitle || 'WCLUB Radio'}</div>
-          <div className="text-[10px] text-white/60 truncate">{trackArtist || 'mrbiggs717o'}</div>
-          <div className="mt-1.5 h-1 w-full rounded-full bg-white/12 overflow-hidden">
-            <div
-              className="h-full bg-emerald-400 rounded-full transition-[width] duration-200"
-              style={{ width: `${Math.max(0, Math.min(100, playbackPercent))}%` }}
-            />
+        {/* Live Track Readout + Transport Controls */}
+        <div className="px-3 py-2.5 flex items-center gap-2.5">
+          <div className="w-10 h-10 rounded-lg bg-[#0c3a3d] border border-white/15 overflow-hidden flex items-center justify-center shrink-0">
+            {trackArtwork ? (
+              <img src={trackArtwork} alt={trackTitle} className="w-full h-full object-cover" />
+            ) : (
+              <Disc3 className="w-5 h-5 text-[#f4d482]" />
+            )}
           </div>
+
+          <div className="min-w-0 flex-1">
+            <div className="text-xs font-bold truncate text-white">{trackTitle || 'WCLUB Radio'}</div>
+            <div className="text-[10px] text-white/60 truncate">{trackArtist || 'mrbiggs717o'}</div>
+            <div className="mt-1.5 h-1 w-full rounded-full bg-white/12 overflow-hidden">
+              <div
+                className="h-full bg-emerald-400 rounded-full transition-[width] duration-200"
+                style={{ width: `${Math.max(0, Math.min(100, playbackPercent))}%` }}
+              />
+            </div>
+          </div>
+
+          <div className="flex items-center gap-1 shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                playIpodSound('radioTick', { enabled: true });
+                onInteractionGesture?.('press');
+                onPrevTrack();
+              }}
+              className="w-7 h-7 rounded-full bg-white/10 hover:bg-white/18 flex items-center justify-center cursor-pointer transition-colors"
+              aria-label="Previous song"
+            >
+              <SkipBack className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={(e) => {
+                playIpodSound('radioLock', { enabled: true });
+                onInteractionGesture?.('press');
+                onTogglePlay(e);
+              }}
+              className="w-11 h-11 rounded-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 flex items-center justify-center cursor-pointer transition-colors shadow-sm"
+              aria-label={isPlaying ? 'Pause song' : 'Play song'}
+            >
+              {isPlaying ? <Pause className="w-4 h-4 fill-current" /> : <Play className="w-4 h-4 fill-current ml-0.5" />}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                playIpodSound('radioTick', { enabled: true });
+                onInteractionGesture?.('press');
+                onNextTrack();
+              }}
+              className="w-7 h-7 rounded-full bg-white/10 hover:bg-white/18 flex items-center justify-center cursor-pointer transition-colors"
+              aria-label="Next song"
+            >
+              <SkipForward className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                playIpodSound('click', { enabled: true });
+                onInteractionGesture?.('press');
+                onToggleMute();
+              }}
+              className="w-7 h-7 rounded-full bg-white/8 hover:bg-white/16 text-white/75 flex items-center justify-center cursor-pointer transition-colors"
+              aria-label={isMuted ? 'Unmute' : 'Mute'}
+            >
+              {isMuted ? <VolumeX className="w-3.5 h-3.5 text-rose-400" /> : <Volume2 className="w-3.5 h-3.5" />}
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // CLASSIC INTERACTIVE IPOD MODE
+  return (
+    <div className="pointer-events-auto w-full max-w-[360px] rounded-2xl border border-white/60 bg-gradient-to-b from-[#f1f4f8] via-[#dce1e9] to-[#c4ccd8] text-slate-900 shadow-[0_20px_52px_rgba(0,0,0,0.42)] overflow-hidden">
+      {/* Brushed Aluminum Top Bar */}
+      <div className="flex items-center justify-between gap-2 px-3 py-1.5 border-b border-slate-900/12">
+        <div className="flex items-center gap-1.5 min-w-0">
+          <Disc3 className="w-3.5 h-3.5 text-slate-700 shrink-0" />
+          <span className="text-[11px] font-extrabold tracking-tight text-slate-800 truncate">
+            Biggs Classic iPod
+          </span>
+          <span className="text-[9.5px] font-bold text-slate-500 tabular-nums shrink-0">
+            {totalTracks} songs
+          </span>
         </div>
 
         <div className="flex items-center gap-1 shrink-0">
           <button
             type="button"
             onClick={() => {
-              playIpodSound('radioTick', { enabled: true });
-              onInteractionGesture?.('press');
-              onPrevTrack();
+              playIpodSound('radioPowerUp', { enabled: true });
+              onSwitchMode('radio');
             }}
-            className="w-7 h-7 rounded-full bg-white/10 hover:bg-white/18 flex items-center justify-center cursor-pointer transition-colors"
-            aria-label="Previous song"
+            className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-900/10 hover:bg-slate-900/18 text-slate-800 transition-colors cursor-pointer"
+            title="Switch to WCLUB FM Radio"
           >
-            <SkipBack className="w-3.5 h-3.5" />
+            Radio
           </button>
           <button
             type="button"
-            onClick={(e) => {
-              playIpodSound('radioLock', { enabled: true });
-              onInteractionGesture?.('press');
-              onTogglePlay(e);
-            }}
-            className="w-11 h-11 rounded-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 flex items-center justify-center cursor-pointer transition-colors shadow-sm"
-            aria-label={isPlaying ? 'Pause song' : 'Play song'}
+            onClick={onClose}
+            className="p-1 rounded-full text-slate-600 hover:text-slate-950 hover:bg-slate-900/10 transition-colors cursor-pointer"
+            aria-label="Close iPod"
           >
-            {isPlaying ? <Pause className="w-4 h-4 fill-current" /> : <Play className="w-4 h-4 fill-current ml-0.5" />}
+            <X className="w-3.5 h-3.5" />
           </button>
+        </div>
+      </div>
+
+      {/* Side-by-Side Classic LCD Screen + Tactile Click Wheel */}
+      <div className="p-2.5 flex items-center gap-3">
+        {/* Backlit Classic iPod Screen */}
+        <div className="flex-1 min-w-0 rounded-xl border-2 border-slate-800 bg-[#e8f0f8] overflow-hidden shadow-inner">
+          {/* LCD Header */}
+          <div className="px-2 py-1 bg-gradient-to-b from-slate-800 to-slate-900 text-white flex items-center justify-between text-[9.5px] font-bold">
+            <span>{ipodScreen === 'songs' ? 'Website Songs' : isPlaying ? '▶ Now Playing' : '❚❚ Paused'}</span>
+            <button
+              type="button"
+              onClick={() => {
+                playIpodSound('menu', { enabled: true });
+                onInteractionGesture?.('scroll');
+                setIpodScreen((s) => (s === 'songs' ? 'now-playing' : 'songs'));
+              }}
+              className="flex items-center gap-0.5 text-emerald-300 hover:text-emerald-200 cursor-pointer"
+            >
+              <ListMusic className="w-2.5 h-2.5" />
+              <span>{ipodScreen === 'songs' ? 'Player' : 'Songs'}</span>
+            </button>
+          </div>
+
+          {ipodScreen === 'songs' ? (
+            <div className="p-1.5 flex flex-col gap-1">
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => {
+                  onInteractionGesture?.('scroll');
+                  setSearchQuery(e.target.value);
+                }}
+                placeholder="Filter songs..."
+                className="w-full px-2 py-0.5 rounded bg-white border border-slate-300 text-[10px] text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-emerald-500"
+              />
+              <div className="max-h-[96px] overflow-y-auto divide-y divide-slate-300/60 pr-0.5">
+                {filteredSongs.slice(0, 60).map(({ track, idx }) => {
+                  const active = idx === safeIndex;
+                  return (
+                    <button
+                      key={`${track.index}-${idx}`}
+                      type="button"
+                      onClick={() => {
+                        playIpodSound('select', { enabled: true });
+                        onInteractionGesture?.('press');
+                        onSelectTrack(idx);
+                        setIpodScreen('now-playing');
+                      }}
+                      className={`w-full text-left px-1.5 py-1 text-[10px] font-semibold truncate flex items-center justify-between gap-1 cursor-pointer transition-colors ${
+                        active
+                          ? 'bg-blue-600 text-white rounded'
+                          : 'text-slate-800 hover:bg-blue-500/15'
+                      }`}
+                    >
+                      <span className="truncate">{track.title}</span>
+                      {active && <span className="text-[8.5px] shrink-0">{isPlaying ? '♪' : '❚❚'}</span>}
+                    </button>
+                  );
+                })}
+                {filteredSongs.length === 0 && (
+                  <div className="py-3 text-center text-[10px] text-slate-500">No matching songs</div>
+                )}
+              </div>
+            </div>
+          ) : (
+            <div className="p-2 flex flex-col gap-1.5">
+              <div className="flex items-center gap-2">
+                <div className="w-11 h-11 rounded-md bg-[#0c3a3d] border border-slate-400/50 overflow-hidden flex items-center justify-center shrink-0">
+                  {trackArtwork ? (
+                    <img src={trackArtwork} alt={trackTitle} className="w-full h-full object-cover" />
+                  ) : (
+                    <span className="text-sm font-black text-[#f4d482]">W</span>
+                  )}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="text-[11px] font-extrabold text-slate-900 leading-tight truncate">
+                    {trackTitle || 'WCLUB Track'}
+                  </div>
+                  <div className="text-[9.5px] font-semibold text-slate-600 truncate">
+                    {trackArtist || 'mrbiggs717o'}
+                  </div>
+                  <div className="text-[9px] font-bold text-emerald-700 mt-0.5 tabular-nums">
+                    #{safeIndex + 1} of {totalTracks}
+                    {shuffleMode ? ' · Shuffle' : ''}
+                  </div>
+                </div>
+              </div>
+
+              {/* Scrubber + Time */}
+              <div>
+                <div className="h-1.5 w-full rounded-full bg-slate-300 overflow-hidden">
+                  <div
+                    className="h-full bg-gradient-to-r from-emerald-500 to-blue-600 rounded-full transition-[width] duration-200"
+                    style={{ width: `${Math.max(0, Math.min(100, playbackPercent))}%` }}
+                  />
+                </div>
+                <div className="flex justify-between text-[8.5px] font-bold text-slate-500 tabular-nums mt-0.5">
+                  <span>{formatMs(currentMs)}</span>
+                  <span>{durationMs > 0 ? `-${formatMs(Math.max(0, durationMs - currentMs))}` : 'LIVE'}</span>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Classic Tactile Click Wheel */}
+        <div className="relative w-[104px] h-[104px] rounded-full bg-white border border-slate-300 shadow-[inset_0_2px_6px_rgba(0,0,0,0.08),0_4px_12px_rgba(0,0,0,0.12)] shrink-0">
+          {/* Top: MENU */}
           <button
             type="button"
             onClick={() => {
-              playIpodSound('radioTick', { enabled: true });
-              onInteractionGesture?.('press');
-              onNextTrack();
+              playIpodSound('menu', { enabled: true });
+              onInteractionGesture?.('scroll');
+              setIpodScreen((s) => (s === 'songs' ? 'now-playing' : 'songs'));
             }}
-            className="w-7 h-7 rounded-full bg-white/10 hover:bg-white/18 flex items-center justify-center cursor-pointer transition-colors"
-            aria-label="Next song"
+            className="absolute top-1 left-1/2 -translate-x-1/2 px-2 py-0.5 text-[8.5px] font-black tracking-wider text-slate-600 hover:text-slate-950 cursor-pointer"
+            title="Toggle Songs List"
           >
-            <SkipForward className="w-3.5 h-3.5" />
+            MENU
           </button>
+
+          {/* Left: Prev */}
           <button
             type="button"
             onClick={() => {
               playIpodSound('click', { enabled: true });
-              onInteractionGesture?.('press');
-              onToggleMute();
+              onInteractionGesture?.('scroll');
+              onPrevTrack();
             }}
-            className="w-7 h-7 rounded-full bg-white/8 hover:bg-white/16 text-white/75 flex items-center justify-center cursor-pointer transition-colors"
-            aria-label={isMuted ? 'Unmute' : 'Mute'}
+            className="absolute left-1.5 top-1/2 -translate-y-1/2 p-1 text-slate-600 hover:text-slate-950 cursor-pointer"
+            aria-label="Previous song"
           >
-            {isMuted ? <VolumeX className="w-3.5 h-3.5 text-rose-400" /> : <Volume2 className="w-3.5 h-3.5" />}
+            <SkipBack className="w-3.5 h-3.5 fill-current" />
           </button>
+
+          {/* Right: Next */}
+          <button
+            type="button"
+            onClick={() => {
+              playIpodSound('click', { enabled: true });
+              onInteractionGesture?.('scroll');
+              onNextTrack();
+            }}
+            className="absolute right-1.5 top-1/2 -translate-y-1/2 p-1 text-slate-600 hover:text-slate-950 cursor-pointer"
+            aria-label="Next song"
+          >
+            <SkipForward className="w-3.5 h-3.5 fill-current" />
+          </button>
+
+          {/* Bottom: Play / Pause */}
+          <button
+            type="button"
+            onClick={(e) => {
+              playIpodSound('select', { enabled: true });
+              onInteractionGesture?.('press');
+              onTogglePlay(e);
+            }}
+            className="absolute bottom-1 left-1/2 -translate-x-1/2 p-1 text-slate-600 hover:text-slate-950 cursor-pointer"
+            aria-label={isPlaying ? 'Pause' : 'Play'}
+          >
+            {isPlaying ? <Pause className="w-3.5 h-3.5 fill-current" /> : <Play className="w-3.5 h-3.5 fill-current" />}
+          </button>
+
+          {/* Center Select / Shuffle Button */}
+          <button
+            type="button"
+            onClick={(e) => {
+              playIpodSound('select', { enabled: true });
+              onInteractionGesture?.('press');
+              if (ipodScreen === 'songs') {
+                setIpodScreen('now-playing');
+              } else {
+                onTogglePlay(e);
+              }
+            }}
+            onDoubleClick={() => {
+              playIpodSound('click', { enabled: true });
+              onInteractionGesture?.('press');
+              onToggleShuffle();
+            }}
+            className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-11 h-11 rounded-full bg-gradient-to-b from-[#e2e7ef] to-[#c4ccd8] border border-slate-400/70 hover:brightness-105 active:scale-95 transition-all cursor-pointer shadow-inner"
+            title="Play / Pause (Double-click for Shuffle)"
+            aria-label="Center Select Button"
+          />
         </div>
       </div>
     </div>

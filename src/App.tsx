@@ -210,6 +210,7 @@ import {
   stripCartLinkParams,
 } from './utils/shopLater';
 import {
+  ClassicIpodPlayer,
   FeedbackFloatingDialog,
   PublicProfileCardModal,
   SocialWallModal,
@@ -395,7 +396,15 @@ export default function App() {
   const [memberProfile, setMemberProfile] = useState<MemberEnrollment | null>(() =>
     loadLocalMemberProfile()
   );
+  const [ipodBringUpSeq, setIpodBringUpSeq] = useState(0);
+  const [ipodExpandSeq, setIpodExpandSeq] = useState(0);
+  const [ipodCollapseSeq, setIpodCollapseSeq] = useState(0);
   const [roomPanelOpen, setRoomPanelOpen] = useState(false);
+  const [ipodWidgetExpanded, setIpodWidgetExpanded] = useState(false);
+  const [roomIpodModeRequest, setRoomIpodModeRequest] = useState<{
+    mode: 'ipod' | 'radio';
+    seq: number;
+  } | null>(null);
   const [openBagDrawerOnShop, setOpenBagDrawerOnShop] = useState(() => {
     // ?view=bag and Shop Later cart links (?cart=...) open the shop straight on the bag
     if (typeof window === 'undefined') return false;
@@ -494,6 +503,7 @@ export default function App() {
   const [sponsorAdSkippedThisSession, setSponsorAdSkippedThisSession] =
     useState<boolean>(false);
   const [activeOutfitId, setActiveOutfitId] = useState<string>('copper-royale');
+  const [ipodDeferredReady, setIpodDeferredReady] = useState<boolean>(false);
 
   useEffect(() => {
     return subscribeVirtualWallet(() => {
@@ -868,7 +878,7 @@ export default function App() {
   }, [activeModal]);
   const isPlayingRef = useRef(false);
 
-  // Lazy-load full 314-song music catalog on demand
+  // Lazy-load full music catalog on demand (and on desktop idle only; on mobile keep strictly on-demand to save ~230KB)
   useEffect(() => {
     if (
       activeModal === 'music' ||
@@ -878,11 +888,22 @@ export default function App() {
       activeModal === 'profile' ||
       siteSearchOpen ||
       isPlaying ||
+      ipodExpandSeq > 0 ||
+      ipodBringUpSeq > 0 ||
       initialTrackState.current.fromShareLink
     ) {
       ensureFullCatalogLoaded();
     }
-  }, [activeModal, siteSearchOpen, isPlaying, ensureFullCatalogLoaded]);
+  }, [activeModal, siteSearchOpen, isPlaying, ipodExpandSeq, ipodBringUpSeq, ensureFullCatalogLoaded]);
+
+  // The Classic iPod full player only loads on demand when explicitly opened
+  // from Biggs's in-house iPod/Radio — no persistent floating mini-widget bar
+  useEffect(() => {
+    if (ipodDeferredReady) return;
+    if (ipodExpandSeq > 0) {
+      setIpodDeferredReady(true);
+    }
+  }, [ipodDeferredReady, ipodExpandSeq]);
   const userPausedMusicRef = useRef(false);
   const userTappedPlayRef = useRef(false);
   const [currentTrackIndex, setCurrentTrackIndex] = useState<number>(
@@ -2723,13 +2744,15 @@ export default function App() {
     return undefined;
   });
 
-  // Warm SoundCloud Widget API + iframe strictly on demand (Music modal, Play, or shared track link)
+  // Warm SoundCloud Widget API + iframe strictly on demand (Music modal, Play, iPod expand, or shared track link)
   // so initial site load never downloads ~1MB of third-party SoundCloud iframe assets unprompted.
   useEffect(() => {
     if (scIframeSrc) return;
     if (
       activeModal !== 'music' &&
       !isPlaying &&
+      ipodExpandSeq === 0 &&
+      ipodBringUpSeq === 0 &&
       !initialTrackState.current.fromShareLink
     ) {
       return;
@@ -2739,7 +2762,7 @@ export default function App() {
       catalogTracksRef.current[currentTrackIndexRef.current] || initialTrackObj;
     scLoadedTrackUrlRef.current = getSoundCloudTrackApiUrl(targetTrack);
     setScIframeSrc(getSoundCloudEmbedPlayerUrl(targetTrack, false));
-  }, [scIframeSrc, activeModal, isPlaying, initialTrackObj]);
+  }, [scIframeSrc, activeModal, isPlaying, ipodExpandSeq, ipodBringUpSeq, initialTrackObj]);
 
   const getSongShareUrl = useCallback(
     (trackIdx: number = currentTrackIndex) => {
@@ -4240,7 +4263,8 @@ export default function App() {
       onSelectOutfit={setActiveOutfitId}
       onPlayTrackIndex={(idx) => {
         selectSoundCloudTrack(idx, true);
-        openModalView('music');
+        setActiveModal(null);
+        setIpodBringUpSeq((n) => n + 1);
       }}
       onCloseModal={onClose}
       initialItem={initialItem}
@@ -5254,10 +5278,18 @@ export default function App() {
                     if (open) pickSocialSection('media');
                     setVillaSocialOpen(open);
                   }}
-                  onRoomAudioActiveChange={(active) => {
-                    if (active) ensureFullCatalogLoaded();
+                  onOpenIpodWidget={(mode) => {
+                    setIpodDeferredReady(true);
+                    setRoomIpodModeRequest((prev) => ({ mode, seq: (prev?.seq ?? 0) + 1 }));
+                    setIpodExpandSeq((s) => s + 1);
+                  }}
+                  onSyncAudioMode={(mode) => {
+                    setIpodDeferredReady(true);
+                    setRoomIpodModeRequest((prev) => ({ mode, seq: (prev?.seq ?? 0) + 1 }));
+                    setIpodCollapseSeq((s) => s + 1);
                   }}
                   onFullPanelChange={setRoomPanelOpen}
+                  isIpodWidgetExpanded={ipodWidgetExpanded}
                   memberHandle={listenerProfile?.handle}
                   memberDisplayName={listenerProfile?.displayName || currentUser?.displayName || ''}
                   profileWinsCount={listenerProfile?.winsCount ?? 0}
@@ -5441,6 +5473,14 @@ export default function App() {
                   onOpenCharts={() => {
                     setAnalyticsInitialTab('international');
                     openModalView('analytics');
+                  }}
+                  onBringUpIpod={() => {
+                    setIpodBringUpSeq((n) => n + 1);
+                    triggerHaptic(10);
+                  }}
+                  onExpandIpodWidget={() => {
+                    setIpodExpandSeq((n) => n + 1);
+                    triggerHaptic(10);
                   }}
                   radioAdSlots={radioAdSlots}
                   onOpenRadioAdSlots={() => {
@@ -5639,7 +5679,8 @@ export default function App() {
             }}
             onPlayTrackAndOpenIpod={(trackIndex) => {
               selectSoundCloudTrack(trackIndex, true);
-              openModalView('music');
+              setActiveModal(null);
+              setIpodBringUpSeq((n) => n + 1);
               triggerHaptic(10);
             }}
           />
@@ -5660,6 +5701,106 @@ export default function App() {
 
       {/* RADIO — 3D HOUSE ONLY, never on the home screen */}
       {activeModal === 'room' && <StationPlayer inHouse covered={roomPanelOpen} />}
+      {/* CLASSIC IPOD — 3D HOUSE ONLY, never on the home screen */}
+      {ipodDeferredReady && (
+        <React.Suspense fallback={null}>
+          <ClassicIpodPlayer
+            tracks={catalogTracks}
+            currentTrackIndex={currentTrackIndex}
+            trackTitle={trackInfo.title}
+            trackArtist={trackInfo.artist}
+            trackArtwork={trackInfo.artwork}
+            isPlaying={isPlaying}
+            playbackPercent={playbackProgress.percent}
+            currentMs={playbackProgress.currentMs}
+            durationMs={playbackProgress.durationMs}
+            isMuted={isMuted}
+            playerVolume={playerVolume}
+            heroScrollOpacity={heroScrollOpacity}
+            mobileMenuOpen={mobileMenuOpen}
+            hidden={Boolean(
+              activeModal !== 'room' ||
+                pendingBooking ||
+                mobileMenuOpen ||
+                siteSearchOpen
+            )}
+            isModalOpen={Boolean(activeModal)}
+            isMusicModalOpen={activeModal === 'music'}
+            isRoomModalOpen={activeModal === 'room'}
+            hideMiniBar={true}
+            bringUpTrigger={ipodBringUpSeq}
+            expandWidgetTrigger={ipodExpandSeq}
+            collapseWidgetTrigger={ipodCollapseSeq}
+            requestedWidgetMode={roomIpodModeRequest}
+            onExpandedChange={setIpodWidgetExpanded}
+            savedTrackIds={savedTrackIds}
+            copiedKey={copiedKey}
+            shuffleMode={shuffleMode}
+            autoAdvanceQueue={autoAdvanceQueue}
+            songRatings={songRatings}
+            onToggleSaveTrack={toggleSaveTrack}
+            onShareTrack={handleShareTrack}
+            onToggleShuffleMode={(e) => {
+              toggleShuffleMode(e);
+              if (activeModal === 'room') {
+                window.dispatchEvent(new CustomEvent('wclub-room-audio-gesture', { detail: 'press' }));
+              }
+            }}
+            onToggleAutoAdvanceQueue={toggleAutoAdvanceQueue}
+            onRateSong={handleRateSong}
+            onWheelDiscover={handleWheelDiscover}
+            onScrollToTop={() => {
+              triggerHaptic(8);
+              mainContainerRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            onPrevTrack={() => {
+              prevTrack();
+              triggerHaptic(8);
+              if (activeModal === 'room') {
+                window.dispatchEvent(new CustomEvent('wclub-room-audio-gesture', { detail: 'scroll' }));
+              }
+            }}
+            onNextTrack={() => {
+              nextTrack();
+              triggerHaptic(10);
+              if (activeModal === 'room') {
+                window.dispatchEvent(new CustomEvent('wclub-room-audio-gesture', { detail: 'scroll' }));
+              }
+            }}
+            onTogglePlay={(e) => {
+              togglePlayMusic(e);
+              triggerHaptic(10);
+              if (activeModal === 'room') {
+                window.dispatchEvent(new CustomEvent('wclub-room-audio-gesture', { detail: 'press' }));
+              }
+            }}
+            onSelectTrack={(idx) => {
+              selectSoundCloudTrack(idx, true);
+              triggerHaptic(10);
+              if (activeModal === 'room') {
+                window.dispatchEvent(new CustomEvent('wclub-room-audio-gesture', { detail: 'tune' }));
+              }
+            }}
+            onSeekBarClick={handleSeekBarClick}
+            onToggleMute={() => {
+              toggleMuteVolume();
+              triggerHaptic(8);
+              if (activeModal === 'room') {
+                window.dispatchEvent(new CustomEvent('wclub-room-audio-gesture', { detail: 'press' }));
+              }
+            }}
+            onVolumeChange={handleVolumeChange}
+            onTriggerHaptic={triggerHaptic}
+            onOpenFullPlayer={() => {
+              setActiveModal('music');
+              triggerHaptic(8);
+            }}
+            onMusicTouchStart={handleMusicTouchStart}
+            onMusicTouchEnd={handleMusicTouchEnd}
+          />
+        </React.Suspense>
+      )}
       <OfflineIndicator />
     </div>
     </MotionConfig>

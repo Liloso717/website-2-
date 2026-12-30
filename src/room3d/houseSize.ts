@@ -25,8 +25,8 @@ export const STAIRS = { x: 0.305, wide: 1.45, foot: 1.9, head: -2.0 };
 export const STAIRWELL: Rect = { x0: -0.56, x1: 1.1, z0: -2.2, z1: 1.9 };
 /** Upstairs, the way through from that landing to the museum, from the back wall to here */
 export const LANDING_WAY = { z1: -2.5 };
-/** The Live Calendar and the tour map, on the open east wall of Biggs's loft beside his desk. The middles of each */
-export const SCHEDULE_WALL = { x: 5.56, y: 4.92, z: 3.48, calendarZ: 2.66, mapZ: 4.30 };
+/** The Live Calendar and the tour map, on the wall over the stairs. The middles of each */
+export const SCHEDULE_WALL = { x: -0.556, y: 5.25, z: -0.295, calendarZ: 0.625, mapZ: -1.31 };
 /** Upstairs, a second way through from the loft to the museum */
 export const LANDING_DOORWAY = { z0: 3.1, z1: 5.0 };
 
@@ -54,8 +54,8 @@ export const TRUCK = { x: -9.15, z: 3.35 };
 export const BOWL = { x: -5.46, z: 4.62, r: 1.08, rim: 1.0, milk: 0.62 };
 /** The tour globe, in the loft's front window. Its middle, how high up that is, and half how wide it is */
 export const GLOBE = { x: 1.5, z: 7.15, y: 4.78, r: 0.47 };
-/** The high dive over it, reached straight from the museum doorway walkway. He runs out at `y` to `tip` */
-export const DIVE = { x: BOWL.x, z: 2.1, y: 3.64, tip: 3.75 };
+/** The high dive over it. He stands on it at `y` and walks out to `tip` */
+export const DIVE = { x: BOWL.x, z: 1.95, y: 4.3, tip: 3.75 };
 
 /** What's left of a floor once a hole is cut out of it */
 export function around(whole: Rect, hole: Rect): Rect[] {
