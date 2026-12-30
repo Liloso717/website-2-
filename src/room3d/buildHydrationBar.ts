@@ -74,18 +74,10 @@ export function buildHydrationBar(): THREE.Group {
     box(0.012, 0.3, L - 0.04, BX + 0.125, Y + up + 0.17, Z, tint(i % 2 ? 0xffb676 : 0x57d6cf, 0.62), 0, glow);
     box(0.02, 0.012, L - 0.04, BX - 0.11, Y + up + 0.33, Z, warm, 0, glow);
   });
-  // Minimized Some Smooth display: 4 curated bottles total (2 on middle shelf, 1 on ice, 1 in the fridge)
+  // Every bottle is the same one, drawn once
   const one = buildSmoothBottle();
-  const facing = -Math.PI / 2;
-  const iceZ = Z + L / 2 - 0.36;
-  const fridgeZ = Z + L / 2 - 0.34;
-  const bottleSpots: [number, number, number, number, number][] = [
-    [BX - 0.03, Y + shelves[1], Z - 0.32, facing - 0.08, 0],
-    [BX - 0.03, Y + shelves[1], Z + 0.32, facing + 0.08, 0],
-    [X + 0.02, TOP + 0.05, iceZ, facing, 0.1],
-    [BX - 0.02, Y + 0.5, fridgeZ, facing, 0],
-  ];
-  const bottles = new THREE.InstancedMesh(one.geometry, one.material as THREE.Material, bottleSpots.length);
+  const across = 9;
+  const bottles = new THREE.InstancedMesh(one.geometry, one.material as THREE.Material, across * shelves.length + 5 + 12);
   bottles.castShadow = false;
   bottles.receiveShadow = false;
   bottles.frustumCulled = false;
@@ -93,12 +85,26 @@ export function buildHydrationBar(): THREE.Group {
   const spin = new THREE.Quaternion();
   const up = new THREE.Vector3(0, 1, 0);
   const size = new THREE.Vector3(1.18, 1.18, 1.18);
-  bottleSpots.forEach(([x, y, z, turn, tip], i) => {
+  let n = 0;
+  const stand = (x: number, y: number, z: number, turn: number, tip = 0) => {
     spin.setFromAxisAngle(up, turn);
     if (tip) spin.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), tip));
-    bottles.setMatrixAt(i, at.compose(new THREE.Vector3(x, y, z), spin, size));
+    bottles.setMatrixAt(n++, at.compose(new THREE.Vector3(x, y, z), spin, size));
+  };
+  const facing = -Math.PI / 2;
+  shelves.forEach((y) => {
+    for (let i = 0; i < across; i++) stand(BX - 0.03, Y + y, Z - L / 2 + 0.16 + (i * (L - 0.32)) / (across - 1), facing + (rand() - 0.5) * 0.3);
   });
+  // Three on ice, and two poured for whoever's sitting down
+  const iceZ = Z + L / 2 - 0.36;
+  [-0.14, 0, 0.14].forEach((dz, i) => stand(X + 0.02, TOP + 0.05, iceZ + dz, facing + i * 0.4 - 0.4, 0.16 - i * 0.16));
+  BAR.stools.forEach((z) => stand(X - 0.16, TOP, z + 0.13, facing));
 
+  // ---------- Smooth in the fridge: two cold rows behind the glass door at the far end ----------
+  const fridgeZ = Z + L / 2 - 0.34;
+  [0.14, 0.5].forEach((up) => {
+    for (let i = 0; i < 6; i++) stand(BX - 0.02, Y + up, fridgeZ - 0.24 + i * 0.096, facing + (rand() - 0.5) * 0.2);
+  });
   // Fridge cabinet: dark shell, lit interior, glass door facing the deck
   box(0.34, 0.86, 0.68, BX + 0.02, Y + 0.43, fridgeZ, ink, 0.015);
   box(0.02, 0.74, 0.56, BX + 0.15, Y + 0.44, fridgeZ, tint(0xbfeef2, 0.5), 0, glow);
@@ -126,7 +132,7 @@ export function buildHydrationBar(): THREE.Group {
 
   // ---------- on the counter: ice, glasses, fruit ----------
   box(0.32, 0.1, 0.56, X + 0.02, TOP + 0.05, iceZ, gold, 0.03, shiny);
-  for (let i = 0; i < 14; i++)
+  for (let i = 0; i < 46; i++)
     shiny.add(place(new THREE.BoxGeometry(0.045, 0.045, 0.045).rotateX(rand() * 3).rotateY(rand() * 3), X - 0.1 + rand() * 0.24, TOP + 0.1 + rand() * 0.03, iceZ - 0.24 + rand() * 0.48), tint(0xe4f6fb, 0.94 + rand() * 0.1));
   const glasses = new THREE.MeshStandardMaterial({ color: 0xe9f7f8, transparent: true, opacity: 0.34, roughness: 0.04, depthWrite: false });
   const fridgeDoor = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.76), glasses);

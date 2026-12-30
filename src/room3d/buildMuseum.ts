@@ -5,7 +5,7 @@
 
 import * as THREE from 'three';
 import type { WallVideo } from '../services/villaMedia';
-import { ART_WALL_PICTURE, LOOKBOOK_WALL, MUSEUM_PHOTOS } from './museumCatalog';
+import { ART_WALL_PICTURE, MUSEUM_PHOTOS } from './museumCatalog';
 import { DEEPER, DIVE, LANDING_DOORWAY, LANDING_WAY } from './houseSize';
 import { standIn } from './detailedRooms';
 import { GALLERY_LAMPS, lightForGallery } from './galleryLight';
@@ -390,18 +390,10 @@ export function buildMuseum(mats: MuseumMaterials, covers: VideoCoversHandle, re
   paintWords();
   void siteFonts().then(paintWords);
 
-  // The freestanding lookbook wall: the museum walls were full, so six more pictures
-  // hang three to a side on a partition in the open half, with room to walk round it
+  // No freestanding wall at the entrance — Mike had it removed, and its
+  // five pictures rehung on the library back, side wall and front glass
+  // (see museumCatalog). The entry sightline stays open.
   const obstacles: THREE.Object3D[] = [];
-  const lookbookWall = new THREE.Group();
-  group.add(lookbookWall);
-  obstacles.push(lookbookWall);
-  const wallLength = LOOKBOOK_WALL.z1 - LOOKBOOK_WALL.z0;
-  const wallMidZ = (LOOKBOOK_WALL.z0 + LOOKBOOK_WALL.z1) / 2;
-  box(LOOKBOOK_WALL.thick, LOOKBOOK_WALL.top - FLOOR_Y, wallLength, wall, LOOKBOOK_WALL.x, (FLOOR_Y + LOOKBOOK_WALL.top) / 2, wallMidZ, lookbookWall);
-  box(LOOKBOOK_WALL.thick + 0.08, 0.05, wallLength + 0.08, mats.black, LOOKBOOK_WALL.x, LOOKBOOK_WALL.top + 0.025, wallMidZ, lookbookWall);
-  box(LOOKBOOK_WALL.thick + 0.04, 0.03, wallLength + 0.04, mats.gold, LOOKBOOK_WALL.x, LOOKBOOK_WALL.top - 0.015, wallMidZ, lookbookWall);
-  box(LOOKBOOK_WALL.thick + 0.1, 0.12, wallLength + 0.1, mats.black, LOOKBOOK_WALL.x, FLOOR_Y + 0.06, wallMidZ, lookbookWall);
 
   // Benches (also tappable so Biggs can sit and admire the photo or video gallery)
   const benches: MuseumBenchEntry[] = [];
@@ -494,9 +486,10 @@ export function buildMuseum(mats: MuseumMaterials, covers: VideoCoversHandle, re
   box(0.04, 0.035, 3.1, mats.black, -5.28, 6.5, -1.42).castShadow = false;
   box(0.04, 0.035, 1.75, mats.black, -1.97, 6.5, -1.43).castShadow = false;
   box(0.04, 0.035, 5.1, mats.black, -2.17, 6.5, 2.95).castShadow = false;
-  // Either side of the lookbook wall, for its pictures' spotlights
+  // Tracks for the rehung pictures: side wall, library back, front glass
   box(0.04, 0.035, 2.6, mats.black, -1.55, 6.5, 1.6).castShadow = false;
-  box(0.04, 0.035, 2.6, mats.black, -2.75, 6.5, 1.6).castShadow = false;
+  box(0.04, 0.035, 2.2, mats.black, -4.7, 6.5, 3.5).castShadow = false;
+  box(2.2, 0.035, 0.04, mats.black, -2.2, 6.5, 4.55).castShadow = false;
   const down = new THREE.Vector3(0, -1, 0);
   const beams: Quad[] = [];
   GALLERY_LAMPS.forEach(({ from, to, spread, wall }) => {

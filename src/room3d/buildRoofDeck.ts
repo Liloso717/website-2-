@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { Joiner, leaves, place, seeded, tint, type Tint } from '../squads/shapes';
 import { buildHydrationBar } from './buildHydrationBar';
+import { buildAquarium } from './buildAquarium';
 import { ROOF, LEDGE } from './houseSize';
 import { createEpoxyTigerWall, createMarbleFloors } from './marble';
 import { buildCoatedLogo } from './buildStorefrontSign';
@@ -81,8 +82,9 @@ export function buildRoofDeck(): RoofDeckHandle {
   // and round the hatch, open where he steps off
   const h = ROOF.hatch;
   rail(h.x0, h.z1, h.x1, h.z1);
-  rail(h.x0, h.z0, h.x0, h.z1);
-  rail(h.x1, h.z0 + 0.85, h.x1, h.z1);
+  // Side rails stop where the aquarium tunnel dome comes through the hatch;
+  // the curved tank itself is the barrier there
+  rail(h.x0, h.z0, h.x0, 1.8);
 
   // The sofa: an L of deep cushions, open to the view
   const sofa = new THREE.Group();
@@ -207,6 +209,8 @@ export function buildRoofDeck(): RoofDeckHandle {
   const climbMesh = new THREE.Mesh(climb.build(), paint);
   climbMesh.castShadow = climbMesh.receiveShadow = true;
   steps.add(climbMesh);
+  // The reef aquarium wall and curved tunnel over the climb
+  steps.add(buildAquarium());
 
   const finish = (joiner: Joiner, mat: THREE.Material, shadow: boolean) => {
     const mesh = new THREE.Mesh(joiner.build(), mat);

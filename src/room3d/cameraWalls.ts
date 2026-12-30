@@ -36,6 +36,7 @@ const UPSTAIRS: Box[] = [
   [-0.82, -0.55, LANDING_WAY.z1, LANDING_DOORWAY.z0],
   [-0.82, -0.55, LANDING_DOORWAY.z1, 1.6 + DEEPER],
   [-3.5, -3.4, -3.7, -2.96],
+  [0.6, 1.06, 0.79, 3.25], // the reef aquarium beside the rooftop steps
   [LIBRARY.x - LIBRARY.deep / 2, LIBRARY.x + LIBRARY.deep / 2, LIBRARY.z - LIBRARY.wide / 2, LIBRARY.z + LIBRARY.wide / 2],
   [CLOSET.x0 - 0.07, CLOSET.x0 + 0.07, CLOSET.z0, CLOSET.door.z0],
   [CLOSET.x0 - 0.07, CLOSET.x0 + 0.07, CLOSET.door.z1, CLOSET.z1],

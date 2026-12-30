@@ -22,8 +22,6 @@ export interface GalleryLamp {
 }
 
 const LAMP_Y = 6.36;
-/** Where the big pictures hang along the new half of the museum's side wall */
-export const FRONT_PICTURES_Z = [0.62, 1.6, 2.58];
 /** The two left on that side wall, recentered either side of the middle slot */
 export const SIDE_PICTURES_Z = [1.11, 2.09];
 const back = (x: number, y: number, spread: number, power: number, fromX = x): GalleryLamp => ({
@@ -57,13 +55,14 @@ export const GALLERY_LAMPS: GalleryLamp[] = [
   ),
   // Big pictures along the new half
   ...SIDE_PICTURES_Z.map((z): GalleryLamp => ({ from: [-2.15, LAMP_Y, z], to: [-0.85, 5.1, z], spread: 0.37, power: 1.55, wall: 'front' })),
-  // The freestanding lookbook wall: three lamps on the side facing the side-wall
-  // pictures, two on the glass side where the pair hangs recentered
-  ...FRONT_PICTURES_Z.map(
-    (z): GalleryLamp => ({ from: [-1.55, LAMP_Y, z], to: [-2.09, 5.1, z], spread: 0.37, power: 1.55, wall: 'front' })
+  // The five rehung when the freestanding entrance wall came out:
+  // side-wall gap, library back (two), front glass (two)
+  { from: [-1.55, LAMP_Y, 0.14], to: [-0.85, 5.1, 0.14], spread: 0.37, power: 1.55, wall: 'front' },
+  ...[3.0, 4.0].map(
+    (z): GalleryLamp => ({ from: [-4.7, LAMP_Y, z], to: [-3.42, 5.1, z], spread: 0.37, power: 1.55, wall: 'front' })
   ),
-  ...SIDE_PICTURES_Z.map(
-    (z): GalleryLamp => ({ from: [-2.75, LAMP_Y, z], to: [-2.21, 5.1, z], spread: 0.37, power: 1.55, wall: 'front' })
+  ...[-2.72, -1.68].map(
+    (x): GalleryLamp => ({ from: [x, LAMP_Y, 4.55], to: [x, 5.1, 5.7], spread: 0.37, power: 1.55, wall: 'front' })
   ),
 ];
 
@@ -106,7 +105,7 @@ ${lampCode('art')}
       if (at.x > -2.3) {
 ${lampCode('side')}
       }
-      if (at.x > -2.6 && at.z > 0.0) {
+      if (at.z > 0.0) {
 ${lampCode('front')}
       }
       vec3 spotlit = outgoingLight * ${glsl(daylight)} + diffuseColor.rgb * vec3(1.0, 0.86, 0.66) * lit;

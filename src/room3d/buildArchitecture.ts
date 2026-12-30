@@ -34,7 +34,7 @@ import { buildAdSpaces, type AdSpacesHandle } from './buildAdSpaces';
 import { buildMailbox, type MailboxHandle } from './buildMailbox';
 import { buildJewelry, type JewelryHandle } from './buildJewelry';
 import type { MirrorSpec } from './mirrors';
-import { createEpoxyTigerWall, createMarbleFloors, createSolidTigerEpoxyFloor } from './marble';
+import { createEpoxyTigerFloor, createEpoxyTigerWall, createMarbleFloors, createSolidTigerEpoxyFloor } from './marble';
 import { buildWallpaper } from './wallpaper';
 import { createVideoCovers } from './videoCovers';
 import { createVideoReel, type VideoReelHandle } from './videoReel';
@@ -1227,13 +1227,20 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
     shadowBox(0.24, 0.86, 3.8 + LANDING_WAY.z1, interiorWallMat, -0.68, 6.175, (LANDING_WAY.z1 - 3.8) / 2),
     shadowBox(0.32, 3.05, 1.25, concreteMidMat, 5.76, 5.08, -3.15)
   );
-  // Biggs's room & walk-in closet floor in a single solid tiger-epoxy slab
-  // matching the museum floor pattern seamlessly. Top stays flush at y = 3.60,
-  // so walk height, bed, ceiling mirror, closet, and glass stairwell guard are
-  // all untouched with zero washout or transparency sorting glitches
+  // The same epoxy pour upstairs, round the stairwell
+  around({ x0: -0.39, x1: 5.8, z0: -3.76, z1: 1.8 + DEEPER }, STAIRWELL).forEach((r) =>
+    group.add(shadowBox(r.x1 - r.x0, 0.05, r.z1 - r.z0, marble.white, (r.x0 + r.x1) / 2, 3.575, (r.z0 + r.z1) / 2, false, true))
+  );
+  // Biggs's room floor in the wall design: see-through teal epoxy with the
+  // tiger print, sheeted over the solid pour so it has a backing and doesn't
+  // read as a hole. The walk-in closet sits on this same floor, so its floor
+  // gets the design too. Top a hair over the pour (3.603 vs 3.60) so the
+  // sheet never z-fights it; walk height, bed, ceiling mirror, action
+  // figure and closet are all untouched
   around({ x0: -0.39, x1: 5.8, z0: -3.76, z1: 1.8 + DEEPER }, STAIRWELL).forEach((r) => {
-    const sheet = shadowBox(r.x1 - r.x0, 0.05, r.z1 - r.z0, tigerFloorMat, (r.x0 + r.x1) / 2, 3.575, (r.z0 + r.z1) / 2, false, true);
-    sheet.name = "Biggs's room and closet floor, solid tiger print epoxy";
+    const sheet = shadowBox(r.x1 - r.x0, 0.02, r.z1 - r.z0, createEpoxyTigerFloor(), (r.x0 + r.x1) / 2, 3.593, (r.z0 + r.z1) / 2, false, true);
+    sheet.name = "Biggs's room and closet floor, see-through epoxy tiger";
+    sheet.renderOrder = 1;
     group.add(sheet);
   });
   // Low glass round the stairwell, open at the back where the stairs come up. From across the room everything on the

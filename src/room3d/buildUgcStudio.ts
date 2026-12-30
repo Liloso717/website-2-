@@ -16,7 +16,7 @@ import type { StudioSet } from './types';
 import type { VideoReelHandle } from './videoReel';
 import { BODY, drawnSurface, HEADING, loadPicture, siteFonts } from './wallPictures';
 import { isMobileOrLowMemDevice, releaseCanvas } from '../dressup/utils/mobilePerf';
-import { createEpoxyTigerWall, createSolidTigerEpoxyFloor } from './marble';
+import { createEpoxyTigerFloor, createEpoxyTigerWall } from './marble';
 
 interface StudioMaterials {
   concrete: THREE.Material;
@@ -303,9 +303,7 @@ export function buildUgcStudio(mats: StudioMaterials, reel: VideoReelHandle): Ug
   box(T, rimH, pd, plaster, POOL.x1 - T / 2, wallY, pz, pool);
   soft(pw + 0.06, 0.05, T + 0.08, 0.02, plaster, px, POOL.rim, POOL.z1 - T / 2, pool);
   soft(T + 0.08, 0.05, pd, 0.02, plaster, POOL.x1 - T / 2, POOL.rim, pz, pool);
-  const poolFloor = add(new THREE.PlaneGeometry(pw, pd), createSolidTigerEpoxyFloor(), px, 0.1, pz, pool);
-  poolFloor.rotation.x = -Math.PI / 2;
-  poolFloor.receiveShadow = true;
+  add(new THREE.PlaneGeometry(pw, pd), createEpoxyTigerFloor(), px, 0.1, pz, pool).rotation.x = -Math.PI / 2;
 
   // Water: the light that dances on a pool, over the W Club seal at the bottom
   const poolSeal = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false });
