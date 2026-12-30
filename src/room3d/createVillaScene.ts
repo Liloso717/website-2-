@@ -592,7 +592,7 @@ const SHOP_TV_STOP: PoseTarget = {
 };
 
 /** What he goes up on the roof for: a look round, the sofa, the front edge, the bar, or its menu */
-type RoofPlan = 'stand' | 'sit' | 'ledge' | 'bar' | 'menu';
+type RoofPlan = 'stand' | 'sit' | 'ledge' | 'bar' | 'menu' | 'vip';
 
 // ---------- The UGC studio under the museum ----------
 interface StudioMove {
@@ -803,8 +803,8 @@ const POSE_TARGETS: Record<Exclude<BiggsResolvedPose, 'walk'>, PoseTarget> = {
     label: 'On WClubBiggs VIP · Studio PC',
   },
   lounge: {
-    floor: 'upstairs',
-    pos: new THREE.Vector3(3.12, UPPER_Y + VIP_LOUNGE.daisHeight, -0.96),
+    floor: 'upstairs', // VIP booth is on the roof; commandPose routes via goToVipLounge, never buildPathTo
+    pos: new THREE.Vector3(2.62, ROOF.y + VIP_LOUNGE.daisHeight, -3.01),
     facingY: 0,
     clip: 'lounge',
     label: 'Chilling in the WClub VIP Lounge',
@@ -982,8 +982,8 @@ const CAMERA_PRESETS: Record<CameraPreset, CameraView> = {
     inside: true,
   },
   'vip-lounge': {
-    pos: new THREE.Vector3(2.08, 5.38, 1.48),
-    target: new THREE.Vector3(3.92, 4.32, -0.68),
+    pos: new THREE.Vector3(1.85, 9.05, 0.35),
+    target: new THREE.Vector3(3.42, 7.75, -2.60),
     fit: [3.2, 2.5],
     inside: true,
   },
@@ -3203,13 +3203,11 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   const inVipLounge = () => {
     const { x, z } = biggs.root.position;
     return (
-      currentFloor === 'upstairs' &&
-      act?.set !== 'roof' &&
-      !onRoof() &&
+      onRoof() &&
       x >= VIP_LOUNGE.x0 - 0.08 &&
       x <= VIP_LOUNGE.x1 + 0.08 &&
       z >= VIP_LOUNGE.z0 - 0.08 &&
-      z <= VIP_LOUNGE.z1 + 0.08
+      z <= VIP_LOUNGE.z1 + 1.05
     );
   };
   const onField = () => inYard() && biggs.root.position.z < FIELD_EDGE_Z;
@@ -3229,11 +3227,11 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   /** The ground under him: the patio's stage, VIP dais and steps are higher than the rest */
   const groundAt = (floor: NavFloor, x: number, z: number) =>
     floor === 'upstairs'
-      ? x >= VIP_LOUNGE.x0 && x <= VIP_LOUNGE.x1 && z >= VIP_LOUNGE.z0 && z <= VIP_LOUNGE.z1
-        ? UPPER_Y + VIP_LOUNGE.daisHeight
-        : UPPER_Y
+      ? UPPER_Y
       : floor === 'roof'
-      ? roofHeight(x, z)
+      ? x >= VIP_LOUNGE.x0 && x <= VIP_LOUNGE.x1 && z >= VIP_LOUNGE.z0 && z <= VIP_LOUNGE.z1
+        ? ROOF.y + VIP_LOUNGE.daisHeight
+        : roofHeight(x, z)
       : z < OUTSIDE_Z
       ? patioHeight(x, z)
       : LOWER_Y;
@@ -3389,7 +3387,9 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       return;
     }
     if (!onRoof() || act.step === 0) return; // still on his way up
-    if (plan === 'sit') {
+    if (plan === 'vip') {
+      walkRoofTo({ x: 2.22, z: -0.95 }, 'stand'); // red carpet apron
+    } else if (plan === 'sit') {
       if (roofWalk || onLedge) walkRoofTo(ROOF_SEAT_SIDE, 'sit');
     } else if (plan === 'ledge') {
       if (!onLedge || roofWalk) walkRoofTo(LEDGE_SIDE, 'ledge');
@@ -4747,16 +4747,15 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     targetPose = pose;
     activePose = pose;
     if (pose === 'lounge') {
-      const { x, z } = LOFT_SOFA.from;
-      buildPathTo({ ...POSE_TARGETS.lounge, pos: new THREE.Vector3(x, groundAt('upstairs', x, z), z), clip: 'window' });
-      seatNext = LOFT_SOFA;
+      goToVipLounge();
+      return;
     } else buildPathTo(POSE_TARGETS[pose]);
     syncBiggsShoppingBag(false);
   }
 
   function goToVipLounge() {
     activityMode = 'lounge';
-    commandPose('lounge');
+    goToRoof('vip');
     if (povMode === 'third-person') triggerCameraPreset('vip-lounge');
     emitStateSnapshot(true);
   }
@@ -4772,7 +4771,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     const timeSlot = liveSkySlot();
     if (timeSlot === 'night') return 'sleep';
     if (runtimeSync.isPlayingMusic) return 'work';
-    const cycle: Exclude<BiggsResolvedPose, 'walk'>[] = ['window', 'showroom', 'work', 'lounge'];
+    const cycle: Exclude<BiggsResolvedPose, 'walk'>[] = ['window', 'showroom', 'work']; // VIP booth is on the roof now — no auto roof trips
     return cycle[autoCycleStep % cycle.length];
   }
 
@@ -4896,7 +4895,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       sitLabel: seatNear()?.label ?? 'Sit here',
       sittingDown: (satDown && seat?.part !== 'off') || lyingBack(),
       inYard: inYard(),
-      place: act?.set === 'roof' ? 'roof' : outFront() || inHall() ? 'front' : inYard() ? 'yard' : inMuseum() ? 'museum' : inCloset() ? 'closet' : inVipLounge() ? 'vip' : inGarage() ? 'garage' : inStudio() ? 'studio' : currentFloor === 'upstairs' ? 'loft' : 'shop',
+      place: inVipLounge() ? 'vip' : act?.set === 'roof' ? 'roof' : outFront() || inHall() ? 'front' : inYard() ? 'yard' : inMuseum() ? 'museum' : inCloset() ? 'closet' : inGarage() ? 'garage' : inStudio() ? 'studio' : currentFloor === 'upstairs' ? 'loft' : 'shop',
       usingPhone,
       writingBooking: writing,
       tryingOnItemId,
@@ -5222,7 +5221,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   /** The outside view of whichever room he's in */
   const houseView = (): CameraPreset =>
     act
-      ? roofWalk ? (atBar() ? 'bar' : 'roof-walk') : act.set === 'roof' && onLedge ? 'ledge' : inBowl() ? 'in-bowl' : STUDIO_SETS[act.set].preset
+      ? roofWalk ? (inVipLounge() ? 'vip-lounge' : atBar() ? 'bar' : 'roof-walk') : act.set === 'roof' && onLedge ? 'ledge' : inBowl() ? 'in-bowl' : STUDIO_SETS[act.set].preset
       : inYard()
       ? onField()
         ? 'backyard'
@@ -5471,7 +5470,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   /** Out back, the house's own things are behind a wall */
   const inReach = () =>
     onRoof() && act?.set === 'roof'
-      ? villa.interactables.filter((o) => o === villa.adSpaces.billboard || o.userData.villaLabel === 'Roof deck' || o.userData.villaLabel === 'Roof ledge' || o.userData.villaLabel === 'Trap door slide' || o.userData.villaAction === 'bar' || o.userData.villaAction === 'feed' || o.userData.villaAction === 'city') // the rooms are under his feet
+      ? villa.interactables.filter((o) => o === villa.adSpaces.billboard || o.userData.villaLabel === 'Roof deck' || o.userData.villaLabel === 'Roof ledge' || o.userData.villaLabel === 'Trap door slide' || o.userData.villaAction === 'bar' || o.userData.villaAction === 'vip' || o.userData.villaAction === 'feed' || o.userData.villaAction === 'city') // the rooms are under his feet
       : yardInView()
       ? tappable().filter((o) => OUT_BACK.includes(o.userData.villaAction as string))
       : tappable().filter((o) => o.userData.villaAction !== 'patio');
