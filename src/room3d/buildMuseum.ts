@@ -154,7 +154,13 @@ export function buildMuseum(mats: MuseumMaterials, covers: VideoCoversHandle, re
   glassFloor(2.75, 3.35 + DEEPER, -2.14, -2.0 + DEEPER / 2);
   box(0.42, 0.05, LANDING_DOORWAY.z1 - LANDING_DOORWAY.z0, mats.oak, -0.58, 3.575, (LANDING_DOORWAY.z0 + LANDING_DOORWAY.z1) / 2);
   box(0.42, 0.05, 3.76 + LANDING_WAY.z1, mats.oak, -0.58, 3.575, (LANDING_WAY.z1 - 3.76) / 2);
-  add(new THREE.BoxGeometry(6.1, 0.05, 4.7 + DEEPER), plaster, -3.8, 6.57, -1.35 + DEEPER / 2, walls);
+  // The museum ceiling matches the walls: see-through teal epoxy with the
+  // tiger print. Same slab, same place, still in the walls group so the
+  // cutaway hides it with the shell; exhibits and floor untouched
+  const ceiling = add(new THREE.BoxGeometry(6.1, 0.05, 4.7 + DEEPER), wall, -3.8, 6.57, -1.35 + DEEPER / 2, walls);
+  ceiling.name = 'museum ceiling, see-through epoxy tiger';
+  ceiling.castShadow = false;
+  ceiling.renderOrder = 1;
 
   // Front glass, in step with the loft's
   const pane = (w: number, x: number, z: number, turn = 0) => {

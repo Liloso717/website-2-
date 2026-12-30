@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { Joiner, place, tint, type Tint } from '../squads/shapes';
 import { buildMerchRack, CLOSET_RAIL, type MerchRackHandle } from './buildMerchRack';
 import { CLOSET } from './houseSize';
+import { createEpoxyTigerWall } from './marble';
 import type { MirrorSpec } from './mirrors';
 import { softBox } from './softBox';
 
@@ -58,12 +59,18 @@ export function buildCloset(): ClosetHandle {
   const midX = (x0 + x1) / 2;
   const long = x1 - x0;
 
-  // ---------- The back: walnut slats on the room's side, plain inside ----------
-  piece((box) => {
-    box(long, H, 0.05, midX, U + H / 2, z0, walnut, 0.004);
-    const slats = 20;
-    for (let i = 0; i < slats; i++) box(0.055, H - 0.04, 0.03, x0 + ((i + 0.5) * long) / slats, U + H / 2, z0 - 0.038, i % 2 ? oak : walnut, 0.006);
-  });
+  // ---------- The back: the wall design on the room's side ----------
+  // See-through teal epoxy with the tiger print, like every other wall —
+  // the rail and merch show through it from Biggs's room. It wasn't in the
+  // design before (walnut slats), so this is the outside closet wall Mike
+  // asked for. Same footprint and height as the old back panel
+  const backWall = new THREE.Mesh(new THREE.BoxGeometry(long, H, 0.05), createEpoxyTigerWall());
+  backWall.name = 'outside closet wall, see-through epoxy tiger';
+  backWall.position.set(midX, U + H / 2, z0);
+  backWall.receiveShadow = true;
+  backWall.renderOrder = 1;
+  group.add(backWall);
+  obstacles.push(backWall);
 
   // ---------- Steel frame, open in the middle ----------
   // One piece, so for walking it's the glass either side that counts, not this

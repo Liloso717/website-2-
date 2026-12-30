@@ -34,7 +34,7 @@ import { buildAdSpaces, type AdSpacesHandle } from './buildAdSpaces';
 import { buildMailbox, type MailboxHandle } from './buildMailbox';
 import { buildJewelry, type JewelryHandle } from './buildJewelry';
 import type { MirrorSpec } from './mirrors';
-import { createEpoxyTigerWall, createMarbleFloors, createSolidTigerEpoxyFloor } from './marble';
+import { createEpoxyTigerFloor, createEpoxyTigerWall, createMarbleFloors, createSolidTigerEpoxyFloor } from './marble';
 import { buildWallpaper } from './wallpaper';
 import { createVideoCovers } from './videoCovers';
 import { createVideoReel, type VideoReelHandle } from './videoReel';
@@ -1234,6 +1234,18 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   around({ x0: -0.39, x1: 5.8, z0: -3.76, z1: 1.8 + DEEPER }, STAIRWELL).forEach((r) =>
     group.add(shadowBox(r.x1 - r.x0, 0.05, r.z1 - r.z0, marble.white, (r.x0 + r.x1) / 2, 3.575, (r.z0 + r.z1) / 2, false, true))
   );
+  // Biggs's room floor in the wall design: see-through teal epoxy with the
+  // tiger print, sheeted over the solid pour so it has a backing and doesn't
+  // read as a hole. The walk-in closet sits on this same floor, so its floor
+  // gets the design too. Top a hair over the pour (3.603 vs 3.60) so the
+  // sheet never z-fights it; walk height, bed, ceiling mirror, action
+  // figure and closet are all untouched
+  around({ x0: -0.39, x1: 5.8, z0: -3.76, z1: 1.8 + DEEPER }, STAIRWELL).forEach((r) => {
+    const sheet = shadowBox(r.x1 - r.x0, 0.02, r.z1 - r.z0, createEpoxyTigerFloor(), (r.x0 + r.x1) / 2, 3.593, (r.z0 + r.z1) / 2, false, true);
+    sheet.name = "Biggs's room and closet floor, see-through epoxy tiger";
+    sheet.renderOrder = 1;
+    group.add(sheet);
+  });
   // Low glass round the stairwell, open at the back where the stairs come up. From across the room everything on the
   // wall behind it is above it
   const guard = (w: number, d: number, x: number, z: number) => {
@@ -1535,6 +1547,19 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
     shadowBox(0.14, 0.08, 6.4 + DEEPER, mullionMat, 6.16, 7.12, -0.82 + DEEPER / 2, false, false),
     shadowBox(0.14, 0.08, 6.4 + DEEPER, mullionMat, -3.92, 7.12, -0.82 + DEEPER / 2, false, false)
   );
+
+  // Biggs's ceiling matches the walls: see-through teal epoxy with the tiger
+  // print, sheeted under the roof slab over his room (closet included).
+  // Cut round the roof hatch and the bed ceiling mirror, which stays exactly
+  // as it was; in the cutaway roof group, so it hides with the roof
+  around({ x0: -0.39, x1: 5.8, z0: -3.76, z1: 1.8 + DEEPER }, ROOF.hatch)
+    .flatMap((r) => around(r, { x0: 3.58, x1: 5.46, z0: -3.66, z1: -1.58 }))
+    .forEach((r) => {
+      const sheet = shadowBox(r.x1 - r.x0, 0.02, r.z1 - r.z0, createEpoxyTigerWall(), (r.x0 + r.x1) / 2, 6.585, (r.z0 + r.z1) / 2, false, true);
+      sheet.name = "Biggs's ceiling, see-through epoxy tiger";
+      sheet.renderOrder = 1;
+      cutawayRoofGroup.add(sheet);
+    });
 
   // Warm recessed ceiling downlight discs with machined dark trim bezels (upper & ground ceilings)
   const recessedCoords: [number, number, number][] = [
