@@ -18,7 +18,7 @@ import * as THREE from 'three';
  */
 const SIZE = 512;
 /** How much floor one pour of the texture covers, in metres */
-const SPAN = 8.5;
+const SPAN = 11;
 
 export interface MarbleFloors {
   /** The epoxy floor, house-wide */
@@ -93,13 +93,13 @@ function sample(field: Float32Array, x: number, y: number) {
 
 /** The reference photo's palette, deep water to pale aqua */
 const STOPS: [number, [number, number, number]][] = [
-  [0, [3, 24, 34]],
-  [0.22, [5, 58, 72]],
-  [0.42, [8, 98, 110]],
-  [0.6, [14, 140, 148]],
-  [0.76, [30, 170, 168]],
-  [0.9, [105, 203, 196]],
-  [1, [190, 232, 222]],
+  [0, [2, 32, 48]],
+  [0.2, [4, 78, 96]],
+  [0.4, [6, 128, 140]],
+  [0.58, [10, 168, 172]],
+  [0.74, [22, 196, 192]],
+  [0.89, [96, 220, 208]],
+  [1, [196, 242, 232]],
 ];
 
 function pourEpoxy(): THREE.CanvasTexture {
@@ -107,8 +107,8 @@ function pourEpoxy(): THREE.CanvasTexture {
   // Two warp fields bend the pour; the base and fine fields are the swirls
   const warpX = fbm(next, 2, 5, 5);
   const warpY = fbm(next, 2, 5, 5);
-  const base = fbm(next, 2, 6, 5);
-  const fine = fbm(next, 5, 14, 4);
+  const base = fbm(next, 2, 4, 4);
+  const fine = fbm(next, 4, 9, 3);
 
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = SIZE;
@@ -120,9 +120,9 @@ function pourEpoxy(): THREE.CanvasTexture {
       const i = y * SIZE + x;
       const flow = sample(base, x + (warpX[i] - 0.5) * 260, y + (warpY[i] - 0.5) * 150);
       const detail = sample(fine, x + (warpX[i] - 0.5) * 160, y + (warpY[i] - 0.5) * 90);
-      const t = Math.min(1, Math.max(0, (flow - 0.5) * 1.5 + (detail - 0.5) * 0.55 + 0.48));
+      const t = Math.min(1, Math.max(0, (flow - 0.5) * 1.5 + (detail - 0.5) * 0.3 + 0.48));
       // Wide soft dark veins where the flow folds, pale wisps on the crests
-      const band = Math.abs(Math.sin((flow * 5.2 + detail * 1.4) * Math.PI));
+      const band = Math.abs(Math.sin((flow * 3.4 + detail * 0.8) * Math.PI));
       const vein = Math.pow(Math.min(1, Math.max(0, 1 - band * 1.15)), 1.6);
       const wisp = Math.min(1, Math.max(0, (band - 0.86) * 5)) * Math.min(1, Math.max(0, (t - 0.5) * 2));
 
@@ -131,7 +131,7 @@ function pourEpoxy(): THREE.CanvasTexture {
       const [at, from] = STOPS[stop];
       const [to, until] = STOPS[stop + 1];
       const f = Math.min(1, Math.max(0, (t - at) / (to - at)));
-      const shade = 1 - vein * 0.5;
+      const shade = 1 - vein * 0.38;
       const o = i * 4;
       for (let c = 0; c < 3; c++) {
         const poured = (from[c] * (1 - f) + until[c] * f) * shade;

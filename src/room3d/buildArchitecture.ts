@@ -362,7 +362,7 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   group.add(gravelCurbFront, gravelCurbLeft);
 
   // Right-side patio tiles & lawn strip (matching bottom-right of IMG_4312)
-  const rightPatio = shadowBox(3.4, 0.05, 6.2 + DEEPER, concreteLightMat, 5.3, 0.015, -1.4 + DEEPER / 2, false, true);
+  const rightPatio = shadowBox(3.4, 0.05, 6.2 + DEEPER, marble.white, 5.3, 0.015, -1.4 + DEEPER / 2, false, true);
   group.add(rightPatio);
   const lawnStrip = shadowBox(3.4, 0.045, 4.7, lawnMat, 5.3, 0.012, 4.1 + DEEPER, false, true);
   group.add(lawnStrip);
@@ -466,7 +466,7 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   // Entry vestibule + dark front door + welcome mat + 2 tall dark planters
   group.add(
     shadowBox(2.3, 0.14, 1.7, concreteMidMat, -1.9, 0.07, 0.95 + DEEPER, true, true), // Entry step
-    shadowBox(1.5, 0.025, 0.56, new THREE.MeshStandardMaterial({ color: 0x9c7651, roughness: 0.95 }), -1.9, 0.155, 0.98 + DEEPER, false, true)
+    shadowBox(1.5, 0.025, 0.56, new THREE.MeshStandardMaterial({ color: 0x0e7c86, roughness: 0.95 }), -1.9, 0.155, 0.98 + DEEPER, false, true)
   );
   cutawayWallsGroup.add(
     // Dark entry facade, either side of the front door and over it
@@ -1010,12 +1010,12 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   const going = (STAIRS.foot - STAIRS.head) / stepCount;
   const side = STAIRS.wide / 2;
   const stairGlassMat = new THREE.MeshStandardMaterial({ color: 0xdfecee, roughness: 0.04, transparent: true, opacity: 0.12, envMapIntensity: 0.4, depthWrite: false });
-  // Thick walnut treads that look like they float, each with a warm light tucked under its front
+  // Thick epoxy treads that look like they float, each with a warm light tucked under its front
   for (let i = 0; i < stepCount; i++) {
     const top = stairwayConfig.bottomY + rise * (i + 0.5);
     const z = STAIRS.foot - going * (i + 0.5);
     stairGroup.add(
-      shadowBox(STAIRS.wide, 0.085, going + 0.05, walnutMat, STAIRS.x, top - 0.0425, z),
+      shadowBox(STAIRS.wide, 0.085, going + 0.05, marble.white, STAIRS.x, top - 0.0425, z),
       shadowBox(STAIRS.wide - 0.12, 0.01, 0.022, warmGlowMat, STAIRS.x, top - 0.09, z + going / 2 - 0.02, false, false)
     );
   }
@@ -1063,7 +1063,11 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
     .flatMap((r) => around(r, STAIRWELL))
     .flatMap((r) => around(r, { x0: -6.77, x1: -3.47, z0: -3.675, z1: 0.975 }))
     .flatMap((r) => around(r, { x0: -3.515, x1: -0.765, z0: -3.675, z1: 5.675 }))
-    .forEach((r) => group.add(slab(r)));
+    .forEach((r) => {
+      group.add(slab(r));
+      // Epoxy skin on the slab top, so the balcony and landing aren't bare concrete
+      group.add(shadowBox(r.x1 - r.x0, 0.04, r.z1 - r.z0, marble.white, (r.x0 + r.x1) / 2, 3.57, (r.z0 + r.z1) / 2, false, true));
+    });
   // Right wing, over the shop
   around({ x0: -0.32, x1: 6.08, z0: -3.85, z1: 2.1 + DEEPER }, STAIRWELL).forEach((r) => group.add(slab(r)));
   // The W Club Biggs logo sign over the shopfront glass, fixed to the ledge between floors
