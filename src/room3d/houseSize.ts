@@ -83,7 +83,7 @@ export const BACK_WINDOWS: Record<'shop' | 'studio' | 'landing', Opening> = {
   /** Over the indoor pool, onto the outdoor one */
   studio: { x0: -6.35, x1: -4.42, y0: 0.95, y1: 2.12 },
   /** At the top of the stairs */
-  landing: { x0: -0.36, x1: 1.35, y0: 3.9, y1: 6.3 }, // widened east so the pool/patio sees the staircase tank through it
+  landing: { x0: -0.36, x1: 0.84, y0: 4.3, y1: 6.3 },
 };
 
 /** A wall with openings cut out of it, as the fewest pieces that don't have to be clever */
@@ -122,7 +122,7 @@ export const ROOF = {
 
 /** The WHOLE rooftop deck floor is see-through (Mike: whole floor, no black
  * borders, more transparency) — one frameless sheet over ROOF.deck, looking
- * down into Biggs's room and the staircase tank's top segment. */
+ * down into Biggs's room. */
 
 /**
  * The hydration bar at the front of the roof deck. The counter's middle, how long and high it is, the shelves behind it

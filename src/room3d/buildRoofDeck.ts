@@ -22,10 +22,10 @@ export interface RoofDeckHandle {
   sofa: THREE.Object3D;
   /** The hydration bar, for tapping */
   bar: THREE.Object3D;
-  /** The whole see-through rooftop floor (no tank up here; tank is at the stairs) */
+  /** The whole see-through rooftop floor (no tank up here) */
   pond: THREE.Group;
-  /** The one staircase fish tank, built into the wall and floor */
-  aquarium: THREE.Group;
+  /** The two connected rectangle fish tanks in the divider wall */
+  aquariums: { museum: THREE.Group; biggs: THREE.Group };
   /** The cushion on the front edge */
   ledge: THREE.Object3D;
 }
@@ -49,7 +49,7 @@ export function buildRoofDeck(): RoofDeckHandle {
 
   // The WHOLE floor see-through, frameless, no black borders: one sheet
   // pair over the entire deck (buildRoofPond), pattern consistent with the
-  // house floors, clearer so Biggs's room and the tank show through.
+  // house floors, clearer so Biggs's room shows through.
   const pond = buildRoofPond();
   top.add(pond);
   // A path from the hatch
@@ -74,9 +74,8 @@ export function buildRoofDeck(): RoofDeckHandle {
   // and round the hatch, open where he steps off
   const h = ROOF.hatch;
   rail(h.x0, h.z1, h.x1, h.z1);
-  // Side rails stop where the tank's dry glass straw comes through the hatch;
-  // the straw itself is the barrier there
-  rail(h.x0, h.z0, h.x0, 1.8);
+  rail(h.x0, h.z0, h.x0, h.z1);
+  rail(h.x1, 1.8, h.x1, h.z1);
 
   // The sofa: an L of deep cushions, open to the view
   const sofa = new THREE.Group();
@@ -196,16 +195,40 @@ export function buildRoofDeck(): RoofDeckHandle {
     const t = i / (count + 1);
     box(climb, 0.98, 0.045, 0.24, x, LOFT + (Y - LOFT) * t, foot + (head - foot) * t, tint(0x0e7c86), 0.01);
   }
-  // No stringer/handrail: sloped tank walls flank both sides of the climb
-  // (buildAquarium), fish left and right as Biggs goes up, tank under the
-  // stairs too. Inner faces x -0.56..0.56 keep the stair width unchanged.
+  // Clean stringers and handrails both sides of the climb (no tank here:
+  // the tanks are in the divider wall, museum side and Biggs's side).
+  const stairY = (z: number) => LOFT + ((Y - LOFT) * (foot - z)) / (foot - head);
+  [-0.52, 0.64].forEach((sx) => {
+    const from = new THREE.Vector3(sx, stairY(foot + 0.12) - 0.06, foot + 0.12);
+    const to = new THREE.Vector3(sx, stairY(head - 0.12) - 0.06, head - 0.12);
+    const dir = to.clone().sub(from);
+    const stringer = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.22, dir.length()), paint);
+    stringer.position.copy(from).add(to).multiplyScalar(0.5);
+    stringer.rotation.x = Math.atan2(from.y - to.y, to.z - from.z);
+    stringer.castShadow = stringer.receiveShadow = true;
+    steps.add(stringer);
+    const railFrom = from.clone(); railFrom.y += 0.92;
+    const railTo = to.clone(); railTo.y += 0.92;
+    const railDir = railTo.clone().sub(railFrom);
+    const handrail = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, railDir.length(), 10), paint);
+    handrail.position.copy(railFrom).add(railTo).multiplyScalar(0.5);
+    handrail.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), railDir.normalize());
+    handrail.castShadow = true;
+    steps.add(handrail);
+    for (let i = 0; i <= 4; i++) {
+      const z = foot - ((foot - head) * i) / 4;
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.92, 8), paint);
+      post.position.set(sx, stairY(z) + 0.44, z);
+      post.castShadow = true;
+      steps.add(post);
+    }
+  });
   const climbMesh = new THREE.Mesh(climb.build(), paint);
   climbMesh.castShadow = climbMesh.receiveShadow = true;
   steps.add(climbMesh);
-  // The one staircase fish tank, built into the wall and floor, with its
-  // dry glass straw over the climb
-  const aquarium = buildAquarium();
-  steps.add(aquarium);
+  // The two connected rectangle fish tanks, built into the divider wall
+  const aquariums = buildAquarium();
+  steps.add(aquariums.museum, aquariums.biggs);
 
   const finish = (joiner: Joiner, mat: THREE.Material, shadow: boolean) => {
     const mesh = new THREE.Mesh(joiner.build(), mat);
@@ -215,5 +238,5 @@ export function buildRoofDeck(): RoofDeckHandle {
   finish(solid, paint, true);
   finish(green, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.86, side: THREE.DoubleSide }), true);
   finish(glow, new THREE.MeshBasicMaterial({ vertexColors: true }), false);
-  return { top, steps, sofa, bar, pond, aquarium, ledge };
+  return { top, steps, sofa, bar, pond, aquariums, ledge };
 }

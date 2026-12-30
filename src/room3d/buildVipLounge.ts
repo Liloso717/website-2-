@@ -12,8 +12,8 @@ import { BODY, drawnSurface, HEADING, siteFonts } from './wallPictures';
 
 /**
  * Spatial envelope for the VIP Members Lounge on the rooftop deck.
- * - West (x0 = 2.24): clears staircase fishtank (x1 = 1.72) by 0.52m and faces it directly.
- * - East (x1 = 5.20): clears east wall fishtank rail (x0 = 5.28) by 0.08m.
+ * - West (x0 = 2.24): clear of the roof hatch and stairs.
+ * - East (x1 = 5.20): clear of the east parapet.
  * - North (z0 = -1.42): clears loft bed (z1 = -1.65) and keeps x ∈ [1.80, 2.52] open to bed & Bio Wall.
  * - South (z1 = 0.50): clears Studio Desk chair (z0 ≈ 0.78) and keeps Pool Table / Calendar walkway open.
  * - Wall height (1.24m, top at y = 4.88): keeps bedroom camera sightline clean over the partition.
@@ -441,7 +441,7 @@ export function buildVipLounge(mats: VipLoungeMaterials): VipLoungeHandle {
     });
   paintTotem();
 
-  // Totem faces visible from West (staircase fishtank) and South (studio/pool table)
+  // Totem faces visible from West (roof deck) and South (studio/pool table)
   const totemSignY = 4.78;
   const totemWest = new THREE.Mesh(new THREE.PlaneGeometry(0.072, 0.56), totemSurface.material);
   totemWest.position.set(totemX - 0.047, totemSignY, totemZ);

@@ -331,7 +331,7 @@ export function createEpoxyTigerFloor(): THREE.MeshPhysicalMaterial {
  * The whole rooftop floor: same pour, same tiger print, same house-metre
  * sampling as every other floor (pattern consistent, no seam), but clearer
  * — Mike wants the whole floor see-through down into Biggs's room and the
- * tank, not just a few sections. Field alpha roughly half the floor's, so
+ * room, not just a few sections. Field alpha roughly half the floor's, so
  * even through the top+under sheet pair the room reads clearly; the tiger
  * stripes stay near-solid so the print never washes out.
  */
