@@ -15,6 +15,9 @@ export const BLOCK = 78;
 const COMMON = /* glsl */ `
 uniform vec3 horizon;
 uniform vec3 top;
+// Landmark radius: filler/streets only draw inside it, around Biggs (city r,o)
+uniform vec2 focus;
+uniform float cullRadius;
 uniform vec3 ambient;
 uniform vec3 sunlight;
 uniform vec3 sunway;
@@ -224,6 +227,8 @@ void main() {
 }`;
 
 export const CITY_VERTEX = /* glsl */ `
+uniform vec2 focus;
+uniform float cullRadius;
 varying vec3 vAt;
 varying vec3 vFace;
 varying vec3 vTone;
@@ -231,7 +236,14 @@ varying vec2 vRoof;
 varying vec2 vSize;
 varying float vSeed;
 void main() {
-  vec4 at = modelMatrix * instanceMatrix * vec4(position, 1.0);
+  // Filler buildings outside the landmark radius shrink away over a 180m
+  // band (no pop-in walls); the house tower (tall) always stays.
+  vec2 centre = vec2(-instanceMatrix[3].x, instanceMatrix[3].z);
+  float keep = instanceMatrix[1].y > 40.0
+    ? 1.0
+    : clamp((cullRadius + 180.0 - distance(centre, focus)) / 180.0, 0.0, 1.0);
+  vec3 pos = position * (keep * keep * (3.0 - 2.0 * keep));
+  vec4 at = modelMatrix * instanceMatrix * vec4(pos, 1.0);
   vAt = at.xyz;
   vFace = normal;
   vTone = instanceColor;
@@ -332,8 +344,11 @@ void main() {
   float near = min(to.x, to.y);
   float half0 = mix(4.2, 8.0, busy);
   float aa = max(w.x, w.y);
-  float road = (1.0 - smoothstep(half0 - aa, half0 + aa, near)) * (1.0 - park) * smoothstep(10.0, 15.0, shore);
-  float walk = (1.0 - smoothstep(half0 + 3.6 * busy + 0.8 - aa, half0 + 3.6 * busy + 0.8 + aa, near)) * (1.0 - park);
+  // Streets only inside the landmark radius; outside it the ground goes
+  // plain (landmarks themselves are separate geometry and always draw)
+  float streetKeep = 1.0 - smoothstep(cullRadius, cullRadius + 220.0, distance(plan, focus));
+  float road = (1.0 - smoothstep(half0 - aa, half0 + aa, near)) * (1.0 - park) * smoothstep(10.0, 15.0, shore) * streetKeep;
+  float walk = (1.0 - smoothstep(half0 + 3.6 * busy + 0.8 - aa, half0 + 3.6 * busy + 0.8 + aa, near)) * (1.0 - park) * streetKeep;
   float big = soft(plan * 0.021);
   float leaves = soft(plan * 0.09) * 0.55 + soft(plan * 0.31) * 0.45;
   // Tree tops from above: rounded, light on one side and dark in between
@@ -372,7 +387,7 @@ void main() {
   lights += mix(vec3(1.0, 0.24, 0.5), vec3(1.0, 0.62, 0.22), soft(plan * 0.13)) * here.b * inside * (1.0 - smoothstep(9.0, 24.0, near)) * (0.5 + 0.35 * soft(plan * 0.4 + time * 0.3));
   // From a long way off it's just a glow with sparks in
   float sparks = step(0.965, hash(floor(plan / 9.0))) * smoothstep(500.0, 1100.0, far);
-  lights += vec3(1.0, 0.7, 0.4) * (sparks * 0.75 + 0.025);
+  lights = lights * streetKeep + vec3(1.0, 0.7, 0.4) * (sparks * 0.75 + 0.025) * streetKeep;
   color += lights * lamps;
   gl_FragColor = vec4(hazed(color, vAt), 1.0);
   #include <colorspace_fragment>
@@ -449,12 +464,17 @@ void main() {
 }`;
 
 export const TREE_VERTEX = /* glsl */ `
+uniform vec2 focus;
+uniform float cullRadius;
 varying vec3 vAt;
 varying vec3 vFace;
 varying vec3 vTone;
 varying vec3 vLocal;
 void main() {
-  vec4 at = modelMatrix * instanceMatrix * vec4(position, 1.0);
+  vec2 centre = vec2(-instanceMatrix[3].x, instanceMatrix[3].z);
+  float keep = clamp((cullRadius + 180.0 - distance(centre, focus)) / 180.0, 0.0, 1.0);
+  vec3 pos = position * (keep * keep * (3.0 - 2.0 * keep));
+  vec4 at = modelMatrix * instanceMatrix * vec4(pos, 1.0);
   vAt = at.xyz;
   vFace = normalize(mat3(instanceMatrix) * normal);
   vTone = instanceColor;

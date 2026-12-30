@@ -184,12 +184,6 @@ export interface ShopTvScreenProjection {
   matrix3d: string;
 }
 
-/** The man cave TV screen, for lining the real Iron Meridian demo up behind it */
-export interface IronMeridianScreenProjection extends ShopTvScreenProjection {
-  /** Biggs is in/near the man cave, so the demo should be loaded and playing */
-  near: boolean;
-}
-
 
 
 /** Live driving position for the mini map, sent a few times a second while driving */

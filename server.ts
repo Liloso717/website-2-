@@ -2515,10 +2515,10 @@ async function startServer() {
     }
   });
 
-  // Iron Meridian, served from this site so the man cave TV can load the real game up
-  // and auto-play its own spectate battle in the background (same-origin lets the house
-  // start spectate, keep it silent, and cap its frame rate). The game itself lives in
-  // its own repo on GitHub Pages; this only mirrors its static files.
+  // Iron Meridian, served from this site so the man cave TV can load the real game
+  // when Mike taps to play (same-origin lets the house keep it silent until he turns
+  // sound on). Nothing loads in the background. The game itself lives in its own
+  // repo on GitHub Pages; this only mirrors its static files.
   const IRON_MERIDIAN_TYPES: Record<string, string> = {
     html: 'text/html; charset=utf-8',
     js: 'text/javascript; charset=utf-8',

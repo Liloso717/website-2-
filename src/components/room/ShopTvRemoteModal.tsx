@@ -173,7 +173,7 @@ interface ShopTvRemoteModalProps {
   onTriggerHaptic?: (ms?: number) => void;
   /** A button on the big square remote was pressed: his thumb presses it in 3D too */
   onRemotePress?: (index: number) => void;
-  /** Man cave TV only: Iron Meridian spectate sits in this guide */
+  /** Man cave TV only: Iron Meridian sits in this guide */
   showIronMeridian?: boolean;
   onPickIronMeridian?: () => void;
 }
@@ -2318,7 +2318,7 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
                   )}
                   {title === OWN_SECTION && showIronMeridian && guideCat === 'All' && !guideSearch.trim() && (
                     <li>
-                      <GuideRow number="IM" name="Iron Meridian Spectate" note="Man cave TV · live battle" live on={false} onPick={() => { setGuideOpen(false); onPickIronMeridian?.(); }} />
+                      <GuideRow number="IM" name="Iron Meridian" note="Man cave TV · tap to play" on={false} onPick={() => { setGuideOpen(false); onPickIronMeridian?.(); }} />
                     </li>
                   )}
                   {list.map((ch) => {

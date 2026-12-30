@@ -40,7 +40,20 @@ export interface CityTrafficHandle {
   group: THREE.Group;
   /** Curbside parked cars as city-coordinate footprints, for driving collision */
   parkedColliders: { r: number; o: number; halfW: number; halfD: number }[];
-  update: (time: number, lamps: number, player?: CityPlayerCar | null) => void;
+  /**
+   * Traffic only draws/runs inside `focus.radius` metres of the focus point
+   * (Biggs, or the landmark in the telescope), in traffic scene coords
+   * (x = -r, z = o). Outside it cars are pooled: not drawn, not simulated.
+   * They scale in over the outer band, so nothing pops in beside him.
+   */
+  update: (
+    time: number,
+    lamps: number,
+    player?: CityPlayerCar | null,
+    focus?: { x: number; z: number; radius: number } | null
+  ) => void;
+  /** Moving/highway/parked cars currently inside the radius, for checks */
+  activeCounts: () => { moving: number; highway: number; parked: number; total: number };
   dispose: () => void;
 }
 
@@ -388,6 +401,8 @@ interface MovingCar {
   speedNow: number;
   /** Height above street this frame, for the player-height check */
   yNow: number;
+  /** Inside the traffic radius: drawn and simulated. Outside: pooled */
+  active: boolean;
 }
 
 /** Checks distance to nearest street grid intersection (`r = -6 + k*78`, `o = 214 + m*78`) */
@@ -414,6 +429,7 @@ interface HighwayCar {
   ux: number;
   uz: number;
   yNow: number;
+  active: boolean;
 }
 
 /**
@@ -787,6 +803,7 @@ export function buildCityTraffic(light = false): CityTrafficHandle {
         dist: phase * length,
         speedNow: route.speed,
         yNow: 0,
+        active: true,
       });
       movingColors.push(colorHex);
     }
@@ -836,6 +853,7 @@ export function buildCityTraffic(light = false): CityTrafficHandle {
           ux: 0,
           uz: 1,
           yNow: route.elevated ? 9 : 0.5,
+          active: true,
         });
         highwayColors.push(PAINT_PALETTE[Math.floor(rand() * PAINT_PALETTE.length)]);
       }
@@ -876,6 +894,33 @@ export function buildCityTraffic(light = false): CityTrafficHandle {
     meshes.push(mesh);
     group.add(mesh);
   }
+
+  // Parked cars pool by radius too: remember each one's baked matrix so it can
+  // shrink away outside the radius and come back inside it. Refreshed only
+  // when the focus has moved a good way, not every frame.
+  const parkedBase: { kindIdx: number; idx: number; x: number; z: number; mat: THREE.Matrix4 }[] = [];
+  parkedByKind.forEach((list, kindIdx) => {
+    list.forEach((pk, idx) => {
+      const mat = new THREE.Matrix4();
+      meshes[kindIdx].getMatrixAt(idx, mat);
+      parkedBase.push({ kindIdx, idx, x: -pk.r, z: pk.o, mat });
+    });
+  });
+  let parkedFocusKey = '';
+  let parkedActive = parkedBase.length;
+  const zeroMat = new THREE.Matrix4().makeScale(0.001, 0.001, 0.001);
+  const refreshParked = (fx: number, fz: number, radius: number) => {
+    const key = `${Math.round(fx / 60)},${Math.round(fz / 60)},${Math.round(radius / 60)}`;
+    if (key === parkedFocusKey) return;
+    parkedFocusKey = key;
+    parkedActive = 0;
+    for (const pk of parkedBase) {
+      const inside = Math.hypot(pk.x - fx, pk.z - fz) <= radius + 60;
+      if (inside) parkedActive += 1;
+      meshes[pk.kindIdx].setMatrixAt(pk.idx, inside ? pk.mat : zeroMat);
+    }
+    for (const mesh of meshes) mesh.instanceMatrix.needsUpdate = true;
+  };
 
   // Assign moving car paint colors
   for (let i = 0; i < movingCars.length; i += 1) {
@@ -922,7 +967,33 @@ export function buildCityTraffic(light = false): CityTrafficHandle {
   let lastTime: number | null = null;
   const CAR_HALF_LENGTH = 2.24;
   const PLAYER_HALF_LENGTH = 2.3;
-  const update = (time: number, lamps: number, player?: CityPlayerCar | null): void => {
+  const update = (
+    time: number,
+    lamps: number,
+    player?: CityPlayerCar | null,
+    focus?: { x: number; z: number; radius: number } | null
+  ): void => {
+    // Traffic radius: full size inside, scaling in over the outer 140m band,
+    // pooled (undrawn, unsimulated) beyond it. No focus = whole city (desktop
+    // telescope-style views pass a big radius instead).
+    const fx = focus?.x ?? 0;
+    const fz = focus?.z ?? 0;
+    const radius = focus?.radius ?? Infinity;
+    const bandScale = (x: number, z: number) => {
+      if (!Number.isFinite(radius)) return 1;
+      const d = Math.hypot(x - fx, z - fz);
+      if (d <= radius) return 1;
+      if (d >= radius + 140) return 0;
+      const u = 1 - (d - radius) / 140;
+      return u * u * (3 - 2 * u);
+    };
+    if (Number.isFinite(radius)) refreshParked(fx, fz, radius);
+    else if (parkedFocusKey !== 'all') {
+      parkedFocusKey = 'all';
+      parkedActive = parkedBase.length;
+      for (const pk of parkedBase) meshes[pk.kindIdx].setMatrixAt(pk.idx, pk.mat);
+      for (const mesh of meshes) mesh.instanceMatrix.needsUpdate = true;
+    }
     const lightsOn = lamps > 0.15;
     lightsMesh.visible = lightsOn;
     if (lightsOn) {
@@ -938,6 +1009,8 @@ export function buildCityTraffic(light = false): CityTrafficHandle {
         const t = car.dist / car.length;
         const x = car.ax + (car.bx - car.ax) * t;
         const z = car.az + (car.bz - car.az) * t;
+        car.active = bandScale(x, z) > 0;
+        if (!car.active) continue; // pooled outside the radius: no sim at all
         let desired = car.speed;
         let hardCap = Infinity;
 
@@ -945,7 +1018,7 @@ export function buildCityTraffic(light = false): CityTrafficHandle {
         for (let j = 0; j < movingCars.length; j += 1) {
           if (j === i) continue;
           const other = movingCars[j];
-          if (other.routeIdx !== car.routeIdx) continue;
+          if (!other.active || other.routeIdx !== car.routeIdx) continue;
           let ahead = other.dist - car.dist;
           if (ahead <= 0) ahead += car.length;
           if (ahead > 40) continue;
@@ -1011,12 +1084,17 @@ export function buildCityTraffic(light = false): CityTrafficHandle {
       scratchUp.crossVectors(scratchFwd, scratchRight);
       scratchMat.makeBasis(scratchRight, scratchUp, scratchFwd);
 
-      // Smoothly ease scale at the very start/end of a route segment so wrapping never pops
+      // Smoothly ease scale at the very start/end of a route segment so wrapping never pops,
+      // and over the traffic-radius band so pooled cars never pop in beside Biggs
       const edgeLen = car.length * 0.12 < 7 ? car.length * 0.12 : 7;
       const distEnd = dist < car.length - dist ? dist : car.length - dist;
+      let sc = bandScale(x, z);
+      car.active = sc > 0;
       if (distEnd < edgeLen) {
         const u = distEnd / edgeLen;
-        const sc = u * u * (3 - 2 * u);
+        sc *= u * u * (3 - 2 * u);
+      }
+      if (sc < 1) {
         scratchScale.setScalar(sc < 0.001 ? 0.001 : sc);
         scratchMat.scale(scratchScale);
       }
@@ -1035,12 +1113,14 @@ export function buildCityTraffic(light = false): CityTrafficHandle {
     if (dt > 0) {
       for (let i = 0; i < highwayCars.length; i += 1) {
         const car = highwayCars[i];
+        car.active = bandScale(car.x, car.z) > 0;
+        if (!car.active) continue; // pooled outside the radius
         let desired = car.speed;
         let hardCap = Infinity;
         for (let j = 0; j < highwayCars.length; j += 1) {
           if (j === i) continue;
           const other = highwayCars[j];
-          if (other.laneKey !== car.laneKey) continue;
+          if (!other.active || other.laneKey !== car.laneKey) continue;
           let ahead = other.dist - car.dist;
           if (ahead <= 0) ahead += car.length;
           if (ahead > 70) continue;
@@ -1095,14 +1175,20 @@ export function buildCityTraffic(light = false): CityTrafficHandle {
       scratchRight.crossVectors(UP_AXIS, scratchFwd).normalize();
       scratchUp.crossVectors(scratchFwd, scratchRight);
       scratchMat.makeBasis(scratchRight, scratchUp, scratchFwd);
-      if (!car.ring) {
+      {
         // Fade in/out at the route ends (interchange mouths, turnaround
-        // wrap) so cars never pop; the loop circulates seamlessly
-        const edgeLen = 14;
-        const distEnd = Math.min(car.dist, car.length - car.dist);
-        if (distEnd < edgeLen) {
-          const u = distEnd / edgeLen;
-          const sc = u * u * (3 - 2 * u);
+        // wrap) and over the traffic-radius band, so cars never pop
+        let sc = bandScale(x, z);
+        car.active = sc > 0;
+        if (!car.ring) {
+          const edgeLen = 14;
+          const distEnd = Math.min(car.dist, car.length - car.dist);
+          if (distEnd < edgeLen) {
+            const u = distEnd / edgeLen;
+            sc *= u * u * (3 - 2 * u);
+          }
+        }
+        if (sc < 1) {
           scratchScale.setScalar(Math.max(0.001, sc));
           scratchMat.scale(scratchScale);
         }
@@ -1146,5 +1232,16 @@ export function buildCityTraffic(light = false): CityTrafficHandle {
     };
   });
 
-  return { group, parkedColliders, update, dispose };
+  return {
+    group,
+    parkedColliders,
+    update,
+    activeCounts: () => ({
+      moving: movingCars.filter((c) => c.active).length,
+      highway: highwayCars.filter((c) => c.active).length,
+      parked: parkedActive,
+      total: movingCars.length + highwayCars.length + parkedBase.length,
+    }),
+    dispose,
+  };
 }
