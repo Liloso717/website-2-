@@ -827,6 +827,19 @@ export const ThreeDressUpStage: React.FC<ThreeDressUpStageProps> = ({
       onWebGLUnavailable?.();
     };
     renderer.domElement.addEventListener('webglcontextlost', handleContextLost);
+    renderer.debug.onShaderError = (
+      gl: WebGLRenderingContext | WebGL2RenderingContext,
+      program: WebGLProgram,
+      glVertexShader: WebGLShader,
+      glFragmentShader: WebGLShader
+    ) => {
+      if (gl.isContextLost()) return;
+      const programLog = (gl.getProgramInfoLog(program) || '').trim();
+      const vertLog = (gl.getShaderInfoLog(glVertexShader) || '').trim();
+      const fragLog = (gl.getShaderInfoLog(glFragmentShader) || '').trim();
+      if (!programLog && !vertLog && !fragLog) return;
+      console.error('THREE.WebGLProgram: Shader Error', gl.getError(), programLog, vertLog, fragLog);
+    };
 
     renderer.setPixelRatio(
       isSoftwareGl

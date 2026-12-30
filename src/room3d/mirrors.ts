@@ -217,6 +217,7 @@ export function createMirrors(specs: MirrorSpec[], { renderer, scene, isMobile, 
     renderer.shadowMap.autoUpdate = false;
     renderer.shadowMap.needsUpdate = false;
     try {
+      if (renderer.getContext().isContextLost()) return;
       renderer.setRenderTarget(mirror.target);
       renderer.clear();
       renderer.render(scene, view);
@@ -227,7 +228,9 @@ export function createMirrors(specs: MirrorSpec[], { renderer, scene, isMobile, 
     } catch {
       forget(mirror);
     } finally {
-      renderer.setRenderTarget(null);
+      if (!renderer.getContext().isContextLost()) {
+        renderer.setRenderTarget(null);
+      }
       renderer.shadowMap.autoUpdate = shadows;
       renderer.shadowMap.needsUpdate = shadowNeeds;
       mirror.mesh.visible = true;
@@ -237,6 +240,7 @@ export function createMirrors(specs: MirrorSpec[], { renderer, scene, isMobile, 
 
   return {
     update: (camera, dt, lively) => {
+      if (renderer.getContext().isContextLost()) return;
       camera.updateMatrixWorld();
       let due: { mirror: Mirror; box: [number, number, number, number]; late: number } | null = null;
       const minSize = isMobile ? 0.18 : 0.11;

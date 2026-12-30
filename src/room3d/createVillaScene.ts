@@ -1350,6 +1350,29 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       powerPreference: 'default',
     });
   }
+  // Suppress false-positive "Shader Error 0 / 1282 - VALIDATE_STATUS false" console
+  // noise when a browser/GPU evicts or loses the WebGL context mid-frame (all logs empty);
+  // real GLSL compile/link errors with non-empty logs still report normally.
+  renderer.debug.onShaderError = (
+    gl: WebGLRenderingContext | WebGL2RenderingContext,
+    program: WebGLProgram,
+    glVertexShader: WebGLShader,
+    glFragmentShader: WebGLShader
+  ) => {
+    if (gl.isContextLost()) return;
+    const programLog = (gl.getProgramInfoLog(program) || '').trim();
+    const vertLog = (gl.getShaderInfoLog(glVertexShader) || '').trim();
+    const fragLog = (gl.getShaderInfoLog(glFragmentShader) || '').trim();
+    if (!programLog && !vertLog && !fragLog) return;
+    console.error(
+      'THREE.WebGLProgram: Shader Error',
+      gl.getError(),
+      programLog,
+      vertLog,
+      fragLog
+    );
+  };
+  const isGlLost = () => contextLost || disposed || renderer.getContext().isContextLost();
   // Steady crisp pixel ratio: never reallocates framebuffers on camera start/stop (watchSpeed adjusts only if sustained FPS drops)
   const screenRatio = window.devicePixelRatio || 1;
   const RATIO_STEPS = (
@@ -6762,7 +6785,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   // RESPONSIVE RESIZE OBSERVER
   // =========================================================
   const handleResize = () => {
-    if (disposed || contextLost) return;
+    if (isGlLost()) return;
     viewW = container.clientWidth || window.innerWidth;
     viewH = Math.max(1, container.clientHeight || window.innerHeight);
     const w = viewW;
@@ -9549,13 +9572,14 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     else warmupTimer = window.setTimeout(fn, 900);
   };
   const warmUpCityAndInteriors = () => {
-    if (disposed || contextLost) return;
+    if (isGlLost()) return;
     if (paused && warmupTries < 4) {
       warmupTries += 1;
       warmupTimer = window.setTimeout(() => scheduleWarmup(warmUpCityAndInteriors), 2000);
       return;
     }
     try {
+      if (isGlLost()) return;
       void renderer.compileAsync(scene, fpCamera).catch(() => {});
       const textures = new Set<THREE.Texture>();
       const collect = (root: THREE.Object3D) =>
@@ -9580,8 +9604,9 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       for (const v of driveVehicles) if (v.interior) collect(v.interior.group);
       const queue = [...textures];
       const uploadChunk = () => {
-        if (disposed || contextLost) return;
+        if (isGlLost()) return;
         for (let i = 0; i < 6 && queue.length > 0; i += 1) {
+          if (isGlLost()) return;
           try {
             renderer.initTexture(queue.pop() as THREE.Texture);
           } catch {
@@ -9595,8 +9620,8 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       /* warm-up is best-effort; first use still works without it */
     }
   };
-  // Skip eager GPU shader/texture warmup on mobile so hidden city & car interiors never spike VRAM on open
-  if (!isMobile) {
+  // Skip eager GPU shader/texture warmup on mobile and software GPUs so hidden city & car interiors never spike VRAM or trip context loss
+  if (!isMobile && !isSoftwareGpu) {
     warmupTimer = window.setTimeout(() => scheduleWarmup(warmUpCityAndInteriors), 1200);
   }
 
@@ -10568,7 +10593,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
 
   /** Draws one clean, sharp frame and crops it to a 4 by 5 post with the W Club name on it. */
   const takePhoto = async (): Promise<Blob | null> => {
-    if (disposed || contextLost || paused) return null;
+    if (isGlLost() || paused) return null;
     const canvas = renderer.domElement;
     const cam = isPerspectivePov() ? fpCamera : camera;
     const w = container.clientWidth || window.innerWidth;
@@ -10593,6 +10618,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
         setPortraitLens(Math.max(PLAIN_NEAR, fpCamera.position.distanceTo(portraitAt) - PORTRAIT_CLEAR));
         Object.assign(portraitLens, lensWas);
       }
+      if (isGlLost()) return null;
       const maxShotRatio = isSoftwareGpu ? 1 : isMobile ? 1.5 : 2;
       renderer.setPixelRatio(Math.min(maxShotRatio, Math.max(usual, 1080 / Math.max(1, cropW))));
       renderer.render(scene, cam);
@@ -10605,9 +10631,11 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       extras.forEach((o) => (o.visible = true));
       biggs.setPlumbobVisible(!portrait?.ready);
       villa.cornerTv.setWindow(tvOn);
-      renderer.setPixelRatio(usual);
-      if (portrait?.ready) framePortrait(0);
-      renderer.render(scene, cam);
+      if (!isGlLost()) {
+        renderer.setPixelRatio(usual);
+        if (portrait?.ready) framePortrait(0);
+        renderer.render(scene, cam);
+      }
     }
     await siteFonts();
     const shade = ctx.createLinearGradient(0, 1130, 0, 1350);
@@ -11534,6 +11562,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     const shadowUpdated = updateShadows(dt);
     // On mobile, never stack a mirror pass on top of a shadow-map pass in the same frame
     if (!inNashville && !(isMobile && shadowUpdated)) updateMirrors(activeCam, dt);
+    if (isGlLost()) return;
     renderer.render(scene, activeCam);
 
     // 6. Project world-anchored overhead player HUD coordinates (cached viewport + diffed DOM writes!)
@@ -12474,10 +12503,9 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       releaseCanvas(skyCanvas);
       reflections?.dispose();
       renderer.dispose();
-      // Hand the GPU context back right away: iOS Safari caps live WebGL
-      // contexts, and reopening the house (plus dress-up/shop viewers)
-      // can exhaust them if old ones linger until GC.
-      (renderer as unknown as { forceContextLoss?: () => void }).forceContextLoss?.();
+      // Shrink and detach canvas to free the GPU backing store cleanly without calling
+      // forceContextLoss() (WEBGL_lose_context.loseContext() can trip Chromium's origin
+      // context-loss lock and trigger Shader Error 0/1282 on concurrent/subsequent renders).
       releaseCanvas(renderer.domElement);
       if (renderer.domElement.parentNode === container) {
         container.removeChild(renderer.domElement);

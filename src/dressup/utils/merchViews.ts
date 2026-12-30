@@ -227,7 +227,6 @@ async function takePictures(itemId: string): Promise<MerchViews | null> {
     merch.dispose();
     if (renderer) {
       renderer.dispose();
-      renderer.forceContextLoss();
       releaseCanvas(renderer.domElement);
     }
   }

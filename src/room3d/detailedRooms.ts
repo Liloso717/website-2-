@@ -238,6 +238,8 @@ export function detailedRooms({ parent, standIns, shared, onReady, driveCars }: 
           liftedGroups = lifted.groups;
         }
         const materials = new Set<THREE.MeshStandardMaterial>();
+        const dressedMats = new Set<THREE.Material>();
+        const disposedMats = new Set<THREE.Material>();
         const toDress: THREE.Mesh[] = [...(lifted?.meshes ?? [])];
         gltf.scene.traverse((o) => {
           if ((o as THREE.Mesh).isMesh) toDress.push(o as THREE.Mesh);
@@ -246,9 +248,13 @@ export function detailedRooms({ parent, standIns, shared, onReady, driveCars }: 
           const own = mesh.material as THREE.MeshStandardMaterial;
           const other = own.name === 'paint' ? paint : shared[own.name];
           if (other) {
-            own.dispose();
+            if (!disposedMats.has(own)) {
+              disposedMats.add(own);
+              own.dispose();
+            }
             mesh.material = other;
-          } else {
+          } else if (!dressedMats.has(own)) {
+            dressedMats.add(own);
             if (own.map) own.map.anisotropy = anisotropy;
             if (own.normalMap) own.normalMap.anisotropy = anisotropy;
             if (own.roughnessMap) own.roughnessMap.anisotropy = anisotropy;
