@@ -6,8 +6,6 @@
 @source not "../public";
 @source not "../scripts";
 @source not "../firestore.rules";
-@source not "../firebase-blueprint.json";
-@source not "../bun.lock";
 @source not "../metadata.json";
 @source not "../README.md";
 @source not "../src/dressup/three";
@@ -31,17 +29,6 @@
   --scheme-border: rgba(229, 193, 88, 0.45);
   --scheme-surface: rgba(229, 193, 88, 0.12);
 
-  /* Dissolve GooeyMenu Theme Tokens (Vibrant Multi-Color Scheme) */
-  --dissolve-trigger-bg: #EE6B20;
-  --dissolve-trigger-fg: #FFFFFF;
-  --dissolve-drop-bg: #1F1812;
-  --dissolve-drop-hover-bg: #2D2218;
-  --dissolve-drop-fg: #FAF7F0;
-  --dissolve-drop-border: rgba(255, 190, 136, 0.65);
-  --dissolve-goo-fill: #EE6B20;
-  --dissolve-label-bg: rgba(18, 15, 12, 0.94);
-  --dissolve-label-fg: #FAF7F0;
-
   /* Dissolve SegmentedControl Theme Tokens */
   --dissolve-segment-track: rgba(255, 255, 255, 0.09);
   --dissolve-segment-track-border: rgba(255, 255, 255, 0.14);
@@ -50,13 +37,6 @@
   --dissolve-segment-fg: rgba(250, 247, 240, 0.72);
   --dissolve-segment-fg-active: #FFFFFF;
 
-  /* NavigationCompass Semantic Tokens */
-  --color-bg: #161310;
-  --color-surface: #231E18;
-  --color-fg: #FAF7F0;
-  --color-accent: #E5C158;
-  --color-border: rgba(229, 193, 88, 0.36);
-  --color-muted-foreground: rgba(250, 247, 240, 0.64);
   --font-sans: var(--font-heading);
   --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
   --motion-dur-fast: 140ms;
