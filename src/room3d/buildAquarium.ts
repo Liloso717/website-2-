@@ -35,6 +35,24 @@ import { TAP_ONLY_LAYER } from './staticBatch';
  * steps themselves stay solid and dry: the tank is never attached to
  * the treads or risers, with a clear gap on every side.
  *
+ * Mike then drew the shape again in the Marker: a red ARCH over the
+ * stair opening in His-eyes view (tank wall on his right, arch ahead
+ * of him on the flight) and a red line across the top then down
+ * between the tank and the Biggs Art Gallery. So the east surround's
+ * top is now a true ARCHED tank top — arched across the channel and
+ * cresting along the flight, arched end windows facing Biggs at the
+ * stair foot and before the roof exit — and the reef/coral is kept
+ * out of the gallery sightline, with a slim glow edge on the glass
+ * where his red line separates tank from gallery. Mike confirmed:
+ * "The stairway entrance has arch cause tank" — so the stairway
+ * ENTRANCE itself is an arch: a tank arch band over the entrance at
+ * the foot of the roof stairs, west leg in the big tank, east leg a
+ * tank pillar joining the surround, fish swimming over the arch
+ * while Biggs walks through the arched entrance onto the dry steps,
+ * looking like he is inside the tank. The gallery stays
+ * on the museum side, readable, never inside the coral; the museum
+ * tank on that other side is the same connected water.
+ *
  * Frameless clear teal glass, soft blue glow edge, teal epoxy swirl
  * pour lining inside with NO tiger print inside, NO gold, NO steel.
  * Reef kept low and sparse so the Biggs Art Gallery on the museum's
@@ -83,7 +101,24 @@ export const STAIR_ARCH = { x0: -0.5, x1: 0.3, z0: 1.15, z1: 2.35 };
  */
 export const STAIR_SURROUND = { x0: 0.7, x1: 1.08, z0: 1.05, z1: 2.5 };
 export const surroundBottomY = (z: number) => stairSlopeY(z) - 1.05;
-export const surroundTopY = (z: number) => stairSlopeY(z) + 0.62;
+/**
+ * Mike's red ARCH over the stair opening: the surround's top edge
+ * crests along the flight (peak mid-flight, +0.38m) instead of a
+ * straight sloped line, and the roof of the channel arches across
+ * its width (+0.18m at the centre) — a proper arched tank top the
+ * fish swim through, beside/above Biggs on the climb, steps dry.
+ */
+export const ARCH_CREST = 0.38;
+export const ARCH_RISE = 0.18;
+export const surroundTopY = (z: number) => {
+  const t = Math.min(1, Math.max(0, (z - STAIR_SURROUND.z0) / (STAIR_SURROUND.z1 - STAIR_SURROUND.z0)));
+  return stairSlopeY(z) + 0.62 + ARCH_CREST * Math.sin(Math.PI * t);
+};
+/** Arched roof height of the surround channel at (x, z) */
+export const surroundArchY = (x: number, z: number) => {
+  const t = Math.min(1, Math.max(0, (x - STAIR_SURROUND.x0) / (STAIR_SURROUND.x1 - STAIR_SURROUND.x0)));
+  return surroundTopY(z) + ARCH_RISE * Math.sin(Math.PI * t);
+};
 /** Roof stair tread height at z (foot z 3.0 on the loft, head z 0.95 at the roof) */
 export const stairSlopeY = (z: number) => 3.6 + ((7.18 - 3.6) * (3.0 - z)) / (3.0 - 0.95);
 const archBottomY = (z: number) => stairSlopeY(z) - 1.05;
@@ -91,6 +126,42 @@ const archApexY = (x: number, z: number) => {
   const t = Math.min(1, Math.abs((x + 0.1) / 0.4));
   return archBottomY(z) + 0.35 + 0.32 * Math.sqrt(Math.max(0, 1 - t * t));
 };
+/**
+ * The arched stairway entrance (Mike: "The stairway entrance has arch
+ * cause tank"): a tank arch band over the entrance at the foot of the
+ * roof stairs (z 2.78..3.02), spanning from the big tank's east face
+ * (x -0.5, its west leg) to the east surround pillar (x 0.7..1.08).
+ * Underside springs at y 5.55 and crests at y 5.95 over the middle of
+ * the entrance — tread at the foot is y ~3.7, so head clearance
+ * through the arch is ~2.25m. Band top stays under the 6.605 ceiling
+ * and inside the big tank's top line where they join. Biggs walks
+ * through the arched opening onto dry steps; fish swim over him.
+ */
+export const ENTRANCE_ARCH = { x0: -0.5, x1: 1.08, z0: 2.78, z1: 3.02, springY: 5.55, rise: 0.4, band: 0.42 };
+export const entranceUnderY = (x: number) => {
+  const t = Math.min(1, Math.max(0, (x - ENTRANCE_ARCH.x0) / (ENTRANCE_ARCH.x1 - ENTRANCE_ARCH.x0)));
+  return ENTRANCE_ARCH.springY + ENTRANCE_ARCH.rise * Math.sin(Math.PI * t);
+};
+function insideEntrance(x: number, y: number, z: number, margin = 0): boolean {
+  // Arch band over the entrance, west end open into the big tank
+  const band =
+    x >= ENTRANCE_ARCH.x0 - 0.1 &&
+    x <= ENTRANCE_ARCH.x1 - margin &&
+    z >= ENTRANCE_ARCH.z0 + margin &&
+    z <= ENTRANCE_ARCH.z1 - margin &&
+    y >= entranceUnderY(x) + margin &&
+    y <= entranceUnderY(x) + ENTRANCE_ARCH.band - margin;
+  // East pillar: tank leg from the loft floor up to the arch band,
+  // joining the east surround at its south end
+  const pillar =
+    x >= STAIR_SURROUND.x0 + margin &&
+    x <= STAIR_SURROUND.x1 - margin &&
+    z >= STAIR_SURROUND.z1 - 0.1 &&
+    z <= ENTRANCE_ARCH.z1 - margin &&
+    y >= BIG_TANK.y0 + margin &&
+    y <= entranceUnderY(x) + ENTRANCE_ARCH.band - margin;
+  return band || pillar;
+}
 function insideSurround(x: number, y: number, z: number, margin = 0): boolean {
   const east =
     x >= STAIR_SURROUND.x0 + margin &&
@@ -98,7 +169,7 @@ function insideSurround(x: number, y: number, z: number, margin = 0): boolean {
     z >= STAIR_SURROUND.z0 + margin &&
     z <= STAIR_SURROUND.z1 - margin &&
     y >= surroundBottomY(z) + margin &&
-    y <= surroundTopY(z) - margin;
+    y <= surroundArchY(x, z) - margin;
   // Cross channel under the flight joining arch to east surround,
   // top always below the treads so the steps stay dry and unattached
   const cross =
@@ -137,7 +208,7 @@ export function insideTank(x: number, y: number, z: number, margin = 0): boolean
         y <= v.y1 - margin &&
         z >= v.z0 + (marginZ0 ? margin : 0) &&
         z <= v.z1 - (marginZ1 ? margin : 0)
-    ) || insideArch(x, y, z, margin) || insideSurround(x, y, z, margin)
+    ) || insideArch(x, y, z, margin) || insideSurround(x, y, z, margin) || insideEntrance(x, y, z, margin)
   );
 }
 
@@ -255,7 +326,7 @@ export function buildAquarium(): { museum: THREE.Group; biggs: THREE.Group } {
       rock.scale(0.55, 0.8 + rand() * 0.5, 1);
       rock.rotateY(rand() * Math.PI);
       reef.add(
-        place(rock, cx + (rand() - 0.5) * (w - 0.18), v.y0 + 0.14 + Math.pow(rand(), 2.2) * Math.max(0.08, h * 0.34), v.z0 + 0.22 + rand() * (d - 0.44)),
+        place(rock, cx + (rand() - 0.5) * (w - 0.18), v.y0 + 0.14 + Math.pow(rand(), 2.2) * Math.max(0.08, h * 0.34), v.z0 + 0.22 + Math.pow(rand(), 0.6) * (d - 0.44)),
         tint(rockTints[i % rockTints.length], 0.8 + rand() * 0.45)
       );
     }
@@ -263,7 +334,10 @@ export function buildAquarium(): { museum: THREE.Group; biggs: THREE.Group } {
       const faceX = cx + side * (w / 2 - 0.09);
       for (let i = 0; i < Math.round(reefCount / 2); i++) {
         const y = v.y0 + 0.22 + Math.pow(rand(), 1.8) * Math.max(0.08, h * 0.42);
-        const z = v.z0 + 0.25 + rand() * (d - 0.5);
+        // Skewed to the south/stair half: Mike's red line separates
+        // the tank from the Art Gallery beyond the north glass, so
+        // coral stays out of the gallery sightline
+        const z = v.z0 + 0.25 + Math.pow(rand(), 0.62) * (d - 0.5);
         const color = tint(coralTints[Math.floor(rand() * coralTints.length)], 0.85 + rand() * 0.4);
         const kind = i % 5;
         if (kind === 0) {
@@ -379,6 +453,16 @@ export function buildAquarium(): { museum: THREE.Group; biggs: THREE.Group } {
   };
   tapPane(museum, MUSEUM_TANK, 'museum half of the big tank, tap to feed');
   tapPane(biggs, BIGGS_TANK, "Biggs half of the big tank, tap to feed");
+  // Slim glow edge on both glass faces where Mike's red line runs
+  // down between the tank and the Biggs Art Gallery (the halves'
+  // boundary): gallery art stays readable on the museum side of the
+  // glass, fish swim straight past the line — it is light, not a wall.
+  [BIG_TANK.x0 - 0.02, BIG_TANK.x1 + 0.02].forEach((x) => {
+    const edge = new THREE.Mesh(new THREE.BoxGeometry(0.012, BIG_TANK.y1 - BIG_TANK.y0, 0.012), glowMat);
+    edge.position.set(x, (BIG_TANK.y0 + BIG_TANK.y1) / 2, BIGGS_TANK.z1);
+    edge.name = 'tank glow edge separating tank from Biggs Art Gallery, frameless';
+    museum.add(edge);
+  });
 
   // The arched top under the roof stairs: a frameless arch channel east
   // of the museum tank, apex always 0.38m below the treads, open on the
@@ -503,7 +587,19 @@ export function buildAquarium(): { museum: THREE.Group; biggs: THREE.Group } {
     const glassName = 'staircase east surround tank, frameless clear teal, steps dry and unattached';
     panel(rows(E.z0, E.z1, 12, (z) => [new THREE.Vector3(E.x0, surroundBottomY(z), z), new THREE.Vector3(E.x0, surroundTopY(z), z)]), glassMat, glassName, 7);
     panel(rows(E.z0, E.z1, 12, (z) => [new THREE.Vector3(E.x1, surroundBottomY(z), z), new THREE.Vector3(E.x1, surroundTopY(z), z)]), glassMat, glassName, 7);
-    panel(rows(E.z0, E.z1, 12, (z) => [new THREE.Vector3(E.x0, surroundTopY(z), z), new THREE.Vector3(E.x1, surroundTopY(z), z)]), glassMat, glassName, 7);
+    // Arched roof across the channel (Mike's red arch): five points
+    // across, centre rising ARCH_RISE over the spring lines
+    panel(
+      rows(E.z0, E.z1, 16, (z) =>
+        [0, 0.25, 0.5, 0.75, 1].map((t) => {
+          const x = E.x0 + t * (E.x1 - E.x0);
+          return new THREE.Vector3(x, surroundArchY(x, z), z);
+        })
+      ),
+      glassMat,
+      'arched tank top over the stair opening, frameless clear teal, fish swim through the arch',
+      7
+    );
     panel(rows(E.z0, E.z1, 12, (z) => [new THREE.Vector3(E.x0, surroundBottomY(z), z), new THREE.Vector3(E.x1, surroundBottomY(z), z)]), pour, 'staircase surround bed, teal epoxy swirl, no tiger print');
     panel(rows(E.z0, E.z1, 12, (z) => [new THREE.Vector3((E.x0 + E.x1) / 2, surroundBottomY(z) + 0.05, z), new THREE.Vector3((E.x0 + E.x1) / 2, surroundTopY(z) - 0.05, z)]), waterMat, 'staircase surround water beside the flight', 4);
     // Glow rails along the surround so the fishtank reads at the stairs
@@ -524,10 +620,35 @@ export function buildAquarium(): { museum: THREE.Group; biggs: THREE.Group } {
         }
       });
     });
+    // Glow rail along the arch apex so the arch outline reads in
+    // His-eyes view on the climb and from the front
+    for (let i = 0; i < 16; i++) {
+      const zA = E.z0 + ((E.z1 - E.z0) * i) / 16;
+      const zB = E.z0 + ((E.z1 - E.z0) * (i + 1)) / 16;
+      const cxE = (E.x0 + E.x1) / 2;
+      const from = new THREE.Vector3(cxE, surroundArchY(cxE, zA) + 0.01, zA);
+      const to = new THREE.Vector3(cxE, surroundArchY(cxE, zB) + 0.01, zB);
+      const dir = to.clone().sub(from);
+      const seg = new THREE.Mesh(new THREE.BoxGeometry(0.02, dir.length(), 0.02), glowMat);
+      seg.position.copy(from).add(to).multiplyScalar(0.5);
+      seg.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+      seg.name = 'arched tank top apex glow edge, frameless';
+      museum.add(seg);
+    }
+    // Arched end windows: south end faces Biggs at the stair foot,
+    // north end faces him before he exits to the roof
     [E.z0, E.z1].forEach((z) => {
-      const cap = new THREE.Mesh(new THREE.PlaneGeometry(E.x1 - E.x0, surroundTopY(z) - surroundBottomY(z)), glassMat);
-      cap.position.set((E.x0 + E.x1) / 2, (surroundTopY(z) + surroundBottomY(z)) / 2, z);
-      cap.name = 'staircase surround end window, frameless clear teal';
+      const bot = surroundBottomY(z);
+      const spring = surroundTopY(z);
+      const shape = new THREE.Shape();
+      shape.moveTo(E.x0, bot);
+      shape.lineTo(E.x1, bot);
+      shape.lineTo(E.x1, spring);
+      shape.quadraticCurveTo((E.x0 + E.x1) / 2, spring + ARCH_RISE * 2, E.x0, spring);
+      shape.lineTo(E.x0, bot);
+      const cap = new THREE.Mesh(new THREE.ShapeGeometry(shape), glassMat);
+      cap.position.z = z;
+      cap.name = 'arched tank end window over the stair opening, frameless clear teal';
       cap.renderOrder = 7; cap.raycast = () => {};
       museum.add(cap);
     });
@@ -537,6 +658,100 @@ export function buildAquarium(): { museum: THREE.Group; biggs: THREE.Group } {
     const light = new THREE.PointLight(0x2fa8d8, 2.0, 4.5, 1.8);
     light.position.set(1.25, surroundBottomY(1.75) + 0.8, 1.75);
     museum.add(light);
+  }
+  // The arched stairway entrance: tank arch band over the entrance
+  // at the foot of the roof stairs + east tank pillar leg. Biggs
+  // walks through the arched opening (x -0.5..0.7, underside cresting
+  // y 5.95, ~2.25m over the foot tread) onto the dry steps, fish
+  // swim over the arch between the big tank and the surround.
+  {
+    const A = ENTRANCE_ARCH;
+    const archGlass = new THREE.MeshStandardMaterial({
+      color: 0x8fd4e2, transparent: true, opacity: 0.3, roughness: 0.05,
+      metalness: 0, depthWrite: false, side: THREE.DoubleSide,
+    });
+    // South + north faces of the arch band (the entrance outline)
+    [A.z0, A.z1].forEach((z) => {
+      const shape = new THREE.Shape();
+      const N = 24;
+      for (let i = 0; i <= N; i++) {
+        const x = A.x0 + ((A.x1 - A.x0) * i) / N;
+        const y = entranceUnderY(x);
+        if (i === 0) shape.moveTo(x, y); else shape.lineTo(x, y);
+      }
+      for (let i = N; i >= 0; i--) {
+        const x = A.x0 + ((A.x1 - A.x0) * i) / N;
+        shape.lineTo(x, entranceUnderY(x) + A.band);
+      }
+      shape.closePath();
+      const face = new THREE.Mesh(new THREE.ShapeGeometry(shape), archGlass);
+      face.position.z = z;
+      face.name = 'arched stairway entrance tank band, frameless clear teal, fish swim over Biggs';
+      face.renderOrder = 7; face.raycast = () => {};
+      museum.add(face);
+      // Glow outline round the arch opening so the entrance reads
+      // arched from the front and in His-eyes view
+      [0, A.band].forEach((dy) => {
+        for (let i = 0; i < N; i++) {
+          const xA = A.x0 + ((A.x1 - A.x0) * i) / N;
+          const xB = A.x0 + ((A.x1 - A.x0) * (i + 1)) / N;
+          const from = new THREE.Vector3(xA, entranceUnderY(xA) + dy, z + (z === A.z1 ? 0.012 : -0.012));
+          const to = new THREE.Vector3(xB, entranceUnderY(xB) + dy, z + (z === A.z1 ? 0.012 : -0.012));
+          const dir = to.clone().sub(from);
+          const seg = new THREE.Mesh(new THREE.BoxGeometry(0.02, dir.length(), 0.02), glowMat);
+          seg.position.copy(from).add(to).multiplyScalar(0.5);
+          seg.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+          seg.name = 'arched stairway entrance glow outline, tank arch';
+          museum.add(seg);
+        }
+      });
+    });
+    // Curved underside + top of the band (single sheets along x)
+    const sheet = (dy: number, mat: THREE.Material, name: string) => {
+      const pos: number[] = []; const idx: number[] = []; const N = 24;
+      for (let i = 0; i <= N; i++) {
+        const x = A.x0 + ((A.x1 - A.x0) * i) / N;
+        pos.push(x, entranceUnderY(x) + dy, A.z0, x, entranceUnderY(x) + dy, A.z1);
+      }
+      for (let i = 0; i < N; i++) { const a = i * 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3));
+      g.setIndex(idx); g.computeVertexNormals();
+      const m = new THREE.Mesh(g, mat);
+      m.name = name; m.renderOrder = 7; m.raycast = () => {};
+      museum.add(m);
+    };
+    sheet(0, archGlass, 'arched stairway entrance underside, frameless clear teal, head clearance clear');
+    sheet(A.band, archGlass, 'arched stairway entrance tank top, frameless clear teal');
+    // East pillar leg: glass faces, water, bed — tank beside the
+    // entrance, joining surround (south end) to the arch band
+    const P = { x0: STAIR_SURROUND.x0, x1: STAIR_SURROUND.x1, z0: STAIR_SURROUND.z1 - 0.06, z1: A.z1, y0: BIG_TANK.y0 };
+    const pillarTop = entranceUnderY((P.x0 + P.x1) / 2) + A.band;
+    const pWater = new THREE.Mesh(new THREE.BoxGeometry(P.x1 - P.x0 - 0.02, pillarTop - P.y0 - 0.02, P.z1 - P.z0 - 0.02), waterMat);
+    pWater.position.set((P.x0 + P.x1) / 2, (P.y0 + pillarTop) / 2, (P.z0 + P.z1) / 2);
+    pWater.name = 'stairway entrance east tank pillar water, steps dry beside it';
+    pWater.renderOrder = 4; pWater.raycast = () => {};
+    museum.add(pWater);
+    const pBed = new THREE.Mesh(new THREE.BoxGeometry(P.x1 - P.x0 - 0.03, 0.09, P.z1 - P.z0 - 0.03), pour);
+    pBed.position.set((P.x0 + P.x1) / 2, P.y0 + 0.045, (P.z0 + P.z1) / 2);
+    pBed.name = 'stairway entrance pillar bed, teal epoxy swirl, no tiger print';
+    museum.add(pBed);
+    [P.x0 + 0.004, P.x1 - 0.004].forEach((x) => {
+      const pane = new THREE.Mesh(new THREE.PlaneGeometry(P.z1 - P.z0, pillarTop - P.y0), glassMat);
+      pane.position.set(x, (P.y0 + pillarTop) / 2, (P.z0 + P.z1) / 2);
+      pane.rotation.y = Math.PI / 2;
+      pane.name = 'stairway entrance east tank pillar glass, frameless';
+      pane.renderOrder = 7; pane.raycast = () => {};
+      museum.add(pane);
+    });
+    const pSouth = new THREE.Mesh(new THREE.PlaneGeometry(P.x1 - P.x0, pillarTop - P.y0), glassMat);
+    pSouth.position.set((P.x0 + P.x1) / 2, (P.y0 + pillarTop) / 2, P.z1 - 0.004);
+    pSouth.name = 'stairway entrance east tank pillar south glass, frameless';
+    pSouth.renderOrder = 7; pSouth.raycast = () => {};
+    museum.add(pSouth);
+    const entLight = new THREE.PointLight(0x2fa8d8, 1.6, 4.5, 1.8);
+    entLight.position.set(0.3, 6.1, 3.35);
+    museum.add(entLight);
   }
   // Soft blue spill both sides of the big tank, both halves
   const spill = (parent: THREE.Group, v: TankBounds, side: number, strength: number) => {
@@ -771,9 +986,17 @@ export function buildAquarium(): { museum: THREE.Group; biggs: THREE.Group } {
    * under the stairs from the museum half, and round the east
    * surround beside the flight.
    */
-  type Zone = 'museum' | 'biggs' | 'arch' | 'surround';
+  type Zone = 'museum' | 'biggs' | 'arch' | 'surround' | 'entrance';
   const zoneOf = (pos: THREE.Vector3): Zone =>
-    pos.x > STAIR_SURROUND.x0 - 0.02 ? 'surround' : pos.x > STAIR_ARCH.x0 + 0.02 ? 'arch' : pos.z <= BIGGS_TANK.z1 ? 'biggs' : 'museum';
+    pos.z > ENTRANCE_ARCH.z0 - 0.15 && pos.x > ENTRANCE_ARCH.x0 + 0.02 && pos.y > ENTRANCE_ARCH.springY - 0.6
+      ? 'entrance'
+      : pos.x > STAIR_SURROUND.x0 - 0.02
+        ? 'surround'
+        : pos.x > STAIR_ARCH.x0 + 0.02
+          ? 'arch'
+          : pos.z <= BIGGS_TANK.z1
+            ? 'biggs'
+            : 'museum';
   const G = {
     museumArch: new THREE.Vector3(CX, 4.55, 1.9), // below the arch spring line at the tank face
     archEntry: new THREE.Vector3(-0.1, 4.65, 1.9),
@@ -781,6 +1004,16 @@ export function buildAquarium(): { museum: THREE.Group; biggs: THREE.Group } {
     // (apex = slope - 0.70 there) all the way into the cross channel
     archEast: new THREE.Vector3(0.15, stairSlopeY(1.75) - 0.85, 1.75),
     surroundEntry: new THREE.Vector3(0.89, stairSlopeY(1.75) - 0.85, 1.75),
+    // Over the arched stairway entrance: west end inside the big
+    // tank, across the arch band, down the east pillar to surround
+    entWest: new THREE.Vector3(CX, 5.78, 2.9),
+    entMid: new THREE.Vector3(0.1, entranceUnderY(0.1) + 0.21, 2.9),
+    // Crest waypoint: straight entMid->entEast would clip the arch
+    // underside hump and bunch fish against it (sim-caught)
+    entCrest: new THREE.Vector3(0.38, entranceUnderY(0.38) + 0.21, 2.9),
+    entEast: new THREE.Vector3(0.89, entranceUnderY(0.89) + 0.18, 2.9),
+    pillarDown: new THREE.Vector3(0.89, 4.85, 2.68),
+    surroundSouth: new THREE.Vector3(0.89, surroundBottomY(2.3) + 0.85, 2.3),
   };
   const route = (from: THREE.Vector3, to: THREE.Vector3): THREE.Vector3[] => {
     const a = zoneOf(from);
@@ -797,6 +1030,14 @@ export function buildAquarium(): { museum: THREE.Group; biggs: THREE.Group } {
       'surround>museum': [G.surroundEntry, G.archEast, G.archEntry, G.museumArch],
       'biggs>surround': [G.museumArch, G.archEntry, G.archEast, G.surroundEntry],
       'surround>biggs': [G.surroundEntry, G.archEast, G.archEntry, G.museumArch],
+      'museum>entrance': [G.entWest, G.entMid, G.entCrest],
+      'biggs>entrance': [G.entWest, G.entMid, G.entCrest],
+      'entrance>museum': [G.entCrest, G.entMid, G.entWest],
+      'entrance>biggs': [G.entCrest, G.entMid, G.entWest],
+      'entrance>surround': [G.entCrest, G.entEast, G.pillarDown, G.surroundSouth],
+      'surround>entrance': [G.surroundSouth, G.pillarDown, G.entEast, G.entCrest, G.entMid],
+      'entrance>arch': [G.entCrest, G.entMid, G.entWest, G.museumArch, G.archEntry],
+      'arch>entrance': [G.archEntry, G.museumArch, G.entWest, G.entMid, G.entCrest],
     };
     return [...(path[`${a}>${b}`] ?? []).map((pt) => pt.clone()), to.clone()];
   };
@@ -805,10 +1046,15 @@ export function buildAquarium(): { museum: THREE.Group; biggs: THREE.Group } {
     const z = STAIR_ARCH.z0 + 0.25 + rand() * (STAIR_ARCH.z1 - STAIR_ARCH.z0 - 0.5);
     return new THREE.Vector3(-0.1 + (rand() - 0.5) * 0.3, archBottomY(z) + 0.3 + rand() * 0.2, z);
   };
+  /** A spot over the arched stairway entrance, above Biggs walking in */
+  const entranceWaypoint = () => {
+    const x = -0.25 + rand() * 1.05;
+    return new THREE.Vector3(x, entranceUnderY(x) + 0.12 + rand() * 0.18, 2.9 + (rand() - 0.5) * 0.08);
+  };
   /** A spot in the east surround beside the flight, framing Biggs on the steps */
   const surroundWaypoint = () => {
     const z = STAIR_SURROUND.z0 + 0.25 + rand() * (STAIR_SURROUND.z1 - STAIR_SURROUND.z0 - 0.5);
-    return new THREE.Vector3(0.89 + (rand() - 0.5) * 0.14, surroundBottomY(z) + 0.35 + rand() * 0.95, z);
+    return new THREE.Vector3(0.89 + (rand() - 0.5) * 0.14, surroundBottomY(z) + 0.35 + rand() * 1.35, z); // up into the arch crest
   };
 
   const fishMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, emissive: 0x1d3a52, emissiveIntensity: 1.05 });
@@ -952,11 +1198,13 @@ export function buildAquarium(): { museum: THREE.Group; biggs: THREE.Group } {
         const here = zoneOf(f.pos);
         const roll = rand();
         const target =
-          roll < 0.34
+          roll < 0.3
             ? surroundWaypoint()
-            : roll < 0.52
+            : roll < 0.44
               ? archWaypoint()
-            : roll < 0.65
+              : roll < 0.56
+                ? entranceWaypoint()
+            : roll < 0.68
               ? waypoint(here === 'biggs' ? MUSEUM_TANK : here === 'museum' || here === 'arch' ? BIGGS_TANK : rand() < 0.5 ? MUSEUM_TANK : BIGGS_TANK)
               : waypoint(here === 'biggs' ? BIGGS_TANK : MUSEUM_TANK);
         f.queue = route(f.pos, target);
