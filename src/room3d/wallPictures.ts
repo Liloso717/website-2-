@@ -74,7 +74,7 @@ export interface DrawnSurface {
 /** A flat surface painted on a canvas: signs, screens and title cards. Reads the same in any light. */
 export function drawnSurface(width: number, height: number, transparent = false): DrawnSurface {
   const isMobile = isMobileOrLowMemDevice();
-  const maxDim = isMobile ? 768 : 2048;
+  const maxDim = isMobile ? 512 : 1280;
   const largest = Math.max(width, height);
   const scale = largest > maxDim ? maxDim / largest : 1;
   const targetW = Math.max(1, Math.round(width * scale));
@@ -138,7 +138,7 @@ export function drawnSurface(width: number, height: number, transparent = false)
         nextMap.generateMipmaps = true;
         nextMap.minFilter = THREE.LinearMipmapLinearFilter;
         nextMap.magFilter = THREE.LinearFilter;
-        nextMap.anisotropy = 4;
+        nextMap.anisotropy = 2;
         nextMap.needsUpdate = true;
         const prevMap = activeMap;
         activeMap = nextMap;

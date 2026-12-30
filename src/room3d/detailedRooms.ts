@@ -312,9 +312,19 @@ export function detailedRooms({ parent, standIns, shared, onReady, driveCars }: 
   // while the scene is still being built, instead of on the first
   // rendered frame's show() — every head start is less time the simple
   // stand-in cars are seen before the detailed ones swap in.
+  let outsideBootTimer = 0;
   if (driveCars?.length) {
     const outside = areas.find((entry) => entry.area === 'outside');
-    if (outside && !outside.asked) fetchArea(outside);
+    if (outside && !outside.asked) {
+      if (isMobile) {
+        // Let the first frame & base textures finish uploading before parsing outside.glb on mobile
+        outsideBootTimer = window.setTimeout(() => {
+          if (!disposed && !outside.asked) fetchArea(outside);
+        }, 500);
+      } else {
+        fetchArea(outside);
+      }
+    }
   }
 
   return {
@@ -339,7 +349,7 @@ export function detailedRooms({ parent, standIns, shared, onReady, driveCars }: 
         .filter((entry) => !entry.want && entry.scene && entry.area !== 'outside')
         .sort((a, b) => b.hiddenSince - a.hiddenSince);
       hidden.forEach((entry, i) => {
-        if (i === 0 && now - entry.hiddenSince < 20000) return;
+        if (i === 0 && now - entry.hiddenSince < 5000) return;
         drop(entry.scene!);
         entry.scene = null;
         entry.asked = false;
@@ -352,6 +362,7 @@ export function detailedRooms({ parent, standIns, shared, onReady, driveCars }: 
     },
     dispose: () => {
       disposed = true;
+      window.clearTimeout(outsideBootTimer);
       mobileQueue.length = 0;
       areas.forEach(({ scene }) => scene && drop(scene));
       // Lifted car geometry; its materials are the outside file's, dropped with it above

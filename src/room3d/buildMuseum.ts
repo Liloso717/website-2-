@@ -590,7 +590,7 @@ export function buildMuseum(mats: MuseumMaterials, covers: VideoCoversHandle, re
       const mobile = isMobileOrLowMemDevice();
       const loader = mobile ? null : new THREE.TextureLoader();
       const queue = hanging.slice();
-      const maxConcurrent = mobile ? 2 : 4;
+      const maxConcurrent = mobile ? 1 : 4;
       let active = 0;
 
       const pump = () => {
@@ -605,7 +605,7 @@ export function buildMuseum(mats: MuseumMaterials, covers: VideoCoversHandle, re
           const finish = () => {
             active -= 1;
             if (queue.length > 0) {
-              if (mobile) window.setTimeout(pump, 35);
+              if (mobile) window.setTimeout(pump, 60);
               else pump();
             }
           };
@@ -615,10 +615,12 @@ export function buildMuseum(mats: MuseumMaterials, covers: VideoCoversHandle, re
             img.decoding = 'async';
             img.onload = () => {
               if (gone) {
+                img.src = '';
                 finish();
                 return;
               }
-              const maxDim = 4096; // full-res artwork (Mike: no graphics downgrades); DataTexture still frees the canvas
+              // Keep museum frames crisp on phone screens while preventing 4096px 2D canvas + RGBA OOM crashes
+              const maxDim = item.url === ART_WALL_PICTURE ? 1024 : 512;
               const nw = img.naturalWidth || img.width || 1;
               const nh = img.naturalHeight || img.height || 1;
               const scale = Math.min(1, maxDim / Math.max(nw, nh));
@@ -629,11 +631,13 @@ export function buildMuseum(mats: MuseumMaterials, covers: VideoCoversHandle, re
               c.height = h;
               const ctx = c.getContext('2d', { willReadFrequently: true }) || c.getContext('2d');
               if (!ctx) {
+                img.src = '';
                 releaseCanvas(c);
                 finish();
                 return;
               }
               ctx.drawImage(img, 0, 0, w, h);
+              img.src = '';
               const baked = extractCanvasRgbaAndRelease(c);
               if (!baked || gone) {
                 finish();
@@ -658,7 +662,10 @@ export function buildMuseum(mats: MuseumMaterials, covers: VideoCoversHandle, re
               item.material.needsUpdate = true;
               finish();
             };
-            img.onerror = () => finish();
+            img.onerror = () => {
+              img.src = '';
+              finish();
+            };
             img.src = item.url;
             continue;
           }

@@ -12,6 +12,7 @@ import { softBox } from './softBox';
 import { gradientColors, type IpodColorTheme } from '../utils/ipodColors';
 import type { VillaTextures } from './textures';
 import type { BiggsOutfitId, MerchTryOnSlot } from './types';
+import { isMobileOrLowMemDevice } from '../dressup/utils/mobilePerf';
 
 export type BiggsClipName =
   | 'window'
@@ -99,8 +100,10 @@ export interface BiggsCharacterHandle {
   setPhonePosts: (posts: BiggsPost[]) => void;
   /** Puts any prop in his raised hands, in place of a garment. */
   setHeldProp: (prop: THREE.Object3D | null, grip?: HandGrip | null) => void;
-  /** Something in his right hand while he does whatever he's doing: he sips the drink, points the remote, sings into the mic */
+  /** Something in his right hand while he does whatever he's doing: he sips the drink, points the remote, sings into the mic, sketches with the red marker */
   setHandItem: (item: HandItem | null) => void;
+  /** Aims Biggs's red marker hand while the user sketches on/around the fish tank or walls */
+  setMarkerAim: (aim: { x: number; y: number; drawing: boolean } | null) => void;
   /** His thumb presses a button on the big square remote (0-14, row-major) */
   pressRemoteButton: (index: number) => void;
   /** He opens another bottle, when it's the drink he's holding */
@@ -783,13 +786,15 @@ export function buildBiggsCharacter(
   // =========================================================
   // SCULPTED 3D HANDHELD CLASSIC CLICK-WHEEL IPOD (Live LCD + Printed Click Wheel!)
   // =========================================================
+  const isMobileChar = isMobileOrLowMemDevice();
+  const ipodScreenScale = isMobileChar ? 0.5 : 1;
   const ipodScreenCanvas = document.createElement('canvas');
-  ipodScreenCanvas.width = 512;
-  ipodScreenCanvas.height = 400;
+  ipodScreenCanvas.width = Math.round(512 * ipodScreenScale);
+  ipodScreenCanvas.height = Math.round(400 * ipodScreenScale);
   const ipodScreenCtx = ipodScreenCanvas.getContext('2d');
   const handheldIpodScreenTex = new THREE.CanvasTexture(ipodScreenCanvas);
   handheldIpodScreenTex.colorSpace = THREE.SRGBColorSpace;
-  handheldIpodScreenTex.anisotropy = 4;
+  handheldIpodScreenTex.anisotropy = isMobileChar ? 2 : 4;
 
   let lastIpodScreenKey = '';
   const redrawHeldIpodScreen = (info: HeldIpodTrackDisplay) => {
@@ -802,6 +807,7 @@ export function buildBiggsCharacter(
     lastIpodScreenKey = key;
 
     const ctx = ipodScreenCtx;
+    ctx.setTransform(ipodScreenScale, 0, 0, ipodScreenScale, 0, 0);
     const bg = ctx.createLinearGradient(0, 0, 0, 400);
     bg.addColorStop(0, '#f0f6fd');
     bg.addColorStop(1, '#d3e3f4');
@@ -886,15 +892,16 @@ export function buildBiggsCharacter(
   redrawHeldIpodScreen({ title: 'WCLUB RADIO', artist: 'mrbiggs717o', isPlaying: false, percent: 38 });
 
   // Printed Click Wheel CanvasTexture (shows crisp MENU / ⏮ / ⏭ / ⏯ markings in 1st-person POV!)
+  const wheelScale = isMobileChar ? 1 : 3;
   const wheelCanvas = document.createElement('canvas');
-  wheelCanvas.width = wheelCanvas.height = 768;
+  wheelCanvas.width = wheelCanvas.height = 256 * wheelScale;
   const handheldWheelTex = new THREE.CanvasTexture(wheelCanvas);
   handheldWheelTex.colorSpace = THREE.SRGBColorSpace;
-  handheldWheelTex.anisotropy = 8;
+  handheldWheelTex.anisotropy = isMobileChar ? 2 : 8;
   const paintClickWheel = (light: string, dark: string, marks: string) => {
     const ctx = wheelCanvas.getContext('2d');
     if (!ctx) return;
-    ctx.setTransform(3, 0, 0, 3, 0, 0);
+    ctx.setTransform(wheelScale, 0, 0, wheelScale, 0, 0);
     const shade = ctx.createLinearGradient(30, 10, 226, 246);
     shade.addColorStop(0, light);
     shade.addColorStop(1, dark);
@@ -1302,6 +1309,11 @@ export function buildBiggsCharacter(
   let handIn = 0;
   let handClock = 0;
   let flick = 0;
+  let markerAimTargetX = 0;
+  let markerAimTargetY = 0;
+  let markerAimX = 0;
+  let markerAimY = 0;
+  let markerSketching = false;
   const handAt = new THREE.Vector3();
   Object.values(handProps).forEach((prop) => {
     prop.visible = false;
@@ -1386,13 +1398,32 @@ export function buildBiggsCharacter(
       const out = Math.max(0, flick);
       prop.position.set(-0.13 + back * 0.05 + out * 0.03, 0.34 + back * 0.06 + out * 0.16, 0.36 - back * 0.16 + out * 0.2);
       prop.rotation.set(-0.12 - back * 0.5 + out * 0.5, 0.1, 0.06);
+    } else if (handShown === 'marker') {
+      // Biggs holds the red marker forward at sketch height and tracks the user's stroke
+      markerAimX = THREE.MathUtils.damp(markerAimX, markerSketching ? markerAimTargetX : 0, 14, dt);
+      markerAimY = THREE.MathUtils.damp(markerAimY, markerSketching ? markerAimTargetY : 0, 14, dt);
+      const idleBob = markerSketching ? Math.sin(elapsed * 14) * 0.008 : Math.sin(elapsed * 2.4) * 0.01;
+      const reachOut = markerSketching ? 0.075 : 0;
+      prop.position.set(
+        -0.13 - markerAimX * 0.14,
+        0.36 + markerAimY * 0.14 + idleBob,
+        0.34 + reachOut
+      );
+      // Tilt marker forward so the glowing red felt tip aims straight out at the glass/wall
+      prop.rotation.set(
+        1.14 - markerAimY * 0.28 + (markerSketching ? 0.12 : 0),
+        -markerAimX * 0.32,
+        -0.14 - markerAimX * 0.16
+      );
+      head.rotation.x += (-0.08 - markerAimY * 0.16) * handIn;
+      head.rotation.y += (-markerAimX * 0.22) * handIn;
     } else {
       prop.position.set(-0.05, 0.4 + Math.sin(elapsed * 3.1) * 0.006, 0.235);
       prop.rotation.set(-0.72, 0, -0.12);
     }
     prop.scale.setScalar(0.4 + 0.6 * handIn);
     handAt.copy(prop.position).sub(armL.position);
-    handAt.y -= handShown === 'mic' ? 0.03 : 0.012;
+    handAt.y -= handShown === 'mic' ? 0.03 : handShown === 'marker' ? 0.018 : 0.012;
     handAt.x -= handShown === 'drink' ? 0.03 : handShown === 'card' ? 0.085 : 0.004;
     solveTwoBoneArm(armL, forearmL, handAt, handIn, -1);
   };
@@ -3380,6 +3411,17 @@ export function buildBiggsCharacter(
     setHeldProp,
     setPhonePosts: phone.setPosts,
     setHandItem,
+    setMarkerAim: (aim) => {
+      if (!aim) {
+        markerSketching = false;
+        markerAimTargetX = 0;
+        markerAimTargetY = 0;
+        return;
+      }
+      markerSketching = aim.drawing;
+      markerAimTargetX = THREE.MathUtils.clamp(aim.x, -1, 1);
+      markerAimTargetY = THREE.MathUtils.clamp(aim.y, -1, 1);
+    },
     pressRemoteButton: (index: number) => { remotePressIdx = index; remotePressT = 1; },
     freshBottle,
     onCharged: (then) => {

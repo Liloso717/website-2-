@@ -83,7 +83,7 @@ export function extractCanvasRgbaAndRelease(
       return null;
     }
     const img = ctx.getImageData(0, 0, width, height);
-    const copy = new Uint8Array(img.data.buffer.slice(0));
+    const copy = new Uint8Array(img.data.buffer, img.data.byteOffset, img.data.byteLength);
     releaseCanvas(canvas);
     return { data: copy, width, height };
   } catch {
@@ -114,58 +114,62 @@ export function safeAddMediaQueryListener(
   return () => {};
 }
 
-let cachedSoftwareWebGL: boolean | null = null;
-let cachedWeakGpu: boolean | null = null;
-
-/** Old/weak GPUs (2012-era iMacs etc.) that freeze on the full house. Phones unaffected. */
-export function detectWeakGpu(): boolean {
-  if (cachedWeakGpu !== null) return cachedWeakGpu;
-  if (typeof window === 'undefined' || typeof document === 'undefined') { cachedWeakGpu=false; return false; }
-  try {
-    if (/iPhone|iPad|iPod|Android/i.test(navigator.userAgent||'')) { cachedWeakGpu=false; return false; }
-    const probe=document.createElement('canvas'); probe.width=1; probe.height=1;
-    const gl=(probe.getContext('webgl2')||probe.getContext('webgl')) as WebGLRenderingContext|null;
-    if(!gl){cachedWeakGpu=true;return true;}
-    const ext=gl.getExtension('WEBGL_debug_renderer_info');
-    const gpu=String(gl.getParameter(ext?ext.UNMASKED_RENDERER_WEBGL:gl.RENDERER)||'');
-    const maxTex=Number(gl.getParameter(gl.MAX_TEXTURE_SIZE)||0);
-    probe.width=0; probe.height=0;
-    cachedWeakGpu=/SwiftShader|llvmpipe|softpipe|Software|Basic Render|Intel.*HD Graphics (3000|4000|5000|5100|5200|5300|5500|6000|6100|6200|6300)|Intel.*Iris.*(5100|6100)|GeForce (GT|GTX) (6[0-9]0M?|7[0-4]0M?)|Radeon HD (5|6)[0-9]{3}|Radeon R5/i.test(gpu) || (maxTex>0 && maxTex<=8192);
-    return cachedWeakGpu;
-  } catch { cachedWeakGpu=true; return true; }
-}
+let cachedGpuProbe: { isSoftware: boolean; isWeak: boolean } | null = null;
 
 /**
- * Detects software WebGL renderers (SwiftShader, llvmpipe, WARP) once per page
- * load without calling WEBGL_lose_context.loseContext(), which can trip
- * Chromium's "Web page caused context loss and was blocked" origin lock.
+ * Probes WebGL renderer capabilities at most ONCE per page load (skipping mobile
+ * hardware GPUs so iOS Safari never wastes one of its limited WebGL contexts on
+ * a throwaway probe) without calling WEBGL_lose_context.loseContext().
  */
-export function detectSoftwareWebGL(): boolean {
-  if (cachedSoftwareWebGL !== null) return cachedSoftwareWebGL;
+function probeGpuCapabilities(): { isSoftware: boolean; isWeak: boolean } {
+  if (cachedGpuProbe !== null) return cachedGpuProbe;
   if (typeof window === 'undefined' || typeof document === 'undefined') {
-    cachedSoftwareWebGL = false;
-    return false;
+    cachedGpuProbe = { isSoftware: false, isWeak: false };
+    return cachedGpuProbe;
   }
   try {
+    // Phones & tablets run native mobile GPUs — never burn a WebGL context probing them
+    if (isIOSDevice() || /iPhone|iPad|iPod|Android/i.test(navigator.userAgent || '')) {
+      cachedGpuProbe = { isSoftware: false, isWeak: false };
+      return cachedGpuProbe;
+    }
     const probe = document.createElement('canvas');
     probe.width = 1;
     probe.height = 1;
-    const gl = probe.getContext('webgl2') || probe.getContext('webgl');
+    const gl = (probe.getContext('webgl2') || probe.getContext('webgl')) as WebGLRenderingContext | null;
     if (!gl) {
-      cachedSoftwareWebGL = true;
-      return true;
+      cachedGpuProbe = { isSoftware: true, isWeak: true };
+      return cachedGpuProbe;
     }
     const ext = gl.getExtension('WEBGL_debug_renderer_info');
-    const param = ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER;
-    const gpu = String(gl.getParameter(param) || '');
+    const gpu = String(gl.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER) || '');
+    const maxTex = Number(gl.getParameter(gl.MAX_TEXTURE_SIZE) || 0);
     probe.width = 0;
     probe.height = 0;
-    cachedSoftwareWebGL =
-      /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu);
-    return cachedSoftwareWebGL;
+    const isSoftware = /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu);
+    const isWeak =
+      isSoftware ||
+      /Intel.*HD Graphics (3000|4000|5000|5100|5200|5300|5500|6000|6100|6200|6300)|Intel.*Iris.*(5100|6100)|GeForce (GT|GTX) (6[0-9]0M?|7[0-4]0M?)|Radeon HD (5|6)[0-9]{3}|Radeon R5/i.test(
+        gpu
+      ) ||
+      (maxTex > 0 && maxTex <= 8192);
+    cachedGpuProbe = { isSoftware, isWeak };
+    return cachedGpuProbe;
   } catch {
-    cachedSoftwareWebGL = true;
-    return true;
+    cachedGpuProbe = { isSoftware: true, isWeak: true };
+    return cachedGpuProbe;
   }
+}
+
+/** Old/weak GPUs (2012-era iMacs etc.) that freeze on the full house. Phones unaffected. */
+export function detectWeakGpu(): boolean {
+  return probeGpuCapabilities().isWeak;
+}
+
+/**
+ * Detects software WebGL renderers (SwiftShader, llvmpipe, WARP) once per page load.
+ */
+export function detectSoftwareWebGL(): boolean {
+  return probeGpuCapabilities().isSoftware;
 }
 

@@ -1,7 +1,11 @@
 import * as THREE from 'three';
 import { createGltfLoader } from '../utils/gltfLoader';
 import { getShopCatalog, type ShopProduct } from '../services/shopifyShop';
-import { isMobileOrLowMemDevice, releaseCanvas } from '../dressup/utils/mobilePerf';
+import {
+  extractCanvasRgbaAndRelease,
+  isMobileOrLowMemDevice,
+  releaseCanvas,
+} from '../dressup/utils/mobilePerf';
 import type { BiggsBody, BodyArea } from './biggsBody';
 
 /**
@@ -16,7 +20,7 @@ const SAVED_FIT = 'biggs-3d-merch';
 const FIT_CHANGED = 'biggs-merch-fit';
 
 function getPhotoSize(): number {
-  return isMobileOrLowMemDevice() ? 768 : 1024;
+  return isMobileOrLowMemDevice() ? 512 : 1024;
 }
 
 export type MerchPart = 'top' | 'bottom' | 'under' | 'head';
@@ -276,6 +280,7 @@ interface Photo {
   canvas: HTMLCanvasElement;
   /** How far down the picture the product starts, 0 to 1 */
   top: number;
+  texture?: THREE.Texture;
 }
 
 async function loadPhoto(src: string): Promise<Photo> {
@@ -290,14 +295,16 @@ async function loadPhoto(src: string): Promise<Photo> {
   const canvas = document.createElement('canvas');
   canvas.width = size;
   canvas.height = size;
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d', { willReadFrequently: isMobileOrLowMemDevice() }) || canvas.getContext('2d');
   if (!ctx) {
+    img.src = '';
     releaseCanvas(canvas);
     throw new Error('No canvas');
   }
   ctx.fillStyle = '#ffffff';
   ctx.fillRect(0, 0, size, size);
   ctx.drawImage(img, 0, 0, size, size);
+  img.src = '';
 
   const small = document.createElement('canvas');
   small.width = small.height = 60;
@@ -364,10 +371,35 @@ async function photographMerch(item: WearableMerch): Promise<PhotographedMerch |
 
 /** One side of a piece, with the product photo on it */
 function sewMerch(itemId: string, face: Face, photo: Photo, shape: ExtractedShape, bones: THREE.Object3D[]): THREE.SkinnedMesh {
-  const map = new THREE.CanvasTexture(photo.canvas);
-  map.colorSpace = THREE.SRGBColorSpace;
-  map.flipY = false;
-  map.anisotropy = isMobileOrLowMemDevice() ? 4 : 8;
+  const isMobile = isMobileOrLowMemDevice();
+  let map = photo.texture;
+  if (!map) {
+    if (isMobile) {
+      const baked = extractCanvasRgbaAndRelease(photo.canvas);
+      if (baked) {
+        const dt = new THREE.DataTexture(
+          baked.data,
+          baked.width,
+          baked.height,
+          THREE.RGBAFormat,
+          THREE.UnsignedByteType
+        );
+        dt.generateMipmaps = true;
+        dt.minFilter = THREE.LinearMipmapLinearFilter;
+        dt.magFilter = THREE.LinearFilter;
+        map = dt;
+      } else {
+        map = new THREE.CanvasTexture(photo.canvas);
+      }
+    } else {
+      map = new THREE.CanvasTexture(photo.canvas);
+    }
+    map.colorSpace = THREE.SRGBColorSpace;
+    map.flipY = false;
+    map.anisotropy = isMobile ? 2 : 8;
+    map.needsUpdate = true;
+    photo.texture = map;
+  }
   const mesh = new THREE.SkinnedMesh(
     shape.geometry,
     new THREE.MeshStandardMaterial({

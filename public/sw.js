@@ -1,5 +1,5 @@
-const SHELL_CACHE = 'wclubbiggs-shell-v7';
-const ASSET_CACHE = 'wclubbiggs-assets-v7';
+const SHELL_CACHE = 'wclubbiggs-shell-v8';
+const ASSET_CACHE = 'wclubbiggs-assets-v8';
 // Keep the phone's storage small: at most this many cached files, newest kept,
 // and nothing bigger than MAX_CACHED_BYTES. Bumping the version above also
 // deletes the old, unlimited caches on the next visit.

@@ -188,6 +188,7 @@ export function createMarbleFloors(): MarbleFloors {
       clearcoatRoughness: 0.06,
       envMapIntensity: 1.35,
     });
+    mat.userData.noZoneGlow = true;
     mat.customProgramCacheKey = () => 'epoxy-floor';
     mat.onBeforeCompile = (shader: any) => {
       shader.uniforms.epoxy = picture;
@@ -264,6 +265,7 @@ export function createEpoxyFloorBacking(lit = false): THREE.MeshPhysicalMaterial
       picture.value.dispose();
     }
   });
+  mat.userData.noZoneGlow = true;
   mat.customProgramCacheKey = () => (lit ? 'epoxy-floor-backing-lit' : 'epoxy-floor-backing');
   mat.onBeforeCompile = (shader: any) => {
     shader.uniforms.epoxy = picture;
@@ -436,6 +438,7 @@ function makeEpoxyTiger(solid: boolean, strongPrint: boolean, clearer = false): 
     }
     releaseStripesUniform();
   });
+  mat.userData.noZoneGlow = true;
   mat.customProgramCacheKey = () =>
     solid ? 'solid-tiger-epoxy-floor' : clearer ? 'epoxy-tiger-roof-floor' : strongPrint ? 'epoxy-tiger-floor' : 'epoxy-tiger-wall';
   mat.onBeforeCompile = (shader: any) => {

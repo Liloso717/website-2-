@@ -8,7 +8,7 @@ import labelUrl from '../assets/images/some_smooth_label.webp';
 import { softBox } from './softBox';
 
 /** Things Biggs holds in one hand */
-export type HandItem = 'drink' | 'remote' | 'mic' | 'card';
+export type HandItem = 'drink' | 'remote' | 'mic' | 'card' | 'marker';
 
 interface BottleLook {
   mat: THREE.MeshStandardMaterial;
@@ -134,5 +134,37 @@ export function buildHandProps(): { props: Record<HandItem, THREE.Group>; cap: T
   part(new THREE.SphereGeometry(0.027, 18, 14), silver, 0, 0.1, 0, mic);
   // Filled with whichever booking card he's carrying
   const card = new THREE.Group();
-  return { props: { drink, remote, mic, card }, cap, remoteButtons };
+
+  // Bold 3D red permanent marker for sketching right inside the Villa (barrel, collar, nose, red felt tip, end plug, clip)
+  const marker = new THREE.Group();
+  const markerBarrel = new THREE.MeshStandardMaterial({ color: 0xf4f5f7, roughness: 0.24, metalness: 0.04 });
+  const markerRed = new THREE.MeshStandardMaterial({
+    color: 0xe61c2c,
+    roughness: 0.28,
+    metalness: 0.05,
+    emissive: 0x8f0c18,
+    emissiveIntensity: 0.22,
+  });
+  const markerTip = new THREE.MeshStandardMaterial({
+    color: 0xff1e2d,
+    roughness: 0.72,
+    metalness: 0.0,
+    emissive: 0xff1e2d,
+    emissiveIntensity: 0.45,
+  });
+  const markerCollar = new THREE.MeshStandardMaterial({ color: 0x22262e, roughness: 0.48, metalness: 0.08 });
+  // Main white barrel centered on grip
+  part(new THREE.CylinderGeometry(0.012, 0.0115, 0.135, 16), markerBarrel, 0, -0.005, 0, marker);
+  // Red brand stripe band near top of barrel
+  part(new THREE.CylinderGeometry(0.0126, 0.0126, 0.024, 16), markerRed, 0, 0.048, 0, marker);
+  // Charcoal tapered grip nose
+  part(new THREE.CylinderGeometry(0.0058, 0.0112, 0.032, 16), markerCollar, 0, 0.076, 0, marker);
+  // Vivid crimson felt chisel tip
+  part(new THREE.ConeGeometry(0.0052, 0.022, 14), markerTip, 0, 0.102, 0, marker);
+  // Red end plug
+  part(new THREE.CylinderGeometry(0.0112, 0.0102, 0.018, 16), markerRed, 0, -0.08, 0, marker);
+  // Red pocket clip along the side
+  part(softBox(0.0045, 0.052, 0.005, 0.0015, 1), markerRed, 0.013, -0.042, 0, marker);
+
+  return { props: { drink, remote, mic, card, marker }, cap, remoteButtons };
 }

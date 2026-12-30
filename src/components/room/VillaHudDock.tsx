@@ -4,7 +4,7 @@
  */
 
 import React from 'react';
-import { ArrowBigUp, Building2, Compass, Eye, Lightbulb, User, type LucideIcon } from 'lucide-react';
+import { ArrowBigUp, Building2, Compass, Eye, Lightbulb, PenTool, User, type LucideIcon } from 'lucide-react';
 import type { VillaPlace, VillaView } from '../../room3d/types';
 
 interface VillaHudDockProps {
@@ -29,6 +29,10 @@ interface VillaHudDockProps {
   showLighting: boolean;
   lightingOpen: boolean;
   onToggleLighting: () => void;
+  /** Biggs's 3D red marker — house only, for sketching reference marks */
+  showMarker: boolean;
+  markerOpen: boolean;
+  onToggleMarker: () => void;
 }
 
 const VIEWS: { id: VillaView; label: string; title: string; icon: LucideIcon }[] = [
@@ -72,6 +76,9 @@ export const VillaHudDock = React.memo(function VillaHudDock({
   showLighting,
   lightingOpen,
   onToggleLighting,
+  showMarker,
+  markerOpen,
+  onToggleMarker,
 }: VillaHudDockProps) {
   return (
     <>
@@ -154,12 +161,26 @@ export const VillaHudDock = React.memo(function VillaHudDock({
             aria-expanded={lightingOpen}
             title="Lights by room"
             onClick={onToggleLighting}
-            className={`min-h-[44px] min-w-[52px] sm:min-w-[56px] px-1.5 sm:px-2 rounded-full flex flex-col items-center justify-center gap-0.5 text-[10px] sm:text-[11px] leading-none font-bold whitespace-nowrap cursor-pointer transition-colors ${
+            className={`min-h-[38px] sm:min-h-[44px] min-w-[46px] sm:min-w-[54px] px-1.5 sm:px-2 rounded-full flex flex-col items-center justify-center gap-0.5 text-[10px] sm:text-[11px] leading-none font-bold whitespace-nowrap cursor-pointer transition-colors ${
               lightingOpen ? pillActive : pillIdle
             }`}
           >
             <Lightbulb className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
             Lights
+          </button>
+        )}
+        {showMarker && (
+          <button
+            type="button"
+            aria-pressed={markerOpen}
+            title="Biggs's red marker"
+            onClick={onToggleMarker}
+            className={`min-h-[38px] sm:min-h-[44px] min-w-[46px] sm:min-w-[54px] px-1.5 sm:px-2 rounded-full flex flex-col items-center justify-center gap-0.5 text-[10px] sm:text-[11px] leading-none font-bold whitespace-nowrap cursor-pointer transition-colors ${
+              markerOpen ? 'bg-red-600 text-white' : pillIdle
+            }`}
+          >
+            <PenTool className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+            Marker
           </button>
         )}
         <button
