@@ -4,7 +4,7 @@
  */
 
 import * as THREE from 'three';
-import { isMobileOrLowMemDevice, releaseCanvas } from '../dressup/utils/mobilePerf';
+import { extractCanvasRgbaAndRelease, isMobileOrLowMemDevice, releaseCanvas } from '../dressup/utils/mobilePerf';
 
 export const HEADING = "Syne, 'Plus Jakarta Sans', system-ui, sans-serif";
 export const BODY = "'Plus Jakarta Sans', system-ui, sans-serif";
@@ -74,33 +74,86 @@ export interface DrawnSurface {
 /** A flat surface painted on a canvas: signs, screens and title cards. Reads the same in any light. */
 export function drawnSurface(width: number, height: number, transparent = false): DrawnSurface {
   const isMobile = isMobileOrLowMemDevice();
-  const maxDim = isMobile ? 768 : 2048;
+  const maxDim = isMobile ? 384 : 1024;
   const largest = Math.max(width, height);
   const scale = largest > maxDim ? maxDim / largest : 1;
+  const targetW = Math.max(1, Math.round(width * scale));
+  const targetH = Math.max(1, Math.round(height * scale));
   const canvas = document.createElement('canvas');
-  canvas.width = Math.max(1, Math.round(width * scale));
-  canvas.height = Math.max(1, Math.round(height * scale));
-  const ctx = canvas.getContext('2d');
-  const map = new THREE.CanvasTexture(canvas);
-  map.colorSpace = THREE.SRGBColorSpace;
-  map.anisotropy = isMobile ? 4 : 8;
-  const material = new THREE.MeshBasicMaterial({ map, transparent, toneMapped: false });
+  let activeMap: THREE.Texture;
+  let desktopCtx: CanvasRenderingContext2D | null = null;
+
+  if (isMobile) {
+    // Tiny 1x1 placeholder DataTexture until first paint(); zero live 2D canvas IOSurface kept on iPhone
+    const placeholder = new THREE.DataTexture(new Uint8Array(4), 1, 1, THREE.RGBAFormat, THREE.UnsignedByteType);
+    placeholder.colorSpace = THREE.SRGBColorSpace;
+    placeholder.flipY = true;
+    placeholder.needsUpdate = true;
+    activeMap = placeholder;
+  } else {
+    canvas.width = targetW;
+    canvas.height = targetH;
+    desktopCtx = canvas.getContext('2d');
+    const ctex = new THREE.CanvasTexture(canvas);
+    ctex.colorSpace = THREE.SRGBColorSpace;
+    ctex.anisotropy = 4;
+    activeMap = ctex;
+  }
+
+  const material = new THREE.MeshBasicMaterial({ map: activeMap, transparent, toneMapped: false });
   let gone = false;
   material.addEventListener('dispose', () => {
     gone = true;
-    map.dispose();
+    activeMap.dispose();
     releaseCanvas(canvas);
   });
   return {
     material,
     paint: (draw) => {
-      if (!ctx || gone) return;
-      ctx.setTransform(scale, 0, 0, scale, 0, 0);
-      ctx.clearRect(0, 0, width, height);
-      ctx.save();
-      draw(ctx, width, height);
-      ctx.restore();
-      map.needsUpdate = true;
+      if (gone) return;
+      if (isMobile) {
+        canvas.width = targetW;
+        canvas.height = targetH;
+        const ctx = canvas.getContext('2d', { willReadFrequently: true }) || canvas.getContext('2d');
+        if (!ctx) {
+          releaseCanvas(canvas);
+          return;
+        }
+        ctx.setTransform(scale, 0, 0, scale, 0, 0);
+        ctx.clearRect(0, 0, width, height);
+        ctx.save();
+        draw(ctx, width, height);
+        ctx.restore();
+        const baked = extractCanvasRgbaAndRelease(canvas);
+        if (!baked) return;
+        const nextMap = new THREE.DataTexture(
+          baked.data,
+          baked.width,
+          baked.height,
+          THREE.RGBAFormat,
+          THREE.UnsignedByteType
+        );
+        nextMap.colorSpace = THREE.SRGBColorSpace;
+        nextMap.flipY = true;
+        nextMap.generateMipmaps = true;
+        nextMap.minFilter = THREE.LinearMipmapLinearFilter;
+        nextMap.magFilter = THREE.LinearFilter;
+        nextMap.anisotropy = 2;
+        nextMap.needsUpdate = true;
+        const prevMap = activeMap;
+        activeMap = nextMap;
+        material.map = nextMap;
+        material.needsUpdate = true;
+        prevMap.dispose();
+        return;
+      }
+      if (!desktopCtx) return;
+      desktopCtx.setTransform(scale, 0, 0, scale, 0, 0);
+      desktopCtx.clearRect(0, 0, width, height);
+      desktopCtx.save();
+      draw(desktopCtx, width, height);
+      desktopCtx.restore();
+      activeMap.needsUpdate = true;
     },
   };
 }

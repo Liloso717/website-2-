@@ -1354,8 +1354,8 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     isSoftwareGpu
       ? [1, 0.85, 0.75]
       : isMobile
-      ? [1.2, 1.05, 0.9, 0.75]
-      : [1.75, 1.4, 1.15, 1]
+      ? [1.0, 0.85, 0.72]
+      : [1.5, 1.25, 1.05, 0.9]
   ).map((q) => Math.min(screenRatio, q));
   let quality = loadQuality(RATIO_STEPS.length);
   const STILL_STEPS = RATIO_STEPS;
@@ -1537,11 +1537,14 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     if (!citySolidIndex) ensureSkyline();
     return citySolidIndex ? citySolidsNear(citySolidIndex, x, z) : [];
   };
-  // On desktop, warm the Nashville city chunk shortly after the house renders; on phones, defer until POV/driving/elevator
+  // On desktop, warm the Nashville city chunk only after the house settles so opening the Villa stays instant; on phones, defer until POV/driving/elevator
   if (!isMobile) {
-    const ric = (window as unknown as { requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number }).requestIdleCallback;
-    if (ric) ric(() => { if (!disposed) ensureSkyline(); }, { timeout: 1200 });
-    else window.setTimeout(() => { if (!disposed) ensureSkyline(); }, 450);
+    window.setTimeout(() => {
+      if (disposed) return;
+      const ric = (window as unknown as { requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number }).requestIdleCallback;
+      if (ric) ric(() => { if (!disposed) ensureSkyline(); }, { timeout: 2500 });
+      else ensureSkyline();
+    }, 4000);
   }
   const carElevator = buildCarElevator();
   scene.add(carElevator.group);
@@ -1572,7 +1575,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   const sunLight = new THREE.DirectionalLight(0xfff8ec, 2.1);
   sunLight.position.set(-9, 19, 14);
   sunLight.castShadow = true;
-  const shadowRes = isMobile ? 1024 : 2048;
+  const shadowRes = isMobile ? 512 : 1024;
   sunLight.shadow.mapSize.set(shadowRes, shadowRes);
   sunLight.shadow.camera.left = -12;
   sunLight.shadow.camera.right = 12;
@@ -6734,6 +6737,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       villa.cornerTv.setPaused(true);
       reelCheck = 0;
       stopLoop();
+      mirrors.release();
     } else if (!isLoopHalted()) {
       villa.cornerTv.setPaused(false);
       reelCheck = 0;
@@ -6741,7 +6745,16 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       animate();
     }
   };
+  const onPageHide = () => {
+    if (disposed) return;
+    docHidden = true;
+    villa.videoReel.setPlaying(false);
+    villa.cornerTv.setPaused(true);
+    stopLoop();
+    mirrors.release();
+  };
   document.addEventListener('visibilitychange', onVisibilityChange);
+  window.addEventListener('pagehide', onPageHide);
 
   // =========================================================
   // RESPONSIVE RESIZE OBSERVER
@@ -12375,6 +12388,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       resizeObserver.disconnect();
       window.removeEventListener('resize', handleResize);
       document.removeEventListener('visibilitychange', onVisibilityChange);
+      window.removeEventListener('pagehide', onPageHide);
       controls.removeEventListener('start', onControlsStart);
       controls.removeEventListener('change', onControlsChange);
       controls.removeEventListener('end', onControlsEnd);

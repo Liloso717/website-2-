@@ -14,7 +14,11 @@ import { softBox } from './softBox';
 import { COVER_COUNT, type VideoCoversHandle } from './videoCovers';
 import type { VideoReelHandle } from './videoReel';
 import { BODY, drawnSurface, HEADING, siteFonts } from './wallPictures';
-import { isMobileOrLowMemDevice } from '../dressup/utils/mobilePerf';
+import {
+  extractCanvasRgbaAndRelease,
+  isMobileOrLowMemDevice,
+  releaseCanvas,
+} from '../dressup/utils/mobilePerf';
 import { createEpoxyTigerFloor, createEpoxyTigerWall, createSolidTigerEpoxyFloor } from './marble';
 
 interface MuseumMaterials {
@@ -571,9 +575,9 @@ export function buildMuseum(mats: MuseumMaterials, covers: VideoCoversHandle, re
       if (hung) return;
       hung = true;
       const mobile = isMobileOrLowMemDevice();
-      const loader = new THREE.TextureLoader();
+      const loader = mobile ? null : new THREE.TextureLoader();
       const queue = hanging.slice();
-      const maxConcurrent = mobile ? 2 : 4;
+      const maxConcurrent = mobile ? 1 : 4;
       let active = 0;
 
       const pump = () => {
@@ -588,11 +592,65 @@ export function buildMuseum(mats: MuseumMaterials, covers: VideoCoversHandle, re
           const finish = () => {
             active -= 1;
             if (queue.length > 0) {
-              if (mobile) window.setTimeout(pump, 35);
+              if (mobile) window.setTimeout(pump, 40);
               else pump();
             }
           };
-          loader.load(
+
+          if (mobile) {
+            const img = new Image();
+            img.decoding = 'async';
+            img.onload = () => {
+              if (gone) {
+                finish();
+                return;
+              }
+              const maxDim = 384;
+              const nw = img.naturalWidth || img.width || 1;
+              const nh = img.naturalHeight || img.height || 1;
+              const scale = Math.min(1, maxDim / Math.max(nw, nh));
+              const w = Math.max(1, Math.round(nw * scale));
+              const h = Math.max(1, Math.round(nh * scale));
+              const c = document.createElement('canvas');
+              c.width = w;
+              c.height = h;
+              const ctx = c.getContext('2d', { willReadFrequently: true }) || c.getContext('2d');
+              if (!ctx) {
+                releaseCanvas(c);
+                finish();
+                return;
+              }
+              ctx.drawImage(img, 0, 0, w, h);
+              const baked = extractCanvasRgbaAndRelease(c);
+              if (!baked || gone) {
+                finish();
+                return;
+              }
+              const tex = new THREE.DataTexture(
+                baked.data,
+                baked.width,
+                baked.height,
+                THREE.RGBAFormat,
+                THREE.UnsignedByteType
+              );
+              tex.colorSpace = THREE.SRGBColorSpace;
+              tex.flipY = true;
+              tex.generateMipmaps = true;
+              tex.minFilter = THREE.LinearMipmapLinearFilter;
+              tex.magFilter = THREE.LinearFilter;
+              tex.anisotropy = 2;
+              tex.needsUpdate = true;
+              item.material.map = tex;
+              item.material.color.set(0xffffff);
+              item.material.needsUpdate = true;
+              finish();
+            };
+            img.onerror = () => finish();
+            img.src = item.url;
+            continue;
+          }
+
+          loader!.load(
             item.url,
             (tex: THREE.Texture) => {
               if (gone) {
@@ -601,7 +659,7 @@ export function buildMuseum(mats: MuseumMaterials, covers: VideoCoversHandle, re
                 return;
               }
               tex.colorSpace = THREE.SRGBColorSpace;
-              tex.anisotropy = mobile ? 2 : 8;
+              tex.anisotropy = 8;
               item.material.map = tex;
               item.material.color.set(0xffffff);
               item.material.needsUpdate = true;

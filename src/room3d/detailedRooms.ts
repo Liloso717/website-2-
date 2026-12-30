@@ -76,8 +76,11 @@ export interface DetailedRoomsHandle {
  */
 export function detailedRooms({ parent, standIns, shared, onReady, driveCars }: DetailedRoomsOptions): DetailedRoomsHandle {
   const isMobile = isMobileOrLowMemDevice();
-  const anisotropy = isMobile ? 4 : 8;
+  const anisotropy = isMobile ? 2 : 4;
   let disposed = false;
+  let outsidePrefetchTimer: number | null = null;
+  let mobileLoading = false;
+  const mobileQueue: (typeof areas)[number][] = [];
   const wind = { time: { value: 0 }, amount: { value: 0 } };
   const owned = new Set<THREE.Material>();
   // The detailed cars, once lifted out of the outside file onto their car groups. From then
@@ -113,7 +116,7 @@ export function detailedRooms({ parent, standIns, shared, onReady, driveCars }: 
     // More metal than this and the sky washes the paint out
     roughness: 0.3,
     metalness: 0.4,
-    clearcoat: 1.0,
+    clearcoat: isMobile ? 0 : 1.0,
     clearcoatRoughness: 0.05,
     envMapIntensity: 1.1,
   });
@@ -198,14 +201,30 @@ export function detailedRooms({ parent, standIns, shared, onReady, driveCars }: 
     });
   };
 
-  const fetchArea = (entry: (typeof areas)[number]) => {
-    entry.asked = true;
+  const finishMobileLoad = () => {
+    if (!isMobile) return;
+    mobileLoading = false;
+    while (mobileQueue.length > 0 && !disposed) {
+      const next = mobileQueue.shift()!;
+      if (next.scene) continue;
+      if (!next.want && next.area !== 'outside') {
+        next.asked = false;
+        continue;
+      }
+      startFetch(next);
+      return;
+    }
+  };
+
+  const startFetch = (entry: (typeof areas)[number]) => {
+    if (isMobile) mobileLoading = true;
     createGltfLoader().load(
       FILES[entry.area],
       (gltf) => {
         if (disposed) {
           drop(gltf.scene);
           entry.asked = false;
+          finishMobileLoad();
           return;
         }
         // Arriving after the camera already moved on is fine: it stays hidden
@@ -263,24 +282,41 @@ export function detailedRooms({ parent, standIns, shared, onReady, driveCars }: 
         if (!entry.want) entry.hiddenSince = performance.now();
         swap(entry, entry.want, true);
         onReady([...materials]);
+        finishMobileLoad();
       },
       undefined,
       () => {
         entry.asked = false;
+        finishMobileLoad();
       }
     );
   };
 
+  const fetchArea = (entry: (typeof areas)[number]) => {
+    entry.asked = true;
+    if (isMobile && mobileLoading) {
+      if (!mobileQueue.includes(entry)) mobileQueue.push(entry);
+      return;
+    }
+    startFetch(entry);
+  };
+
   // The detailed cars live in the outside file and are on show from the
-  // first frame (driveway, garage, chase view), so start that fetch now,
-  // while the scene is still being built, instead of on the first
-  // rendered frame's show() — every head start is less time the simple
-  // stand-in cars are seen before the detailed ones swap in. The simple
-  // cars stay until the file lands (never an empty driveway, and the
-  // load-error path leaves them in place).
+  // first frame (driveway, garage, chase view). On desktop start that fetch
+  // immediately; on phones defer briefly so the initial room GLB and shaders
+  // finish without a simultaneous dual-GLB RAM spike.
   if (driveCars?.length) {
     const outside = areas.find((entry) => entry.area === 'outside');
-    if (outside && !outside.asked) fetchArea(outside);
+    if (outside && !outside.asked) {
+      if (isMobile) {
+        outsidePrefetchTimer = window.setTimeout(() => {
+          outsidePrefetchTimer = null;
+          if (!disposed && !outside.asked) fetchArea(outside);
+        }, 1400);
+      } else {
+        fetchArea(outside);
+      }
+    }
   }
 
   return {
@@ -305,7 +341,7 @@ export function detailedRooms({ parent, standIns, shared, onReady, driveCars }: 
         .filter((entry) => !entry.want && entry.scene && entry.area !== 'outside')
         .sort((a, b) => b.hiddenSince - a.hiddenSince);
       hidden.forEach((entry, i) => {
-        if (i === 0 && now - entry.hiddenSince < 20000) return;
+        if (i === 0 && now - entry.hiddenSince < 8000) return;
         drop(entry.scene!);
         entry.scene = null;
         entry.asked = false;
@@ -318,6 +354,11 @@ export function detailedRooms({ parent, standIns, shared, onReady, driveCars }: 
     },
     dispose: () => {
       disposed = true;
+      if (outsidePrefetchTimer !== null) {
+        window.clearTimeout(outsidePrefetchTimer);
+        outsidePrefetchTimer = null;
+      }
+      mobileQueue.length = 0;
       areas.forEach(({ scene }) => scene && drop(scene));
       // Lifted car geometry; its materials are the outside file's, dropped with it above
       liftedGroups.forEach((group) => {

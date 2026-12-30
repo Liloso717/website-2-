@@ -574,17 +574,36 @@ export default function App() {
   // suppresses competing ads on every other surface (shared resolver).
   useEffect(() => {
     if (!isTabVisible) return;
-    const unsubRadioAds = subscribeRadioAdSlots(
-      (list) => setRadioAdSlots(list),
-      () => {}
-    );
-    const unsubVillaAds = watchVillaAds(
-      (list) => setVillaAds(list),
-      () => {}
-    );
+    let unsubRadioAds: (() => void) | null = null;
+    let unsubVillaAds: (() => void) | null = null;
+    const attach = () => {
+      unsubRadioAds = subscribeRadioAdSlots(
+        (list) => setRadioAdSlots(list),
+        () => {}
+      );
+      unsubVillaAds = watchVillaAds(
+        (list) => setVillaAds(list),
+        () => {}
+      );
+    };
+    const isNarrowMobile = typeof window !== 'undefined' && window.innerWidth < 768;
+    const w = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    if (typeof w.requestIdleCallback === 'function') {
+      const id = w.requestIdleCallback(attach, { timeout: isNarrowMobile ? 2200 : 950 });
+      return () => {
+        w.cancelIdleCallback?.(id);
+        unsubRadioAds?.();
+        unsubVillaAds?.();
+      };
+    }
+    const timer = window.setTimeout(attach, isNarrowMobile ? 1600 : 500);
     return () => {
-      unsubRadioAds();
-      unsubVillaAds();
+      window.clearTimeout(timer);
+      unsubRadioAds?.();
+      unsubVillaAds?.();
     };
   }, [isTabVisible]);
 

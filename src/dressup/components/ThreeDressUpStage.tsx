@@ -832,7 +832,7 @@ export const ThreeDressUpStage: React.FC<ThreeDressUpStageProps> = ({
       isSoftwareGl
         ? 1
         : isMobile
-        ? Math.min(window.devicePixelRatio || 1, 1.25)
+        ? Math.min(window.devicePixelRatio || 1, 1.0)
         : Math.min(window.devicePixelRatio || 1, 1.5)
     );
     renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -853,8 +853,10 @@ export const ThreeDressUpStage: React.FC<ThreeDressUpStageProps> = ({
 
     // RoomEnvironment PMREM studio IBL for gold, chrome, VVS diamonds, emerald & obsidian
     const pmrem = new THREE.PMREMGenerator(renderer);
-    const envTarget = pmrem.fromScene(new RoomEnvironment(), 0.04);
+    const roomEnv = new RoomEnvironment();
+    const envTarget = pmrem.fromScene(roomEnv, 0.04);
     scene.environment = envTarget.texture;
+    roomEnv.dispose();
     pmrem.dispose();
 
     const camera = new THREE.PerspectiveCamera(33, 0.75, 0.1, 60);

@@ -16,7 +16,7 @@ const SAVED_FIT = 'biggs-3d-merch';
 const FIT_CHANGED = 'biggs-merch-fit';
 
 function getPhotoSize(): number {
-  return isMobileOrLowMemDevice() ? 768 : 1024;
+  return isMobileOrLowMemDevice() ? 512 : 1024;
 }
 
 export type MerchPart = 'top' | 'bottom' | 'under' | 'head';
@@ -204,8 +204,8 @@ interface ExtractedShape {
 async function extractShapes(wantedKeys: Set<string>): Promise<Map<string, ExtractedShape>> {
   const buf = await loadClothesBuffer();
   const isMobile = isMobileOrLowMemDevice();
-  const maxMapSize = isMobile ? 512 : 768;
-  const anisotropy = isMobile ? 4 : 8;
+  const maxMapSize = isMobile ? 256 : 768;
+  const anisotropy = isMobile ? 2 : 8;
 
   return new Promise<Map<string, ExtractedShape>>((resolve, reject) => {
     createGltfLoader().parse(
@@ -367,7 +367,7 @@ function sewMerch(itemId: string, face: Face, photo: Photo, shape: ExtractedShap
   const map = new THREE.CanvasTexture(photo.canvas);
   map.colorSpace = THREE.SRGBColorSpace;
   map.flipY = false;
-  map.anisotropy = isMobileOrLowMemDevice() ? 4 : 8;
+  map.anisotropy = isMobileOrLowMemDevice() ? 2 : 8;
   const mesh = new THREE.SkinnedMesh(
     shape.geometry,
     new THREE.MeshStandardMaterial({

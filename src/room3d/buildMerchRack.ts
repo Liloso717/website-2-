@@ -11,6 +11,11 @@ import {
   type ShopProduct,
 } from '../services/shopifyShop';
 import { getMerchCutout } from '../dressup/utils/merchCutouts';
+import {
+  extractCanvasRgbaAndRelease,
+  isMobileOrLowMemDevice,
+  releaseCanvas,
+} from '../dressup/utils/mobilePerf';
 
 /**
  * Boutique shopping rack for the villa's 1F showroom: a chrome rail with wooden
@@ -68,9 +73,13 @@ function readOutline(art: Artwork): ([number, number] | null)[] {
   c.width = w;
   c.height = h;
   const ctx = c.getContext('2d', { willReadFrequently: true });
-  if (!ctx) return Array.from({ length: h }, () => [0, 1]);
+  if (!ctx) {
+    releaseCanvas(c);
+    return Array.from({ length: h }, () => [0, 1]);
+  }
   ctx.drawImage(art, 0, 0, w, h);
   const px = ctx.getImageData(0, 0, w, h).data;
+  releaseCanvas(c);
   return Array.from({ length: h }, (_, y) => {
     let from = -1;
     let to = -1;
@@ -209,7 +218,9 @@ function priceText(p: ShopProduct): string {
 }
 
 export function buildMerchRack(options: RackOptions = SHOP_RACK): MerchRackHandle {
-  const { half: HALF_WIDTH, bare, px } = options;
+  const isMobile = isMobileOrLowMemDevice();
+  const { half: HALF_WIDTH, bare } = options;
+  const px = isMobile ? Math.min(options.px, 256) : options.px;
   const SPOTS = options.tops + options.bottoms;
   const group = new THREE.Group();
   const textures: THREE.Texture[] = [];
@@ -220,10 +231,26 @@ export function buildMerchRack(options: RackOptions = SHOP_RACK): MerchRackHandl
   const oak = new THREE.MeshStandardMaterial({ color: 0xc89a63, roughness: 0.6 });
   const rubber = new THREE.MeshStandardMaterial({ color: 0x1b1f26, roughness: 0.6 });
 
-  const canvasTexture = (c: HTMLCanvasElement): THREE.CanvasTexture => {
-    const t = new THREE.CanvasTexture(c);
+  const canvasTexture = (c: HTMLCanvasElement): THREE.Texture => {
+    let t: THREE.Texture;
+    if (isMobile) {
+      const baked = extractCanvasRgbaAndRelease(c);
+      if (baked) {
+        const dt = new THREE.DataTexture(baked.data, baked.width, baked.height, THREE.RGBAFormat, THREE.UnsignedByteType);
+        dt.flipY = true;
+        dt.generateMipmaps = true;
+        dt.minFilter = THREE.LinearMipmapLinearFilter;
+        dt.magFilter = THREE.LinearFilter;
+        t = dt;
+      } else {
+        t = new THREE.CanvasTexture(c);
+      }
+    } else {
+      t = new THREE.CanvasTexture(c);
+    }
     t.colorSpace = THREE.SRGBColorSpace;
-    t.anisotropy = 4;
+    t.anisotropy = isMobile ? 2 : 4;
+    t.needsUpdate = true;
     textures.push(t);
     return t;
   };
@@ -351,7 +378,12 @@ export function buildMerchRack(options: RackOptions = SHOP_RACK): MerchRackHandl
     [...spot.cloth.children].forEach((m) => {
       m.geometry?.dispose?.();
       if (!m.userData.shared) {
-        m.material?.map?.dispose?.();
+        const tex = m.material?.map as THREE.Texture | undefined;
+        const img = tex?.image as HTMLCanvasElement | undefined;
+        tex?.dispose?.();
+        if (img && typeof HTMLCanvasElement !== 'undefined' && img instanceof HTMLCanvasElement) {
+          releaseCanvas(img);
+        }
         m.material?.dispose?.();
       }
       spot.cloth.remove(m);
@@ -364,8 +396,13 @@ export function buildMerchRack(options: RackOptions = SHOP_RACK): MerchRackHandl
     const w = art.width * scale;
     const h = art.height * scale;
     const top = clipped ? -0.125 : -0.075;
+    // Build far-side flipped copy BEFORE canvasTexture(art) releases `art` on mobile
+    const backArt = farSideArtwork(art);
+    const frontOutline = readOutline(art);
+    const backOutline = readOutline(backArt);
     ([1, -1] as const).forEach((side) => {
-      const picture = side === 1 ? art : farSideArtwork(art);
+      const picture = side === 1 ? art : backArt;
+      const outline = side === 1 ? frontOutline : backOutline;
       const map = canvasTexture(picture);
       const mat = new THREE.MeshStandardMaterial({
         map,
@@ -376,7 +413,7 @@ export function buildMerchRack(options: RackOptions = SHOP_RACK): MerchRackHandl
         alphaTest: 0.5,
         side: side === 1 ? THREE.FrontSide : THREE.BackSide,
       });
-      add(spot.cloth, clothGeometry(w, h, readOutline(picture), side, seed), mat, 0, top, 0);
+      add(spot.cloth, clothGeometry(w, h, outline, side, seed), mat, 0, top, 0);
     });
     if (clipped) {
       const bar = add(spot.cloth, barGeo.clone(), chrome, 0, -0.075, 0);
@@ -419,12 +456,16 @@ export function buildMerchRack(options: RackOptions = SHOP_RACK): MerchRackHandl
     spot.hanger.userData.merchLabel = `${product.title}, ${priceText(product)}`;
     spot.hanger.userData.merchItemId = product.itemId;
     spot.hanger.userData.merchSlotIndex = index;
+    const imgWidth = isMobile ? 360 : 720;
     const cut = await getMerchCutout(
       product.itemId,
-      `/api/shop/image/${encodeURIComponent(product.itemId)}?index=0&w=720`
+      `/api/shop/image/${encodeURIComponent(product.itemId)}?index=0&w=${imgWidth}`
     );
     const art = cut ? await loadArtwork(cut, px) : null;
-    if (disposed || !art) return;
+    if (disposed || !art) {
+      releaseCanvas(art);
+      return;
+    }
     spot.hanger.visible = true;
     const max = isBottom ? MAX_SIZE[kind.merchCategory ?? ''] ?? MAX_SIZE.shorts : TOP_SIZE;
     dress(spot, index, art, max, isBottom);
@@ -458,7 +499,13 @@ export function buildMerchRack(options: RackOptions = SHOP_RACK): MerchRackHandl
     },
     dispose: () => {
       disposed = true;
-      textures.forEach((t) => t.dispose());
+      textures.forEach((t) => {
+        const img = t.image as HTMLCanvasElement | undefined;
+        t.dispose();
+        if (img && typeof HTMLCanvasElement !== 'undefined' && img instanceof HTMLCanvasElement) {
+          releaseCanvas(img);
+        }
+      });
     },
   };
 }

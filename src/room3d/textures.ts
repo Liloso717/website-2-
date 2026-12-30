@@ -1,31 +1,31 @@
 import * as THREE from 'three';
 import { drawPcFeed, type BiggsPost } from './socialScreens';
-import { releaseCanvas } from '../dressup/utils/mobilePerf';
+import { extractCanvasRgbaAndRelease, releaseCanvas } from '../dressup/utils/mobilePerf';
 
 export interface VillaTextures {
-  cobblestone: THREE.CanvasTexture;
-  cobblestoneBump: THREE.CanvasTexture;
-  gravel: THREE.CanvasTexture;
-  gravelBump: THREE.CanvasTexture;
-  lawn: THREE.CanvasTexture;
-  lawnBump: THREE.CanvasTexture;
-  concrete: THREE.CanvasTexture;
-  concreteBump: THREE.CanvasTexture;
-  oakWood: THREE.CanvasTexture;
-  oakBump: THREE.CanvasTexture;
-  walnutWood: THREE.CanvasTexture;
-  walnutBump: THREE.CanvasTexture;
-  biggsMonogramWall: THREE.CanvasTexture;
-  biggsMonogramBump: THREE.CanvasTexture;
-  biggsNeonSign: THREE.CanvasTexture;
+  cobblestone: THREE.Texture;
+  cobblestoneBump: THREE.Texture;
+  gravel: THREE.Texture;
+  gravelBump: THREE.Texture;
+  lawn: THREE.Texture;
+  lawnBump: THREE.Texture;
+  concrete: THREE.Texture;
+  concreteBump: THREE.Texture;
+  oakWood: THREE.Texture;
+  oakBump: THREE.Texture;
+  walnutWood: THREE.Texture;
+  walnutBump: THREE.Texture;
+  biggsMonogramWall: THREE.Texture;
+  biggsMonogramBump: THREE.Texture;
+  biggsNeonSign: THREE.Texture;
   monitorScreen: THREE.CanvasTexture;
   /** Puts his real posts, and the names of his newest videos, on the studio PC */
   paintMonitor: (posts: BiggsPost[], videos: string[]) => void;
-  tealZebraFabric: THREE.CanvasTexture;
-  ribbedTankFabric: THREE.CanvasTexture;
-  washedDenimFabric: THREE.CanvasTexture;
-  biggs717Fabric: THREE.CanvasTexture;
-  sleepZzzSprite: THREE.CanvasTexture;
+  tealZebraFabric: THREE.Texture;
+  ribbedTankFabric: THREE.Texture;
+  washedDenimFabric: THREE.Texture;
+  biggs717Fabric: THREE.Texture;
+  sleepZzzSprite: THREE.Texture;
   disposeAll: () => void;
 }
 
@@ -40,13 +40,38 @@ function makeCanvas(w: number, h: number, scale = 1): [HTMLCanvasElement, Canvas
   return [canvas, ctx];
 }
 
+function toStaticTexture(canvas: HTMLCanvasElement, isMobile: boolean, srgb = true, anisotropy = 4): THREE.Texture {
+  let tex: THREE.Texture;
+  if (isMobile) {
+    const baked = extractCanvasRgbaAndRelease(canvas);
+    if (baked) {
+      const dt = new THREE.DataTexture(baked.data, baked.width, baked.height, THREE.RGBAFormat, THREE.UnsignedByteType);
+      dt.flipY = true;
+      dt.generateMipmaps = true;
+      dt.minFilter = THREE.LinearMipmapLinearFilter;
+      dt.magFilter = THREE.LinearFilter;
+      tex = dt;
+    } else {
+      tex = new THREE.CanvasTexture(canvas);
+    }
+  } else {
+    tex = new THREE.CanvasTexture(canvas);
+  }
+  tex.anisotropy = anisotropy;
+  if (srgb) {
+    tex.colorSpace = THREE.SRGBColorSpace;
+  }
+  tex.needsUpdate = true;
+  return tex;
+}
+
 function configureRepeat(
-  tex: THREE.CanvasTexture,
+  tex: THREE.Texture,
   rx: number,
   ry: number,
   srgb = true,
-  anisotropy = 8
-): THREE.CanvasTexture {
+  anisotropy = 4
+): THREE.Texture {
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
   tex.repeat.set(rx, ry);
@@ -69,11 +94,11 @@ function seededRand(seed: number) {
 
 export function createVillaTextures(isMobile = false): VillaTextures {
   const created: THREE.Texture[] = [];
-  // Scale architectural canvases slightly on phones (384px vs 512px -> ~44% less RAM) and halve secondary bump maps
-  const archScale = isMobile ? 0.75 : 1;
-  const bumpScale = isMobile ? 0.5 : 1;
-  const hiResScale = isMobile ? 0.6 : 1;
-  const aniso = isMobile ? 4 : 8;
+  // Scale architectural canvases on phones (256px vs 512px -> 75% less RAM) and lighten secondary bump maps
+  const archScale = isMobile ? 0.5 : 1;
+  const bumpScale = isMobile ? 0.375 : 1;
+  const hiResScale = isMobile ? 0.5 : 1;
+  const aniso = isMobile ? 2 : 4;
   const track = <T extends THREE.Texture>(t: T): T => {
     created.push(t);
     return t;
@@ -127,8 +152,8 @@ export function createVillaTextures(isMobile = false): VillaTextures {
       cobBumpCtx.fill();
     }
   }
-  const cobblestone = track(configureRepeat(new THREE.CanvasTexture(cobCanvas), 4.5, 4.5, true, aniso));
-  const cobblestoneBump = track(configureRepeat(new THREE.CanvasTexture(cobBumpCanvas), 4.5, 4.5, false, aniso));
+  const cobblestone = track(configureRepeat(toStaticTexture(cobCanvas, isMobile, true, aniso), 4.5, 4.5, true, aniso));
+  const cobblestoneBump = track(configureRepeat(toStaticTexture(cobBumpCanvas, isMobile, false, aniso), 4.5, 4.5, false, aniso));
 
   // 2. Crushed beige/white limestone gravel (color + 3D pebble relief bump)
   const [gravCanvas, gravCtx] = makeCanvas(512, 512, archScale);
@@ -139,8 +164,8 @@ export function createVillaTextures(isMobile = false): VillaTextures {
   gravBumpCtx.fillRect(0, 0, 512, 512);
   const randGrav = seededRand(7170);
   const pebbleColors = ['#e7e2da', '#d4cdc2', '#bab1a4', '#9e9487', '#f0ece5', '#cac2b6'];
-  const pebbleCount = isMobile ? 2200 : 4200;
-  const pebbleBoost = isMobile ? 1.15 : 1;
+  const pebbleCount = isMobile ? 1200 : 3200;
+  const pebbleBoost = isMobile ? 1.3 : 1;
   for (let i = 0; i < pebbleCount; i++) {
     const px = randGrav() * 512;
     const py = randGrav() * 512;
@@ -166,8 +191,8 @@ export function createVillaTextures(isMobile = false): VillaTextures {
     gravBumpCtx.fill();
     gravBumpCtx.restore();
   }
-  const gravel = track(configureRepeat(new THREE.CanvasTexture(gravCanvas), 3.2, 1.4, true, aniso));
-  const gravelBump = track(configureRepeat(new THREE.CanvasTexture(gravBumpCanvas), 3.2, 1.4, false, aniso));
+  const gravel = track(configureRepeat(toStaticTexture(gravCanvas, isMobile, true, aniso), 3.2, 1.4, true, aniso));
+  const gravelBump = track(configureRepeat(toStaticTexture(gravBumpCanvas, isMobile, false, aniso), 3.2, 1.4, false, aniso));
 
   // 2b. Manicured architectural villa lawn (mower-stripe variation + grass blade stipple & bump)
   const [lawnCanvas, lawnCtx] = makeCanvas(512, 512, bumpScale);
@@ -182,7 +207,7 @@ export function createVillaTextures(isMobile = false): VillaTextures {
   lawnBumpCtx.fillStyle = '#808080';
   lawnBumpCtx.fillRect(0, 0, 512, 512);
   const randLawn = seededRand(8821);
-  const bladeCount = isMobile ? 2200 : 4800;
+  const bladeCount = isMobile ? 1200 : 3600;
   const grassPalette = ['#5e8247', '#4b6c39', '#6b9150', '#3f5d31', '#779957'];
   for (let i = 0; i < bladeCount; i++) {
     const gx = randLawn() * 512;
@@ -199,8 +224,8 @@ export function createVillaTextures(isMobile = false): VillaTextures {
     lawnBumpCtx.fillStyle = `rgb(${gb},${gb},${gb})`;
     lawnBumpCtx.fillRect(gx, gy, 2, 3);
   }
-  const lawn = track(configureRepeat(new THREE.CanvasTexture(lawnCanvas), 2.4, 3.2, true, aniso));
-  const lawnBump = track(configureRepeat(new THREE.CanvasTexture(lawnBumpCanvas), 2.4, 3.2, false, aniso));
+  const lawn = track(configureRepeat(toStaticTexture(lawnCanvas, isMobile, true, aniso), 2.4, 3.2, true, aniso));
+  const lawnBump = track(configureRepeat(toStaticTexture(lawnBumpCanvas, isMobile, false, aniso), 2.4, 3.2, false, aniso));
 
   // 3. Architectural cast-in-place smooth stucco / panel concrete (albedo + formwork seam bump)
   const [concCanvas, concCtx] = makeCanvas(512, 512, archScale);
@@ -223,7 +248,7 @@ export function createVillaTextures(isMobile = false): VillaTextures {
     concCtx.fillRect(mx - mr, my - mr, mr * 2, mr * 2);
   }
   // Fine mineral aggregate texture
-  const concSpecks = isMobile ? 2200 : 4200;
+  const concSpecks = isMobile ? 1200 : 3200;
   for (let i = 0; i < concSpecks; i++) {
     const x = randConc() * 512;
     const y = randConc() * 512;
@@ -268,8 +293,8 @@ export function createVillaTextures(isMobile = false): VillaTextures {
     concBumpCtx.arc(tx, ty, 3.2, 0, Math.PI * 2);
     concBumpCtx.fill();
   });
-  const concrete = track(configureRepeat(new THREE.CanvasTexture(concCanvas), 2, 2, true, aniso));
-  const concreteBump = track(configureRepeat(new THREE.CanvasTexture(concBumpCanvas), 2, 2, false, aniso));
+  const concrete = track(configureRepeat(toStaticTexture(concCanvas, isMobile, true, aniso), 2, 2, true, aniso));
+  const concreteBump = track(configureRepeat(toStaticTexture(concBumpCanvas, isMobile, false, aniso), 2, 2, false, aniso));
 
   // 4. Warm natural oak hardwood floor (color + subtle plank-seam & grain bump)
   const [oakCanvas, oakCtx] = makeCanvas(512, 512, archScale);
@@ -319,8 +344,8 @@ export function createVillaTextures(isMobile = false): VillaTextures {
     oakCtx.fillRect(jointX, y, 1.5, plankH);
     oakBumpCtx.fillRect(jointX, y, 2, plankH);
   }
-  const oakWood = track(configureRepeat(new THREE.CanvasTexture(oakCanvas), 2.5, 2.5, true, aniso));
-  const oakBump = track(configureRepeat(new THREE.CanvasTexture(oakBumpCanvas), 2.5, 2.5, false, aniso));
+  const oakWood = track(configureRepeat(toStaticTexture(oakCanvas, isMobile, true, aniso), 2.5, 2.5, true, aniso));
+  const oakBump = track(configureRepeat(toStaticTexture(oakBumpCanvas, isMobile, false, aniso), 2.5, 2.5, false, aniso));
 
   // 4b. Rich satin American walnut millwork (for desk, credenza, magazine shelves, stairs & bed)
   const [walCanvas, walCtx] = makeCanvas(512, 512, bumpScale);
@@ -354,8 +379,8 @@ export function createVillaTextures(isMobile = false): VillaTextures {
       walBumpCtx.stroke();
     }
   }
-  const walnutWood = track(configureRepeat(new THREE.CanvasTexture(walCanvas), 1.6, 1.6, true, aniso));
-  const walnutBump = track(configureRepeat(new THREE.CanvasTexture(walBumpCanvas), 1.6, 1.6, false, aniso));
+  const walnutWood = track(configureRepeat(toStaticTexture(walCanvas, isMobile, true, aniso), 1.6, 1.6, true, aniso));
+  const walnutBump = track(configureRepeat(toStaticTexture(walBumpCanvas, isMobile, false, aniso), 1.6, 1.6, false, aniso));
 
   // 6. Biggs Navy Monogram Showroom Feature Wall (silk-jacquard sheen + embossed bump map!)
   const [monoCanvas, monoCtx] = makeCanvas(512, 512, archScale);
@@ -404,8 +429,8 @@ export function createVillaTextures(isMobile = false): VillaTextures {
       monoBumpCtx.fillText('✦', cx + 44, cy + 2);
     }
   }
-  const biggsMonogramWall = track(configureRepeat(new THREE.CanvasTexture(monoCanvas), 1.6, 1.1, true, aniso));
-  const biggsMonogramBump = track(configureRepeat(new THREE.CanvasTexture(monoBumpCanvas), 1.6, 1.1, false, aniso));
+  const biggsMonogramWall = track(configureRepeat(toStaticTexture(monoCanvas, isMobile, true, aniso), 1.6, 1.1, true, aniso));
+  const biggsMonogramBump = track(configureRepeat(toStaticTexture(monoBumpCanvas, isMobile, false, aniso), 1.6, 1.1, false, aniso));
 
   // 7. Glowing "Biggs" Showroom Illuminated Sign
   const [signCanvas, signCtx] = makeCanvas(512, 160, archScale);
@@ -419,10 +444,7 @@ export function createVillaTextures(isMobile = false): VillaTextures {
   signCtx.fillText('B', 142, 82);
   signCtx.font = 'italic 700 66px Georgia, serif';
   signCtx.fillText('iggs', 274, 92);
-  const biggsNeonSign = track(new THREE.CanvasTexture(signCanvas));
-  biggsNeonSign.colorSpace = THREE.SRGBColorSpace;
-  biggsNeonSign.anisotropy = aniso;
-  biggsNeonSign.needsUpdate = true;
+  const biggsNeonSign = track(toStaticTexture(signCanvas, isMobile, true, aniso));
 
   // 9. Studio PC Monitor Screen Texture — High-Res Live WClubBiggs VIP Social Desktop App
   const [monCanvas, monCtx] = makeCanvas(1024, 576, hiResScale);
@@ -435,7 +457,7 @@ export function createVillaTextures(isMobile = false): VillaTextures {
   monitorScreen.needsUpdate = true;
 
   // 10. Outfit 1 (IMG_4644): Teal Zebra-Striped Shorts Texture
-  const [tzCanvas, tzCtx] = makeCanvas(256, 256);
+  const [tzCanvas, tzCtx] = makeCanvas(256, 256, archScale);
   tzCtx.fillStyle = '#1ea99f';
   tzCtx.fillRect(0, 0, 256, 256);
   tzCtx.strokeStyle = '#0c5957';
@@ -448,20 +470,20 @@ export function createVillaTextures(isMobile = false): VillaTextures {
     tzCtx.bezierCurveTo(64, baseY + 18, 140, baseY - 16, 276, baseY + 10);
     tzCtx.stroke();
   }
-  const tealZebraFabric = track(configureRepeat(new THREE.CanvasTexture(tzCanvas), 1.5, 1.5, true));
+  const tealZebraFabric = track(configureRepeat(toStaticTexture(tzCanvas, isMobile, true, aniso), 1.5, 1.5, true, aniso));
 
   // 11. Outfit 1 (IMG_4644): White Ribbed Tank Top Texture
-  const [ribCanvas, ribCtx] = makeCanvas(128, 128);
+  const [ribCanvas, ribCtx] = makeCanvas(128, 128, archScale);
   ribCtx.fillStyle = '#f5f6f7';
   ribCtx.fillRect(0, 0, 128, 128);
   for (let x = 0; x < 128; x += 6) {
     ribCtx.fillStyle = 'rgba(180, 186, 194, 0.35)';
     ribCtx.fillRect(x, 0, 2, 128);
   }
-  const ribbedTankFabric = track(configureRepeat(new THREE.CanvasTexture(ribCanvas), 2, 2, true));
+  const ribbedTankFabric = track(configureRepeat(toStaticTexture(ribCanvas, isMobile, true, aniso), 2, 2, true, aniso));
 
   // 12. Outfit 2 (IMG_4685): Washed Blue Baggy Denim Texture
-  const [denCanvas, denCtx] = makeCanvas(256, 256);
+  const [denCanvas, denCtx] = makeCanvas(256, 256, archScale);
   const denGrad = denCtx.createLinearGradient(0, 0, 256, 0);
   denGrad.addColorStop(0, '#496e94');
   denGrad.addColorStop(0.5, '#688eb4');
@@ -469,14 +491,14 @@ export function createVillaTextures(isMobile = false): VillaTextures {
   denCtx.fillStyle = denGrad;
   denCtx.fillRect(0, 0, 256, 256);
   const randDen = seededRand(4685);
-  for (let i = 0; i < 1800; i++) {
+  for (let i = 0; i < (isMobile ? 700 : 1800); i++) {
     denCtx.fillStyle = randDen() > 0.5 ? 'rgba(255,255,255,0.08)' : 'rgba(20,35,60,0.09)';
     denCtx.fillRect(randDen() * 256, randDen() * 256, 3, 1.5);
   }
-  const washedDenimFabric = track(configureRepeat(new THREE.CanvasTexture(denCanvas), 1.5, 1.5, true));
+  const washedDenimFabric = track(configureRepeat(toStaticTexture(denCanvas, isMobile, true, aniso), 1.5, 1.5, true, aniso));
 
   // 13. Outfit 3 (IMG_4312): Black/Red/White "Biggs 717" Streetwear Set Texture
-  const [b7Canvas, b7Ctx] = makeCanvas(256, 256);
+  const [b7Canvas, b7Ctx] = makeCanvas(256, 256, archScale);
   b7Ctx.fillStyle = '#18181c';
   b7Ctx.fillRect(0, 0, 256, 256);
   // Crimson flames & graphic waves
@@ -498,10 +520,10 @@ export function createVillaTextures(isMobile = false): VillaTextures {
   b7Ctx.fillStyle = '#f43f5e';
   b7Ctx.font = '900 46px sans-serif';
   b7Ctx.fillText('717', 128, 160);
-  const biggs717Fabric = track(configureRepeat(new THREE.CanvasTexture(b7Canvas), 1, 1, true));
+  const biggs717Fabric = track(configureRepeat(toStaticTexture(b7Canvas, isMobile, true, aniso), 1, 1, true, aniso));
 
   // 14. Sleep "Zzz" Floating Sprite Texture
-  const [zCanvas, zCtx] = makeCanvas(128, 128);
+  const [zCanvas, zCtx] = makeCanvas(128, 128, archScale);
   zCtx.clearRect(0, 0, 128, 128);
   zCtx.fillStyle = '#e0f2fe';
   zCtx.shadowColor = '#38bdf8';
@@ -512,9 +534,7 @@ export function createVillaTextures(isMobile = false): VillaTextures {
   zCtx.fillText('z', 64, 62);
   zCtx.font = 'italic 700 24px sans-serif';
   zCtx.fillText('z', 92, 36);
-  const sleepZzzSprite = track(new THREE.CanvasTexture(zCanvas));
-  sleepZzzSprite.colorSpace = THREE.SRGBColorSpace;
-  sleepZzzSprite.needsUpdate = true;
+  const sleepZzzSprite = track(toStaticTexture(zCanvas, isMobile, true, aniso));
 
   return {
     cobblestone,

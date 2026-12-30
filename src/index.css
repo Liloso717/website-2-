@@ -1388,6 +1388,18 @@ button, a, [role="button"], input[type="range"] {
   input, textarea, select, [contenteditable="true"] {
     font-size: 16px !important;
   }
+  .backdrop-blur-xs,
+  .backdrop-blur-sm,
+  .backdrop-blur-md,
+  .backdrop-blur-xl,
+  .backdrop-blur-2xl,
+  .profile-3d-header,
+  .vip-lifeos-header,
+  .visuals-3d-header,
+  .glass-star-orb {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
 }
 
 @media (max-width: 767px) {

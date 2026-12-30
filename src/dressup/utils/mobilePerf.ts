@@ -4,6 +4,24 @@
  */
 
 let cachedMobileLowMem: boolean | null = null;
+let cachedIsIOS: boolean | null = null;
+
+export function isIOSDevice(): boolean {
+  if (cachedIsIOS !== null) return cachedIsIOS;
+  if (typeof navigator === 'undefined') return false;
+  try {
+    const ua = navigator.userAgent || '';
+    const isAppleMobile = /iPhone|iPad|iPod/i.test(ua);
+    const isIPadOSDesktop =
+      /Macintosh/i.test(ua) &&
+      typeof navigator.maxTouchPoints === 'number' &&
+      navigator.maxTouchPoints > 1;
+    cachedIsIOS = Boolean(isAppleMobile || isIPadOSDesktop);
+    return cachedIsIOS;
+  } catch {
+    return false;
+  }
+}
 
 export function isMobileOrLowMemDevice(): boolean {
   if (cachedMobileLowMem !== null) return cachedMobileLowMem;
@@ -15,7 +33,7 @@ export function isMobileOrLowMemDevice(): boolean {
       (window.matchMedia('(pointer: coarse)').matches ||
         window.matchMedia('(max-width: 768px)').matches);
     const ua = typeof navigator !== 'undefined' ? navigator.userAgent || '' : '';
-    const mobileUa = /iPhone|iPad|iPod|Android|Mobile/i.test(ua);
+    const mobileUa = /iPhone|iPad|iPod|Android|Mobile/i.test(ua) || isIOSDevice();
     const devMem = (navigator as unknown as { deviceMemory?: number })
       .deviceMemory;
     const lowMem = typeof devMem === 'number' && devMem <= 4;
@@ -41,6 +59,36 @@ export function releaseCanvas(
     canvas.height = 0;
   } catch {
     // Ignore detached or immutable canvas errors
+  }
+}
+
+/**
+ * Extracts raw RGBA pixels from a 2D canvas into a plain Uint8Array and
+ * immediately releases the HTMLCanvasElement backing store (0x0).
+ * Keeps WebKit's strict per-process 2D canvas IOSurface budget near zero on iPhone.
+ */
+export function extractCanvasRgbaAndRelease(
+  canvas: HTMLCanvasElement
+): { data: Uint8Array; width: number; height: number } | null {
+  const width = canvas.width;
+  const height = canvas.height;
+  if (width <= 0 || height <= 0) {
+    releaseCanvas(canvas);
+    return null;
+  }
+  try {
+    const ctx = canvas.getContext('2d', { willReadFrequently: true }) || canvas.getContext('2d');
+    if (!ctx) {
+      releaseCanvas(canvas);
+      return null;
+    }
+    const img = ctx.getImageData(0, 0, width, height);
+    const copy = new Uint8Array(img.data.buffer.slice(0));
+    releaseCanvas(canvas);
+    return { data: copy, width, height };
+  } catch {
+    releaseCanvas(canvas);
+    return null;
   }
 }
 
