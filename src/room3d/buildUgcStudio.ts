@@ -218,7 +218,7 @@ export function buildUgcStudio(mats: StudioMaterials, reel: VideoReelHandle): Ug
   const floor = add(new THREE.PlaneGeometry(5.9, 4.95), mats.floor, -3.7, FLOOR, -1.15);
   floor.rotation.x = -Math.PI / 2;
   floor.receiveShadow = true;
-  box(0.62, 0.03, 0.75, mats.walnut, -0.6, FLOOR - 0.013, -3.27); // threshold
+  box(0.62, 0.03, 0.75, mats.floor, -0.6, FLOOR - 0.013, -3.27); // threshold
   // No plaster ceiling: the museum's see-through glass floor is the ceiling here
 
   wallPieces({ x0: -6.61, x1: -2.91, y0: 0.05, y1: 3.15 }, [BACK_WINDOWS.studio]).forEach((p) =>

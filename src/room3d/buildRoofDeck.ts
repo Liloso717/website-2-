@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { Joiner, leaves, place, seeded, tint, type Tint } from '../squads/shapes';
 import { buildHydrationBar } from './buildHydrationBar';
 import { ROOF, LEDGE } from './houseSize';
-import { createEpoxyTigerWall } from './marble';
+import { createEpoxyTigerWall, createMarbleFloors } from './marble';
 import { buildCoatedLogo } from './buildStorefrontSign';
 import { softBox } from './softBox';
 
@@ -42,8 +42,12 @@ export function buildRoofDeck(): RoofDeckHandle {
   const { x0, x1, z0, z1 } = ROOF.deck;
   const midX = (x0 + x1) / 2;
 
-  // Boards, and a black edge
-  for (let x = x0; x < x1 - 0.01; x += 0.2) box(solid, 0.186, 0.05, z1 - z0, x + 0.1, Y - 0.025, (z0 + z1) / 2, tint(0xa87348, 0.86 + rand() * 0.26), 0);
+  // One seamless sheet of Mike's teal epoxy, and a black edge. No boards.
+  const deckSheet = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, 0.05, z1 - z0), createMarbleFloors().white);
+  deckSheet.name = 'rooftop deck, teal epoxy';
+  deckSheet.position.set(midX, Y - 0.025, (z0 + z1) / 2);
+  deckSheet.receiveShadow = true;
+  top.add(deckSheet);
   [z0, z1].forEach((z) => box(solid, x1 - x0 + 0.1, 0.07, 0.06, midX, Y - 0.03, z, ink, 0));
   [x0, x1].forEach((x) => box(solid, 0.06, 0.07, z1 - z0, x, Y - 0.03, (z0 + z1) / 2, ink, 0));
   // A path from the hatch
@@ -180,7 +184,7 @@ export function buildRoofDeck(): RoofDeckHandle {
   const count = 15;
   for (let i = 1; i <= count; i++) {
     const t = i / (count + 1);
-    box(climb, 0.98, 0.045, 0.24, x, LOFT + (Y - LOFT) * t, foot + (head - foot) * t, tint(0x8a5a38), 0.01);
+    box(climb, 0.98, 0.045, 0.24, x, LOFT + (Y - LOFT) * t, foot + (head - foot) * t, tint(0x0e7c86), 0.01);
   }
   const from = new THREE.Vector3(0, LOFT, foot);
   const to = new THREE.Vector3(0, Y, head);
