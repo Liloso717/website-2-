@@ -412,16 +412,16 @@ export interface CarBay {
   x: number;
   z: number;
   yaw: number;
-  /** Which reserved spot this is: 'bay:<car>', 'pickup', 'platform', 'spare', 'cityBay', 'cityExit' */
+  /** Which reserved spot this is: 'bay:<car>', 'platform', 'spare', 'cityBay', 'cityExit' */
   id?: string;
 }
 
 /**
- * Each car's own bay: a nose-east row, driver doors to the lane along the hedge, clear of the pickup
- * spot, the platform lane and each other by full footprint (not centre
+ * Each car's own bay: a nose-east row, driver doors to the lane along the hedge, clear of the
+ * platform lane and each other by full footprint (not centre
  * distance — centre checks are how the truck and a car ended up stacked).
- * The valet lane along the house front (z 8.3) clears every bay, so a car
- * coming from its bay never has to move another car first.
+ * The lane along the house front (z 8.3) clears every bay, so a car
+ * rolling from its bay to the platform never has to move another car first.
  */
 export const CAR_BAYS: Record<string, CarBay> = {
   'Maybach Two-Tone': { x: -5.9, z: 10.82, yaw: 1.5, id: 'bay:Maybach Two-Tone' },
@@ -443,15 +443,6 @@ export const CITY_SPARE_BAYS: CarBay[] = [
   { x: 36, z: 30, yaw: Math.PI / 2, id: 'cityBay' },
   { x: 12, z: 30, yaw: Math.PI / 2, id: 'cityBay' },
 ];
-
-/** Street-level spawn on Riverfront Drive outside the garage tunnel, facing east toward Downtown bridges */
-/**
- * Valet pickup: where the chosen car is brought to Biggs, in front of the
- * garage door, nose to the garage (yaw π) so hopping in and rolling
- * straight onto the platform needs no manoeuvring from him at all.
- * Footprint-clear of every bay.
- */
-export const PICKUP_SPOT: CarBay = { x: -9.3, z: 8.8, yaw: Math.PI, id: 'pickup' };
 
 /** On the elevator platform, nose to the house; the platform turntables it round on the ride */
 export const PLATFORM_SPOT: CarBay = { x: -9.28, z: 3.35, yaw: Math.PI, id: 'platform' };
@@ -527,7 +518,7 @@ export function footprintSeparation(a: Footprint, b: Footprint, margin = 0): num
 export const footprintsOverlap = (a: Footprint, b: Footprint, margin = 0): boolean =>
   footprintSeparation(a, b, margin) < 0;
 
-export interface ValetRun {
+export interface AutoMoveRun {
   /** Waypoints still to drive through, last one is the bay */
   path: { x: number; z: number }[];
   bay: CarBay;
@@ -545,20 +536,22 @@ export interface ValetRun {
   total?: number;
 }
 
-const VALET_DOOR = { x: -9.3, z: 8.7 };
+const GARAGE_DOOR_POINT = { x: -9.3, z: 8.7 };
 /** The clear lane along the house front, north of the bay row */
-const VALET_LANE_Z = 8.7;
-/** West swing point: loop round here to nose into the pickup/platform heading north */
-const VALET_LOOP = { x: -10.55, z: 10.4 };
+const LANE_Z = 8.7;
+/** West swing point: loop round here to nose onto the platform heading north */
+const LOOP_POINT = { x: -10.55, z: 10.4 };
 
 /**
- * The valet's route, one car at a time, brisk and readable:
- * - to the pickup/platform (nose north): along the lane, swing west, nose in;
+ * An auto-move route, one car at a time, brisk and readable. Biggs is in
+ * the car for the platform/bay rolls; the only driverless moves are
+ * elevator sole-occupancy blockers on the level he can't reach.
+ * - to the platform (nose north): along the lane, swing west, nose in;
  * - to a bay (nose east): along the lane, turn in behind the bay row;
  * - in Nashville: out of the tunnel to the exit/bay, or back in to the platform.
  * No teleporting, no snap-turns at the end.
  */
-export function planValet(state: VehicleState, bay: CarBay): ValetRun {
+export function planAutoMove(state: VehicleState, bay: CarBay): AutoMoveRun {
   const path: { x: number; z: number }[] = [];
   const fx = Math.sin(bay.yaw);
   const fz = Math.cos(bay.yaw);
@@ -574,26 +567,23 @@ export function planValet(state: VehicleState, bay: CarBay): ValetRun {
       if (state.z < 20 && Math.abs(state.x + 9.28) < 3) path.push({ x: -9.28, z: 24 });
       path.push(pre);
     }
-  } else if (bay.id === 'pickup' || bay.id === 'platform') {
+  } else if (bay.id === 'platform') {
     const inGarage = state.z < 8.6 && state.x < -6.4;
-    if (inGarage && bay.id === 'platform') {
+    if (inGarage) {
       // Already in the garage: centre up and roll on
-      if (Math.abs(state.x - VALET_DOOR.x) > 0.5) path.push({ x: VALET_DOOR.x, z: Math.max(state.z, 6.4) });
-    } else if (inGarage) {
-      // On the platform/in the garage, coming out to the pickup: out, loop, nose back in
-      path.push({ ...VALET_DOOR }, { ...VALET_LOOP });
-    } else if (Math.hypot(state.x - PICKUP_SPOT.x, state.z - PICKUP_SPOT.z) < 1.2 && bay.id === 'platform') {
-      // Hop-in roll: straight north onto the platform
+      if (Math.abs(state.x - GARAGE_DOOR_POINT.x) > 0.5) path.push({ x: GARAGE_DOOR_POINT.x, z: Math.max(state.z, 6.4) });
+    } else if (Math.abs(state.x - GARAGE_DOOR_POINT.x) < 1.2 && state.z > 7.4 && state.z < 9.6 && Math.abs(Math.abs(state.yaw) - Math.PI) < 0.5) {
+      // Already nose-in at the garage door: straight north onto the platform
     } else {
-      if (state.z > VALET_LANE_Z + 0.4) path.push({ x: state.x - 0.6, z: VALET_LANE_Z });
-      path.push({ x: VALET_LOOP.x, z: VALET_LANE_Z }, { ...VALET_LOOP });
+      if (state.z > LANE_Z + 0.4) path.push({ x: state.x - 0.6, z: LANE_Z });
+      path.push({ x: LOOP_POINT.x, z: LANE_Z }, { ...LOOP_POINT });
     }
   } else {
     // To a bay or spare on the grounds: along the lane, then drop in
     // from the north so the approach never crosses a neighbouring bay
     const inGarage = state.z < 8.6 && state.x < -6.4;
-    if (inGarage) path.push({ ...VALET_DOOR });
-    path.push({ x: bay.x + 0.35, z: VALET_LANE_Z }, { x: bay.x + 0.15, z: bay.z - 1.6 });
+    if (inGarage) path.push({ ...GARAGE_DOOR_POINT });
+    path.push({ x: bay.x + 0.35, z: LANE_Z }, { x: bay.x + 0.15, z: bay.z - 1.6 });
   }
   path.push({ x: bay.x, z: bay.z });
   // Facing away from the route: roll forward first and loop round, so the
@@ -624,7 +614,7 @@ export function planValet(state: VehicleState, bay: CarBay): ValetRun {
 }
 
 /**
- * One step of valet driving. The car follows its route as a smoothed
+ * One step of auto-move driving. The car follows its route as a smoothed
  * curve (corner-cut polyline through the waypoints), easing out and in,
  * heading along the tangent and blending onto the bay's heading at the
  * end. Deterministic: no orbiting a waypoint, no overshoot into the
@@ -634,9 +624,9 @@ export function planValet(state: VehicleState, bay: CarBay): ValetRun {
  * spot is occupied, the car stops short and flags run.blocked for the
  * caller to replan — it never settles/snaps onto another car.
  */
-export function stepValet(
+export function stepAutoMove(
   state: VehicleState,
-  run: ValetRun,
+  run: AutoMoveRun,
   dt: number,
   playerAt: { x: number; z: number } | null,
   destClear: () => boolean = () => true

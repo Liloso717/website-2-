@@ -85,7 +85,7 @@ export type CameraPreset =
 export type StudioSet = 'pool' | 'dive' | 'treadmill' | 'lift' | 'selfie' | 'cave' | 'swim' | 'daybed' | 'fire' | 'stage' | 'roof';
 
 /** Parts of the site that open over the villa */
-export type VillaPage = 'bio' | 'media' | 'calendar' | 'newsletter';
+export type VillaPage = 'bio' | 'media' | 'calendar' | 'newsletter' | 'member';
 
 export type ShowroomPovMode = 'third-person' | 'second-person' | 'first-person';
 

@@ -41,6 +41,10 @@ export interface MemberHubModalProps {
   onOpenVisuals: () => void;
 }
 
+
+/** Mike's YouTube channel — the members-only videos live there. */
+const YOUTUBE_CHANNEL_URL = 'https://www.youtube.com/@Thewclubbiggs';
+
 const VIP_PLANS: Record<
   VipAccountType,
   {
@@ -259,6 +263,29 @@ export function MemberHubModal({
 
   return (
     <div className="space-y-5">
+      {/* YouTube members-only — the man cave lounge opens this modal */}
+      <div className="rounded-[24px] bg-[#111318] text-white border border-white/10 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="space-y-1">
+          <div className="inline-flex items-center gap-1.5 text-[13px] font-extrabold uppercase tracking-[0.14em] text-red-400">
+            <Play className="w-3.5 h-3.5 fill-current" />
+            <span>YouTube Members Only</span>
+          </div>
+          <p className="text-xs text-slate-300 leading-relaxed max-w-md">
+            Members-only videos, early premieres and behind-the-scenes live on Biggs's YouTube
+            channel. Join there to watch them.
+          </p>
+        </div>
+        <a
+          href={YOUTUBE_CHANNEL_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="shrink-0 min-h-[48px] px-5 rounded-2xl bg-[#FF0033] hover:bg-[#E6002E] text-white text-sm font-black inline-flex items-center justify-center gap-2 no-underline"
+        >
+          <Play className="w-4 h-4 fill-current" />
+          <span>Watch Members-Only on YouTube</span>
+        </a>
+      </div>
+
       {/* Polished VIP Header & Clear Monthly <-> Yearly Toggle */}
       <div className="rounded-[24px] bg-[#0F172A] text-white border border-slate-800 p-5 space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-4">

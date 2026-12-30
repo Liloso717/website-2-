@@ -32,6 +32,7 @@ import {
   Trash2,
   X,
   Zap,
+  Crown,
 } from 'lucide-react';
 import {
   createVillaScene,
@@ -316,6 +317,7 @@ const PAGES: Record<VillaPage, { title: string; className: string }> = {
   media: { title: 'Photo & Visuals', className: 'visuals-3d-modal text-[#181A2C]' },
   calendar: { title: 'Live Calendar', className: 'lg-calendar-modal text-[#11151E]' },
   newsletter: { title: 'Newsletter', className: 'editorial-modal-surface text-white' },
+  member: { title: 'TheWclubbiggs VIP', className: 'bg-[#F5F5F7] text-[#111318]' },
 };
 
 /** How he shows off each kind of thing he puts on */
@@ -3069,13 +3071,14 @@ export function BiggsRoom3DModal({
               const showYardGame = snapshot.inYard && !snapshot.studioSet && !placesOpen;
               const showClosetAction = snapshot.place === 'closet' && !snapshot.isMoving && !placesOpen;
               const showIronMeridian = onManCaveSofa && ironMeridianUp && !placesOpen;
+              const showVipLounge = onManCaveSofa && !placesOpen;
               const showRoofControls =
                 snapshot.roamingRoof && !snapshot.sittingDown && !snapshot.isMoving && !placesOpen;
               const showSitControl =
                 !placesOpen &&
                 !showRoofControls &&
                 (snapshot.sittingDown || (snapshot.canSit && !snapshot.isMoving && !snapshot.readingWall));
-              if (!showYardGame && !showClosetAction && !showIronMeridian && !showRoofControls && !showSitControl) {
+              if (!showYardGame && !showClosetAction && !showIronMeridian && !showVipLounge && !showRoofControls && !showSitControl) {
                 return null;
               }
               return (
@@ -3108,6 +3111,21 @@ export function BiggsRoom3DModal({
                     >
                       <Gamepad2 className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                       Play Iron Meridian
+                    </button>
+                  )}
+                  {showVipLounge && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onTriggerHaptic?.(10);
+                        playIpodSound('select');
+                        setPlacesOpen(false);
+                        setPage({ id: 'member' });
+                      }}
+                      className="h-9 sm:h-10 px-3.5 sm:px-4 rounded-full bg-[#111318] hover:bg-black border border-amber-300/80 text-amber-200 text-xs sm:text-sm font-extrabold flex items-center gap-1.5 shadow-[0_6px_18px_rgba(0,0,0,0.3)] cursor-pointer active:scale-95 transition-transform"
+                    >
+                      <Crown className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                      VIP Membership
                     </button>
                   )}
                   {showRoofControls && (

@@ -4456,6 +4456,35 @@ export default function App() {
     />
   );
 
+  // VIP membership: its own page, and from the man cave lounge inside the house
+  const renderMemberHub = () => (
+    <MemberHubModal
+      memberProfile={memberProfile}
+      firebaseUser={currentUser}
+      freeProfileHandle={listenerProfile?.handle}
+      onMemberEnrolled={(enrolled) => {
+        triggerHaptic([12, 24, 16]);
+        if (enrolled.status === 'active') {
+          setMemberProfile(enrolled);
+          showMusicToast('Official Member Unlocked', 'Courses, Music Videos & Exclusive IRL Vids active');
+        } else {
+          showMusicToast('VIP Request Pending', 'Pay on Cash App — VIP unlocks once payment is confirmed');
+        }
+      }}
+      onMemberSignOut={() => {
+        setMemberProfile(null);
+        triggerHaptic(8);
+      }}
+      onSignInWithGoogle={async () => {
+        try {
+          await signInWithGoogleCalendar();
+        } catch {}
+      }}
+      onOpenFreeProfile={() => openModalView('profile')}
+      onOpenVisuals={() => openModalView('Lookbook')}
+    />
+  );
+
   // Book Me, shown as its own page or opened by Biggs inside the villa
   const renderTourModal = (
     start: Pick<
@@ -5281,6 +5310,8 @@ export default function App() {
                         onTriggerHaptic={triggerHaptic}
                         onOpenBookMeWithDate={onBookDate}
                       />
+                    ) : page === 'member' ? (
+                      renderMemberHub()
                     ) : page === 'newsletter' ? (
                       renderContactModal('newsletter')
                     ) : (
@@ -5407,33 +5438,7 @@ export default function App() {
                 />
               )}
 
-              {activeModal === 'member' && (
-                <MemberHubModal
-                  memberProfile={memberProfile}
-                  firebaseUser={currentUser}
-                  freeProfileHandle={listenerProfile?.handle}
-                  onMemberEnrolled={(enrolled) => {
-                    triggerHaptic([12, 24, 16]);
-                    if (enrolled.status === 'active') {
-                      setMemberProfile(enrolled);
-                      showMusicToast('Official Member Unlocked', 'Courses, Music Videos & Exclusive IRL Vids active');
-                    } else {
-                      showMusicToast('VIP Request Pending', 'Pay on Cash App — VIP unlocks once payment is confirmed');
-                    }
-                  }}
-                  onMemberSignOut={() => {
-                    setMemberProfile(null);
-                    triggerHaptic(8);
-                  }}
-                  onSignInWithGoogle={async () => {
-                    try {
-                      await signInWithGoogleCalendar();
-                    } catch {}
-                  }}
-                  onOpenFreeProfile={() => openModalView('profile')}
-                  onOpenVisuals={() => openModalView('Lookbook')}
-                />
-              )}
+              {activeModal === 'member' && renderMemberHub()}
 
               {activeModal === 'music' && (
                 <MusicPlayerModal

@@ -415,7 +415,7 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   group.add(driveway, sideDrive);
 
   // A painted bay for each car on the forecourt, so the elevator platform
-  // is nobody's parking spot and the valet always has somewhere to put one
+  // is nobody's parking spot and every car always has somewhere to park
   const bayLineMat = new THREE.MeshStandardMaterial({ color: 0xd8b15a, roughness: 0.6, emissive: 0x8a6a20, emissiveIntensity: 0.25 });
   for (const bay of [
     { x: -5.9, z: 10.82, yaw: 1.5 },
