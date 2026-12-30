@@ -5,6 +5,7 @@
 
 import * as THREE from 'three';
 import { Joiner, place, seeded, tint } from '../squads/shapes';
+import { createEpoxyTigerWall } from './marble';
 
 /**
  * The reef aquarium wall beside the steps up to the rooftop, from Mike's
@@ -28,7 +29,10 @@ import { Joiner, place, seeded, tint } from '../squads/shapes';
  */
 
 /** The tank's footprint and height, in house metres */
-export const AQUARIUM = { x0: 0.63, x1: 1.53, z0: 0.55, z1: 3.5, y0: 3.62, y1: 6.92 };
+export const AQUARIUM = { x0: 0.63, x1: 1.03, z0: 0.55, z1: 3.5, y0: 3.62, y1: 6.92 };
+
+/** The wall round the tank: how far it runs past each end, and how much it covers at the bottom and top */
+export const AQUARIUM_WALL = { end: 0.36, sill: 0.3, head: 0.34 };
 
 const FISH = 36;
 const BUBBLES = 42;
@@ -62,6 +66,18 @@ export function buildAquarium(): THREE.Group {
   box(x1 - x0 + 0.06, 0.14, long + 0.06, steel, cx, y1 - 0.07, cz);
   // Squared steel corner posts; the ends are thin glass like the faces
   [x0, x1].forEach((x) => [z0, z1].forEach((z) => box(0.06, tall, 0.06, steel, x, y0 + tall / 2, z)));
+  // The wall it's built into (Mike: "blend in the wall, be in it"): the house
+  // wall pattern wraps it floor to ceiling, so only the glass shows
+  const wall = createEpoxyTigerWall();
+  const { end, sill: low, head } = AQUARIUM_WALL;
+  const deep = x1 - x0 + 0.12;
+  const floorY = 3.6;
+  const ceilY = 6.58;
+  [z0 - end / 2 + 0.06, z1 + end / 2 - 0.06].forEach((z) => box(deep, ceilY - floorY, end + 0.12, wall, cx, (floorY + ceilY) / 2, z));
+  const between = long - 0.12;
+  box(deep, low, between, wall, cx, floorY + low / 2, cz);
+  box(deep, head, between, wall, cx, ceilY - head / 2, cz);
+
   // The pale sloped sill along the steps, following the climb like the photo
   const sillFrom = new THREE.Vector3(x0 - 0.015, 3.98, 3.12);
   const sillTo = new THREE.Vector3(x0 - 0.015, 6.28, 1.58);
@@ -86,11 +102,11 @@ export function buildAquarium(): THREE.Group {
     const rock = new THREE.IcosahedronGeometry(r, 0);
     rock.scale(0.55, 0.8 + rand() * 0.5, 1);
     rock.rotateY(rand() * Math.PI);
-    reef.add(place(rock, cx + (rand() - 0.5) * 0.5, y, z), tint(rockTints[i % rockTints.length], 0.8 + rand() * 0.45));
+    reef.add(place(rock, cx + (rand() - 0.5) * 0.08, y, z), tint(rockTints[i % rockTints.length], 0.8 + rand() * 0.45));
   }
   const coralTints = [0xe8b13c, 0xf2a7bb, 0xd84a3a, 0x2fb3a3, 0x8b5fd6, 0xf2762e, 0xf0ead8, 0x3a7bd8, 0xe85d9e, 0x7ac74f];
   const coral = (side: number) => {
-    const faceX = cx + side * 0.3;
+    const faceX = cx + side * 0.13;
     for (let i = 0; i < 46; i++) {
       const z = z0 + 0.18 + rand() * (long - 0.36);
       const y = waterY0 + 0.22 + rand() * (waterY1 - waterY0 - 0.44);
@@ -370,7 +386,7 @@ export function buildAquarium(): THREE.Group {
   const fish: Fish[] = [];
   for (let i = 0; i < FISH; i++) {
     fish.push({
-      lane: cx + (i % 2 === 0 ? -0.27 : 0.27) + (rand() - 0.5) * 0.03,
+      lane: cx + (i % 2 === 0 ? -0.135 : 0.135) + (rand() - 0.5) * 0.03,
       y: waterY0 + 0.35 + rand() * (waterY1 - waterY0 - 0.7),
       z: z0 + 0.25 + rand() * (long - 0.5),
       speed: (0.14 + rand() * 0.22) * (rand() < 0.5 ? -1 : 1),
@@ -411,7 +427,7 @@ export function buildAquarium(): THREE.Group {
   bubbleMesh.frustumCulled = false;
   bubbleMesh.renderOrder = 3;
   const bubbles = Array.from({ length: BUBBLES }, (_, i) => ({
-    x: cx + (i % 3 === 0 ? -0.3 : i % 3 === 1 ? 0.3 : 0) + (rand() - 0.5) * 0.05,
+    x: cx + (i % 3 === 0 ? -0.15 : i % 3 === 1 ? 0.15 : 0) + (rand() - 0.5) * 0.05,
     z: z0 + 0.2 + rand() * (long - 0.4),
     y: waterY0 + rand() * (waterY1 - waterY0),
     speed: 0.22 + rand() * 0.3,
