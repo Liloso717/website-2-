@@ -3,8 +3,12 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useEffect, useState } from 'react';
-import { X } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { Volume2, VolumeX, X } from 'lucide-react';
+import { setIronMeridianMuted } from './ironMeridianSilence';
+
+/** Same-origin mirror of the game, so the house can guarantee it starts silent */
+const MIRROR_URL = '/api/iron-meridian/index.html';
 
 interface IronMeridianTvProps {
   url: string;
@@ -20,6 +24,41 @@ const size = () => ({ w: window.innerWidth, h: window.innerHeight });
 export const IronMeridianTv: React.FC<IronMeridianTvProps> = ({ url, onClose }) => {
   const [{ w, h }, setSize] = useState(size);
   const [ready, setReady] = useState(false);
+  // No volume playing unless Mike turns it on himself, right here
+  const [soundOn, setSoundOn] = useState(false);
+  const soundOnRef = useRef(false);
+  soundOnRef.current = soundOn;
+  const iframeRef = useRef<HTMLIFrameElement | null>(null);
+  const [src, setSrc] = useState<string | null>(null);
+  const [mirrored, setMirrored] = useState(false);
+
+  // Prefer the same-origin mirror (scriptable, so silence is enforceable);
+  // fall back to the game page itself, which still gets no autoplay permission.
+  useEffect(() => {
+    let gone = false;
+    fetch(MIRROR_URL, { method: 'HEAD' })
+      .then((r) => {
+        if (gone) return;
+        setMirrored(r.ok);
+        setSrc(r.ok ? MIRROR_URL : url);
+      })
+      .catch(() => {
+        if (!gone) setSrc(url);
+      });
+    return () => {
+      gone = true;
+    };
+  }, [url]);
+
+  // Keep the game at Mike's chosen volume: muted until he taps Sound on.
+  // Re-asserted on a tick so menu/deploy/rematch audio init can't sneak past.
+  useEffect(() => {
+    if (!src || !mirrored) return;
+    const enforce = () => setIronMeridianMuted(iframeRef.current, !soundOnRef.current);
+    enforce();
+    const id = window.setInterval(enforce, 400);
+    return () => window.clearInterval(id);
+  }, [src, mirrored, soundOn]);
   useEffect(() => {
     const measure = () => setSize(size());
     window.addEventListener('resize', measure);
@@ -53,17 +92,33 @@ export const IronMeridianTv: React.FC<IronMeridianTvProps> = ({ url, onClose }) 
               Turning on Iron Meridian…
             </p>
           )}
-          <iframe
-            src={url}
-            title="Iron Meridian"
-            onLoad={() => setReady(true)}
-            allow="autoplay; fullscreen; gamepad; accelerometer; gyroscope"
-            className="absolute inset-0 w-full h-full border-0"
-          />
+          {src && (
+            <iframe
+              ref={iframeRef}
+              src={src}
+              title="Iron Meridian"
+              onLoad={() => {
+                setReady(true);
+                if (mirrored) setIronMeridianMuted(iframeRef.current, !soundOnRef.current);
+              }}
+              // No autoplay permission: the game starts silent, always
+              allow="fullscreen; gamepad; accelerometer; gyroscope"
+              className="absolute inset-0 w-full h-full border-0"
+            />
+          )}
         </div>
         {/* The TV's bottom edge, where the way out is, clear of the game's own buttons */}
         <div className="h-11 shrink-0 flex items-center justify-between px-1">
           <span className="text-[13px] font-bold text-white/75">Biggs’s TV</span>
+          <button
+            type="button"
+            aria-pressed={soundOn}
+            onClick={() => setSoundOn((on) => !on)}
+            className="h-11 px-4 rounded-full text-[14px] font-bold text-white flex items-center gap-1.5 hover:bg-white/10 cursor-pointer"
+          >
+            {soundOn ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
+            {soundOn ? 'Sound on' : 'Sound off'}
+          </button>
           <button
             type="button"
             onClick={onClose}
