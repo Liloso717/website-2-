@@ -3069,9 +3069,9 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       if (!onASeat()) biggs.playClip('holdUp', 0.24);
       if (povMode === 'third-person') {
         const aspect = getAspect();
-        // Frame Biggs cleanly right where he stands so he stays visible beside his iPhone Duo
-        if (aspect < 0.85) focusOnHands(1.45, 0.26, 0);
-        else focusOnHands(2.55, 0.52, 0.58);
+        // Over his shoulder: head/shoulder frame the left edge, his phone sits right of centre
+        if (aspect < 0.85) focusOnHands(1.18, 0.3, 0.3);
+        else focusOnHands(2.2, 0.52, 0.72);
       } else if (povMode === 'first-person') {
         fpTargetYaw = arrivalFacingY;
         fpTargetPitch = -0.16;
@@ -4322,11 +4322,15 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     return null;
   }
 
-  /** Which way to look at it from: the iPod from in front of him, the radio from the side he isn't on */
+  /** Which way to look at it from: the iPod over his right shoulder, the radio from the side he isn't on */
   function deviceViewFrom(kind: 'ipod' | 'radio') {
     if (kind === 'radio') return deviceDir.set(-0.34, 0.3, 0.89).normalize();
-    const turn = biggs.root.rotation.y + 0.12;
-    return deviceDir.set(Math.sin(turn), 0.16, Math.cos(turn)).normalize();
+    // Behind him, off his right shoulder and above it: shoulder/head frame the
+    // left of the shot, the iPod he tilts up sits right of centre, house around
+    const turn = biggs.root.rotation.y;
+    const fx = Math.sin(turn);
+    const fz = Math.cos(turn);
+    return deviceDir.set(-fx * 0.82 - fz * 0.34, 0.36, -fz * 0.82 + fx * 0.34).normalize();
   }
 
   /** The view to go back to once the iPod's put away: you use it up close, whichever view it was */
@@ -10417,9 +10421,16 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
         device.screen.getWorldPosition(spLookTarget);
         const tall = 2 * Math.tan(THREE.MathUtils.degToRad(20));
         // The iPod's as big as fits, so its rows and wheel can be used with a thumb
-        const share = device.kind === 'radio' ? 0.85 : Math.min(0.84, 300 / viewW);
+        const share = device.kind === 'radio' ? 0.85 : Math.min(0.72, 272 / viewW);
         const away = device.kind === 'radio' ? Math.max(0.55, device.width / (share * tall * Math.min(1, fpCamera.aspect))) : Math.max(0.36, device.width / (share * tall * fpCamera.aspect), (0.192 * viewH) / (tall * Math.max(300, viewH - 268)));
         spCamPos.copy(spLookTarget).addScaledVector(deviceViewFrom(device.kind), away);
+        if (device.kind === 'ipod') {
+          // Aim a touch left of the iPod so it rests right of centre, past his shoulder
+          const turn = biggs.root.rotation.y;
+          const shift = away * tall * fpCamera.aspect * 0.13;
+          spLookTarget.x += Math.cos(turn) * shift;
+          spLookTarget.z -= Math.sin(turn) * shift;
+        }
         if (audioWidgetOpen && getAspect() < 0.8) spLookTarget.y -= away * tall * 0.24;
         else if (device.kind === 'ipod') {
           // The screen's near the top of it, so the middle of the whole iPod is a bit lower. The buttons and player go under it
