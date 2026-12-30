@@ -520,6 +520,13 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   // =========================================================
   const showroomFloor = shadowBox(6.35, 0.06, 5.6 + DEEPER, marble.white, 2.6, 0.03, -0.95 + DEEPER / 2, false, true);
   group.add(showroomFloor);
+  // The wall pattern on the floor too: see-through teal epoxy with the tiger
+  // print over it, sheeted over the plain pour so it has a solid backing feel
+  // and the top stays flush at the same walk height, like the stage sheet
+  const showroomSheet = shadowBox(6.35, 0.02, 5.6 + DEEPER, interiorWallMat, 2.6, 0.05, -0.95 + DEEPER / 2, false, true);
+  showroomSheet.name = 'showroom floor, see-through epoxy tiger';
+  showroomSheet.renderOrder = 1;
+  group.add(showroomSheet);
 
   // Back wall: Iconic Navy "Biggs" Monogram Feature Wall!
   // With the back door in it, behind the stairs
