@@ -34,7 +34,7 @@ import { buildAdSpaces, type AdSpacesHandle } from './buildAdSpaces';
 import { buildMailbox, type MailboxHandle } from './buildMailbox';
 import { buildJewelry, type JewelryHandle } from './buildJewelry';
 import type { MirrorSpec } from './mirrors';
-import { createEpoxyTigerWall, createMarbleFloors } from './marble';
+import { createEpoxyTigerWall, createMarbleFloors, createSolidTigerEpoxyFloor } from './marble';
 import { buildWallpaper } from './wallpaper';
 import { createVideoCovers } from './videoCovers';
 import { createVideoReel, type VideoReelHandle } from './videoReel';
@@ -520,12 +520,11 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   // =========================================================
   const showroomFloor = shadowBox(6.35, 0.06, 5.6 + DEEPER, marble.white, 2.6, 0.03, -0.95 + DEEPER / 2, false, true);
   group.add(showroomFloor);
-  // The wall pattern on the floor too: see-through teal epoxy with the tiger
-  // print over it, sheeted over the plain pour so it has a solid backing feel
-  // and the top stays flush at the same walk height, like the stage sheet
-  const showroomSheet = shadowBox(6.35, 0.02, 5.6 + DEEPER, interiorWallMat, 2.6, 0.05, -0.95 + DEEPER / 2, false, true);
-  showroomSheet.name = 'showroom floor, see-through epoxy tiger';
-  showroomSheet.renderOrder = 1;
+  // The wall design on the floor too, but SOLID tiger print epoxy — the
+  // see-through version glitched on Mike's phone. Fully opaque, top flush
+  // at the same walk height
+  const showroomSheet = shadowBox(6.35, 0.02, 5.6 + DEEPER, createSolidTigerEpoxyFloor(), 2.6, 0.05, -0.95 + DEEPER / 2, false, true);
+  showroomSheet.name = 'showroom floor, solid tiger print epoxy';
   group.add(showroomSheet);
 
   // Back wall: Iconic Navy "Biggs" Monogram Feature Wall!

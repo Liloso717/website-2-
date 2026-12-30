@@ -9,7 +9,7 @@ import { createContactShadows } from './contactShadows';
 import { BODY, HEADING, drawnSurface, siteFonts } from './wallPictures';
 import { GARAGE, GARAGE_DOOR, TALL_HALL, TRUCK } from './houseSize';
 import { drawMural, MURAL } from './mural';
-import { createEpoxyTigerWall } from './marble';
+import { createSolidTigerEpoxyFloor } from './marble';
 import { quads } from './quads';
 import { softBox } from './softBox';
 
@@ -74,15 +74,14 @@ export function buildGarage(mats: GarageMaterials, walls: THREE.Group): GarageHa
   floor.position.set(midX + 0.05, FLOOR - 0.001, midZ);
   floor.receiveShadow = true;
   group.add(floor);
-  // The wall pattern on the garage floor too: see-through teal epoxy with the
-  // tiger print over it, sheeted over the concrete so it has a solid backing
-  // feel. Top flush at FLOOR, so the turntable, bay lines, platform and
-  // walking/driving heights are all exactly as they were
-  const sheet = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0 + 0.2, 0.02, z1 - z0), createEpoxyTigerWall());
-  sheet.name = 'garage floor, see-through epoxy tiger';
+  // The wall design on the garage floor too, but SOLID tiger print epoxy —
+  // the see-through version glitched on Mike's phone. Fully opaque. Top
+  // flush at FLOOR, so the turntable, bay lines, glow, platform and
+  // walking/driving heights are all exactly as they were, markings on top
+  const sheet = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0 + 0.2, 0.02, z1 - z0), createSolidTigerEpoxyFloor());
+  sheet.name = 'garage floor, solid tiger print epoxy';
   sheet.position.set(midX + 0.05, FLOOR - 0.01, midZ);
   sheet.receiveShadow = true;
-  sheet.renderOrder = 1;
   group.add(sheet);
 
   // ---------- steel, and the door ----------
