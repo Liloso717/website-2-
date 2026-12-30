@@ -15,6 +15,12 @@ import { Joiner, place, seeded, tint } from '../squads/shapes';
  * the loft as well as from the climb. The steps themselves are untouched:
  * the tank stands east of the stringer, clear of the treads and handrail.
  *
+ * Big flat rectangle tank, thin clear glass (Mike: "Glass thin tank see
+ * through and widen it flat square like" / "Rectangle I meant big"):
+ * straight flat panels, squared steel corners, 0.90m wide x 2.95m long
+ * x 3.30m tall. The tunnel over the climb is flat-sided and rectangular
+ * too, with a squared straw-mouth frame at each end.
+ *
  * Phone-light: rock and coral are one merged mesh, fish and bubbles are
  * one instanced mesh each, and they only move while the tank is being
  * drawn and the camera is near — off-screen or across the city, it costs
@@ -22,7 +28,7 @@ import { Joiner, place, seeded, tint } from '../squads/shapes';
  */
 
 /** The tank's footprint and height, in house metres */
-export const AQUARIUM = { x0: 0.63, x1: 1.03, z0: 0.82, z1: 3.22, y0: 3.62, y1: 6.52 };
+export const AQUARIUM = { x0: 0.63, x1: 1.53, z0: 0.55, z1: 3.5, y0: 3.62, y1: 6.92 };
 
 const FISH = 36;
 const BUBBLES = 42;
@@ -54,7 +60,8 @@ export function buildAquarium(): THREE.Group {
   box(x1 - x0 + 0.06, 0.16, long + 0.06, darkSteel, cx, y0 + 0.08, cz);
   box(x1 - x0 + 0.06, 0.05, long + 0.06, steel, cx, y0 + 0.185, cz);
   box(x1 - x0 + 0.06, 0.14, long + 0.06, steel, cx, y1 - 0.07, cz);
-  [z0, z1].forEach((z) => box(x1 - x0 + 0.04, tall, 0.05, darkSteel, cx, y0 + tall / 2, z));
+  // Squared steel corner posts; the ends are thin glass like the faces
+  [x0, x1].forEach((x) => [z0, z1].forEach((z) => box(0.06, tall, 0.06, steel, x, y0 + tall / 2, z)));
   // The pale sloped sill along the steps, following the climb like the photo
   const sillFrom = new THREE.Vector3(x0 - 0.015, 3.98, 3.12);
   const sillTo = new THREE.Vector3(x0 - 0.015, 6.28, 1.58);
@@ -79,11 +86,11 @@ export function buildAquarium(): THREE.Group {
     const rock = new THREE.IcosahedronGeometry(r, 0);
     rock.scale(0.55, 0.8 + rand() * 0.5, 1);
     rock.rotateY(rand() * Math.PI);
-    reef.add(place(rock, cx + (rand() - 0.5) * 0.08, y, z), tint(rockTints[i % rockTints.length], 0.8 + rand() * 0.45));
+    reef.add(place(rock, cx + (rand() - 0.5) * 0.5, y, z), tint(rockTints[i % rockTints.length], 0.8 + rand() * 0.45));
   }
   const coralTints = [0xe8b13c, 0xf2a7bb, 0xd84a3a, 0x2fb3a3, 0x8b5fd6, 0xf2762e, 0xf0ead8, 0x3a7bd8, 0xe85d9e, 0x7ac74f];
   const coral = (side: number) => {
-    const faceX = cx + side * 0.13;
+    const faceX = cx + side * 0.3;
     for (let i = 0; i < 46; i++) {
       const z = z0 + 0.18 + rand() * (long - 0.36);
       const y = waterY0 + 0.22 + rand() * (waterY1 - waterY0 - 0.44);
@@ -134,39 +141,41 @@ export function buildAquarium(): THREE.Group {
   coral(-1);
   coral(1);
 
-  // ---------- the curved straw tunnel over the climb ----------
-  // Mike: "Makes it look like Biggs is inside the aquarium when he goes
-  // upstairs cause the tank has a curve in it like a straw entrance."
-  // An elliptical acrylic arch follows the stair slope from an entrance
-  // ring at the foot to an exit ring before the deck, water and reef in
-  // the shell overhead and beside him, dry tunnel through the middle.
-  // Inner arch is inside the hatch width, crown 2.12m over the treads,
-  // so head, handrails and nav are exactly as they were.
-  const TUN = { cx: 0.06, hw: 0.54, h: 2.0, zFoot: 3.18, zHead: 1.85 };
+  // ---------- the flat rectangular tunnel over the climb ----------
+  // Mike: big rectangle, thin see-through glass, flat panels. A squared
+  // straw mouth at each end, flat glass sides and a flat glass top
+  // following the stair slope, water and reef in the thin shell overhead
+  // and beside him, dry tunnel through the middle. Inner width 1.16m
+  // clears both handrails, flat top 2.12m over the treads.
+  const TUN = { cx: 0.06, hw: 0.58, h: 2.0, zFoot: 3.18, zHead: 1.85, shell: 0.14 };
   const stairY = (z: number) => 3.6 + ((3.0 - z) / (3.0 - 0.95)) * (7.18 - 3.6);
-  const archPoint = (angle: number, z: number, grow = 0) =>
-    new THREE.Vector3(
-      TUN.cx + (TUN.hw + grow) * Math.cos(angle),
-      Math.max(stairY(z), 3.6) + 0.12 + (TUN.h + grow) * Math.sin(angle),
-      z
-    );
+  const topY = (z: number) => Math.max(stairY(z), 3.6) + 0.12 + TUN.h;
+  const botY = (z: number) => Math.max(3.58, stairY(z) - 0.18);
+  // A point in the thin water shell: overhead, or down either flat side
+  const shellPoint = (zone: number, off: number, yFrac: number, z: number) =>
+    zone === 0
+      ? new THREE.Vector3(TUN.cx + off, topY(z) + TUN.shell / 2, z)
+      : new THREE.Vector3(
+          TUN.cx + (zone === 1 ? -1 : 1) * (TUN.hw + TUN.shell / 2),
+          botY(z) + 0.25 + yFrac * Math.max(0.2, topY(z) - botY(z) - 0.5),
+          z
+        );
   // Reef and coral in the shell, overhead and down both sides
   for (let i = 0; i < 90; i++) {
     const z = TUN.zHead + 0.08 + rand() * (TUN.zFoot - TUN.zHead - 0.16);
-    const angle = 0.15 + rand() * (Math.PI - 0.3);
-    const at = archPoint(angle, z, 0.1 + rand() * 0.1);
+    const at = shellPoint(i % 3, (rand() - 0.5) * 2 * (TUN.hw - 0.08), rand(), z);
     const color = tint(coralTints[Math.floor(rand() * coralTints.length)], 0.85 + rand() * 0.4);
     if (i % 3 === 0) {
-      const rock = new THREE.IcosahedronGeometry(0.07 + rand() * 0.1, 0);
+      const rock = new THREE.IcosahedronGeometry(0.05 + rand() * 0.05, 0);
       rock.scale(1, 0.75, 1);
       reef.add(place(rock, at.x, at.y, at.z), tint(rockTints[i % rockTints.length], 0.85 + rand() * 0.4));
     } else if (i % 3 === 1) {
-      const fan = new THREE.CircleGeometry(0.09 + rand() * 0.09, 9);
+      const fan = new THREE.CircleGeometry(0.07 + rand() * 0.07, 9);
       fan.scale(1, 1.25, 1);
       fan.rotateY(rand() * Math.PI);
       reef.add(place(fan, at.x, at.y, at.z), color);
     } else {
-      const mound = new THREE.SphereGeometry(0.055 + rand() * 0.04, 9, 7);
+      const mound = new THREE.SphereGeometry(0.04 + rand() * 0.03, 9, 7);
       reef.add(place(mound, at.x, at.y, at.z), color);
       for (let t = 0; t < 5; t++) {
         const tentacle = new THREE.ConeGeometry(0.01, 0.08, 5);
@@ -187,17 +196,17 @@ export function buildAquarium(): THREE.Group {
   // ---------- water, glass and the light bar ----------
   const water = new THREE.Mesh(
     new THREE.BoxGeometry(x1 - x0 - 0.02, waterY1 - waterY0, long - 0.04),
-    new THREE.MeshStandardMaterial({ color: 0x1478b8, transparent: true, opacity: 0.24, roughness: 0.15, depthWrite: false })
+    new THREE.MeshStandardMaterial({ color: 0x2a93cc, transparent: true, opacity: 0.12, roughness: 0.15, depthWrite: false })
   );
   water.position.set(cx, (waterY0 + waterY1) / 2, cz);
   water.renderOrder = 3;
   water.raycast = () => {};
   group.add(water);
   const glassMat = new THREE.MeshStandardMaterial({
-    color: 0xcfeef5,
+    color: 0xe8f8fc,
     transparent: true,
-    opacity: 0.13,
-    roughness: 0.05,
+    opacity: 0.06,
+    roughness: 0.03,
     metalness: 0.1,
     depthWrite: false,
     side: THREE.DoubleSide,
@@ -209,72 +218,114 @@ export function buildAquarium(): THREE.Group {
     pane.renderOrder = 4;
     group.add(pane);
   });
-  // The tunnel shell: inner acrylic, tinted water skin, outer acrylic.
-  // All depth-write-off and ordered above the tank glass, so sorting
-  // against the museum glass and pool stays clean.
-  const shellSurface = (grow: number, mat: THREE.Material, order: number) => {
-    const archSegs = 20;
-    const runSegs = 14;
-    const pos: number[] = [];
-    const nor: number[] = [];
-    const idx: number[] = [];
-    for (let j = 0; j <= runSegs; j++) {
-      const z = TUN.zHead + ((TUN.zFoot - TUN.zHead) * j) / runSegs;
-      for (let i = 0; i <= archSegs; i++) {
-        const angle = (i / archSegs) * Math.PI;
-        const p = archPoint(angle, z, grow);
-        pos.push(p.x, p.y, p.z);
-        nor.push(Math.cos(angle), Math.sin(angle), 0);
-      }
+  // Thin glass ends, and slim steel mullions dividing the long faces
+  // into flat rectangular panels
+  [z0 + 0.005, z1 - 0.005].forEach((z) => {
+    const pane = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0 - 0.04, waterY1 - waterY0), glassMat);
+    pane.position.set(cx, (waterY0 + waterY1) / 2, z);
+    pane.renderOrder = 4;
+    group.add(pane);
+  });
+  [x0, x1].forEach((x) => {
+    for (let i = 1; i < 4; i++) {
+      box(0.035, waterY1 - waterY0, 0.035, steel, x, (waterY0 + waterY1) / 2, z0 + (long * i) / 4);
     }
-    for (let j = 0; j < runSegs; j++) {
-      for (let i = 0; i < archSegs; i++) {
-        const a = j * (archSegs + 1) + i;
-        const b = a + archSegs + 1;
-        idx.push(a, b, a + 1, b, b + 1, a + 1);
-      }
-    }
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
-    geo.setIndex(idx);
-    const mesh = new THREE.Mesh(geo, mat);
-    mesh.renderOrder = order;
-    mesh.raycast = () => {};
-    group.add(mesh);
-    return mesh;
-  };
+  });
+  // The tunnel shell: flat thin glass sides and top, water skin between
+  // inner and outer panes. Depth-write-off, ordered above tank glass.
   const tunnelWater = new THREE.MeshStandardMaterial({
-    color: 0x1280c0,
+    color: 0x2a93cc,
     transparent: true,
-    opacity: 0.3,
+    opacity: 0.14,
     roughness: 0.15,
     depthWrite: false,
     side: THREE.DoubleSide,
   });
-  shellSurface(0.12, tunnelWater, 5);
-  shellSurface(0, glassMat, 6);
-  shellSurface(0.24, glassMat, 6);
-  // Steel entrance and exit rings — the straw mouth he walks through
-  [TUN.zFoot, TUN.zHead].forEach((z) => {
-    const points: THREE.Vector3[] = [];
-    for (let i = 0; i <= 20; i++) points.push(archPoint((i / 20) * Math.PI, z, 0.12));
-    const ring = new THREE.Mesh(
-      new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), 32, 0.045, 8),
-      steel
-    );
-    ring.castShadow = true;
-    group.add(ring);
-    // Feet where the arch lands either side of the steps
-    [0, Math.PI].forEach((angle) => {
-      const foot = archPoint(angle, z, 0.12);
-      box(0.16, 0.22, 0.16, darkSteel, foot.x, foot.y - 0.04, z);
+  const quadStrip = (
+    a: (z: number) => THREE.Vector3,
+    b: (z: number) => THREE.Vector3,
+    mat: THREE.Material,
+    order: number
+  ) => {
+    const segs = 14;
+    const pos: number[] = [];
+    const idx: number[] = [];
+    for (let j = 0; j <= segs; j++) {
+      const z = TUN.zHead + ((TUN.zFoot - TUN.zHead) * j) / segs;
+      const pa = a(z);
+      const pb = b(z);
+      pos.push(pa.x, pa.y, pa.z, pb.x, pb.y, pb.z);
+    }
+    for (let j = 0; j < segs; j++) {
+      const k = j * 2;
+      idx.push(k, k + 2, k + 1, k + 2, k + 3, k + 1);
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setIndex(idx);
+    geo.computeVertexNormals();
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.renderOrder = order;
+    mesh.raycast = () => {};
+    group.add(mesh);
+  };
+  [-1, 1].forEach((side) => {
+    // Flat side panes: inner glass, water skin, outer glass
+    [0, TUN.shell / 2, TUN.shell].forEach((grow, i) => {
+      const x = TUN.cx + side * (TUN.hw + grow);
+      quadStrip(
+        (z) => new THREE.Vector3(x, botY(z), z),
+        (z) => new THREE.Vector3(x, topY(z) + grow, z),
+        i === 1 ? tunnelWater : glassMat,
+        i === 1 ? 5 : 6
+      );
     });
   });
-
+  // Flat top panes following the slope
+  [0, TUN.shell / 2, TUN.shell].forEach((grow, i) => {
+    quadStrip(
+      (z) => new THREE.Vector3(TUN.cx - TUN.hw - grow, topY(z) + grow, z),
+      (z) => new THREE.Vector3(TUN.cx + TUN.hw + grow, topY(z) + grow, z),
+      i === 1 ? tunnelWater : glassMat,
+      i === 1 ? 5 : 6
+    );
+  });
+  // Squared steel corner rails running the slope, and square straw-mouth
+  // frames at the foot and head of the climb
+  const railBetween = (from: THREE.Vector3, to: THREE.Vector3, thick: number) => {
+    const geo = new THREE.BoxGeometry(thick, from.distanceTo(to), thick);
+    geo.rotateX(Math.atan2(to.z - from.z, to.y - from.y));
+    const mesh = new THREE.Mesh(geo, steel);
+    mesh.position.copy(from).add(to).multiplyScalar(0.5);
+    mesh.castShadow = true;
+    group.add(mesh);
+  };
+  [-1, 1].forEach((side) => {
+    const xo = TUN.cx + side * (TUN.hw + TUN.shell);
+    railBetween(
+      new THREE.Vector3(xo, topY(TUN.zFoot) + TUN.shell, TUN.zFoot),
+      new THREE.Vector3(xo, topY(TUN.zHead) + TUN.shell, TUN.zHead),
+      0.055
+    );
+    railBetween(
+      new THREE.Vector3(xo, botY(TUN.zFoot), TUN.zFoot),
+      new THREE.Vector3(xo, botY(TUN.zHead), TUN.zHead),
+      0.055
+    );
+  });
+  [TUN.zFoot, TUN.zHead].forEach((z) => {
+    const top = topY(z) + TUN.shell;
+    const bot = botY(z);
+    [-1, 1].forEach((side) => {
+      const x = TUN.cx + side * (TUN.hw + TUN.shell / 2);
+      box(0.08, top - bot, 0.08, steel, x, (top + bot) / 2, z);
+      box(0.18, 0.2, 0.18, darkSteel, x, bot + 0.02, z);
+    });
+    box(2 * TUN.hw + TUN.shell + 0.08, 0.08, 0.08, steel, TUN.cx, top - 0.02, z);
+  });
   // The light bar under the top trim, and its blue spill onto the steps
   const lightBar = new THREE.Mesh(
-    new THREE.BoxGeometry(0.16, 0.025, long - 0.2),
+    new THREE.BoxGeometry(0.5, 0.025, long - 0.2),
     new THREE.MeshBasicMaterial({ color: 0xbfeaff })
   );
   lightBar.position.set(cx, waterY1 + 0.03, cz);
@@ -319,7 +370,7 @@ export function buildAquarium(): THREE.Group {
   const fish: Fish[] = [];
   for (let i = 0; i < FISH; i++) {
     fish.push({
-      lane: cx + (i % 2 === 0 ? -0.135 : 0.135) + (rand() - 0.5) * 0.03,
+      lane: cx + (i % 2 === 0 ? -0.27 : 0.27) + (rand() - 0.5) * 0.03,
       y: waterY0 + 0.35 + rand() * (waterY1 - waterY0 - 0.7),
       z: z0 + 0.25 + rand() * (long - 0.5),
       speed: (0.14 + rand() * 0.22) * (rand() < 0.5 ? -1 : 1),
@@ -338,7 +389,9 @@ export function buildAquarium(): THREE.Group {
   const tunnelFish = Array.from({ length: TUNNEL_FISH }, (_, i) => {
     tunnelFishMesh.setColorAt(i, new THREE.Color(fishTints[(i + 3) % fishTints.length]));
     return {
-      angle: 0.35 + rand() * (Math.PI - 0.7),
+      zone: i % 3,
+      off: (rand() - 0.5) * 2 * (TUN.hw - 0.1),
+      yFrac: rand(),
       z: TUN.zHead + 0.15 + rand() * (TUN.zFoot - TUN.zHead - 0.3),
       speed: (0.1 + rand() * 0.16) * (rand() < 0.5 ? -1 : 1),
       phase: rand() * Math.PI * 2,
@@ -358,7 +411,7 @@ export function buildAquarium(): THREE.Group {
   bubbleMesh.frustumCulled = false;
   bubbleMesh.renderOrder = 3;
   const bubbles = Array.from({ length: BUBBLES }, (_, i) => ({
-    x: cx + (i % 3 === 0 ? -0.15 : i % 3 === 1 ? 0.15 : 0) + (rand() - 0.5) * 0.05,
+    x: cx + (i % 3 === 0 ? -0.3 : i % 3 === 1 ? 0.3 : 0) + (rand() - 0.5) * 0.05,
     z: z0 + 0.2 + rand() * (long - 0.4),
     y: waterY0 + rand() * (waterY1 - waterY0),
     speed: 0.22 + rand() * 0.3,
@@ -395,7 +448,7 @@ export function buildAquarium(): THREE.Group {
       f.z += f.speed * dt;
       if (f.z > TUN.zFoot - 0.14) f.speed = -Math.abs(f.speed);
       if (f.z < TUN.zHead + 0.14) f.speed = Math.abs(f.speed);
-      const at = archPoint(f.angle + Math.sin(t * 0.7 + f.phase) * 0.08, f.z, 0.12);
+      const at = shellPoint(f.zone, f.off + Math.sin(t * 0.7 + f.phase) * 0.05, f.yFrac, f.z);
       dummy.position.copy(at);
       dummy.rotation.set(0, (f.speed > 0 ? 0 : Math.PI) + Math.sin(t * 7 + f.phase) * 0.16, Math.sin(t * 2 + f.phase) * 0.1);
       dummy.scale.setScalar(f.size);
