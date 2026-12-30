@@ -157,8 +157,10 @@ import { isVillaAdOver, watchVillaAds } from '../services/villaAds';
 import type { VillaAd, VillaAdSpaceId } from '../room3d/adSpaces';
 import { watchBtcPrice, type BtcPrice } from '../services/btcPrice';
 import { CITY_PLACES } from '../room3d/city/places';
+import { IPOD_GLASS, VillaIpod } from './room/VillaIpod';
 import { StationList } from './music/StationList';
 import { StationSlot } from './music/StationPlayer';
+import { useIpodColor } from '../utils/ipodColors';
 import { CLUB_STATIONS, pauseStation, playStation, stationNow, stepStation, useStation } from '../services/stationPlayer';
 import type { DriveHudState } from '../room3d/types';
 import { fetchBiggsPosts } from '../services/biggsPosts';
@@ -274,11 +276,14 @@ export interface BiggsRoom3DModalProps {
   /** W Club Social, shown on Biggs's phone. `onSocialOpenChange` lets the app load its live data. */
   renderSocialApp?: () => React.ReactNode;
   onSocialOpenChange?: (open: boolean) => void;
+  onOpenIpodWidget?: (mode: 'ipod' | 'radio') => void;
   /** How many times the site's been visited, live. Left out until it's known */
   siteVisits?: number;
+  onSyncAudioMode?: (mode: 'ipod' | 'radio') => void;
   onRoomAudioActiveChange?: (active: boolean) => void;
   /** Dress up, a booking or a page is open over the villa, down to the bottom of the screen */
   onFullPanelChange?: (open: boolean) => void;
+  isIpodWidgetExpanded?: boolean;
   memberHandle?: string;
   memberDisplayName?: string;
   profileWinsCount?: number;
@@ -400,9 +405,12 @@ export function BiggsRoom3DModal({
   onPrefillBooking,
   renderSocialApp,
   onSocialOpenChange,
+  onOpenIpodWidget,
   siteVisits,
+  onSyncAudioMode,
   onRoomAudioActiveChange,
   onFullPanelChange,
+  isIpodWidgetExpanded = false,
   memberHandle,
   memberDisplayName,
   profileWinsCount = 0,
@@ -410,8 +418,14 @@ export function BiggsRoom3DModal({
   const mountRef = useRef<HTMLDivElement | null>(null);
   const controllerRef = useRef<VillaSceneController | null>(null);
   const overheadBadgeRef = useRef<HTMLDivElement | null>(null);
+  /** The iPod's screen and wheel, kept on the one in his hand */
+  const ipodRef = useRef<HTMLDivElement | null>(null);
   const audioRef = useRef<VillaAudioControllerProps | undefined>(audio);
   audioRef.current = audio;
+  const onOpenIpodWidgetRef = useRef<((mode: 'ipod' | 'radio') => void) | undefined>(onOpenIpodWidget);
+  onOpenIpodWidgetRef.current = onOpenIpodWidget;
+  const onSyncAudioModeRef = useRef<((mode: 'ipod' | 'radio') => void) | undefined>(onSyncAudioMode);
+  onSyncAudioModeRef.current = onSyncAudioMode;
   const [activeAudioDevice, setActiveAudioDevice] = useState<VillaAudioDeviceMode | null>(null);
   const [carRadioOpen, setCarRadioOpen] = useState(false);
   const [gpsOpen, setGpsOpen] = useState(false);
@@ -431,6 +445,10 @@ export function BiggsRoom3DModal({
       onRoomAudioActiveChange?.(false);
     };
   }, [activeAudioDevice, onRoomAudioActiveChange]);
+
+  useEffect(() => {
+    controllerRef.current?.setAudioWidgetOpen?.(isIpodWidgetExpanded);
+  }, [isIpodWidgetExpanded]);
 
   /** A job being worked, on the runway out back; `run` changes on "Again" to start the mini-game over */
   const [showtime, setShowtime] = useState<{ job: CareerJob; run: number; fit: JobFit } | null>(null);
@@ -1545,19 +1563,25 @@ export function BiggsRoom3DModal({
         setSocialDevice('pc');
         setSocialBooting(false);
       },
-      onOpenAudioDevice: () => {
+      onOpenAudioDevice: (device) => {
         onTriggerHaptic?.(10);
-        playIpodSound('radioPowerUp', { enabled: true });
+        playIpodSound(device === 'radio' ? 'radioPowerUp' : 'select', { enabled: true });
         setBagDrawerOpen(false);
         setCareerTab(null);
         setLookbookOpen(false);
         setClothingHudActive(false);
-        setActiveAudioDevice('radio');
+        setActiveAudioDevice(device);
+        // Sync widget mode quietly & keep the full widget collapsed so Biggs interacting with the 3D iPod/Radio stays completely unobstructed
+        onSyncAudioModeRef.current?.(device);
         const liveAudio = audioRef.current;
         if (liveAudio && !liveAudio.isPlaying && !stationNow().station) {
           liveAudio.onTogglePlay();
         }
-        pushToast('Biggs is tuning WCLUB 717 FM Radio');
+        pushToast(
+          device === 'radio'
+            ? 'Biggs is tuning WCLUB 717 FM Radio'
+            : 'Turn the wheel with your thumb, or tap the screen'
+        );
       },
       onPlayerOverheadUpdate: (anchor: PlayerOverheadScreenAnchor) => {
         const el = overheadBadgeRef.current;
@@ -1570,6 +1594,12 @@ export function BiggsRoom3DModal({
         el.style.transform = `translate3d(${anchor.x.toFixed(1)}px, ${anchor.y.toFixed(1)}px, 0)`;
         el.style.opacity = '1';
         el.style.pointerEvents = 'auto';
+      },
+      onIpodPlace: (at) => {
+        const el = ipodRef.current;
+        if (!el) return;
+        el.style.visibility = at ? 'visible' : 'hidden';
+        if (at) el.style.transform = `translate3d(${at.x.toFixed(1)}px, ${at.y.toFixed(1)}px, 0) scale(${(at.width / IPOD_GLASS.w).toFixed(4)})`;
       },
       onContextLostChange: (lost: boolean) => {
         if (controllerRef.current === ctrl) setWebglUnavailable(lost);
@@ -1593,6 +1623,7 @@ export function BiggsRoom3DModal({
       ctrl.setShowroomCatalog(lockerJerseySpecsRef.current);
     }
     ctrl.setVisits(siteVisitsRef.current ?? null);
+    ctrl.setIpodColor(ipodThemeRef.current);
     ctrl.setRuntimeSync(houseSyncRef.current);
     let feedsActive = true;
     let stopSchedule: (() => void) | null = null;
@@ -1669,6 +1700,14 @@ export function BiggsRoom3DModal({
   useEffect(() => {
     controllerRef.current?.setRuntimeSync(houseSync);
   }, [houseSync]);
+
+  // His iPods are the colour of the one on the site
+  const ipodTheme = useIpodColor();
+  const ipodThemeRef = useRef(ipodTheme);
+  ipodThemeRef.current = ipodTheme;
+  useEffect(() => {
+    controllerRef.current?.setIpodColor(ipodTheme);
+  }, [ipodTheme]);
 
   // One thing with sound at a time. An iPhone stops whichever was first, and the two would keep stopping each other
   const musicOn = houseSync.isPlayingMusic;
@@ -1888,6 +1927,8 @@ export function BiggsRoom3DModal({
     } else if (id === 'globe') {
       setActivityMode('window');
       villa?.goToGlobe();
+    } else if (id === 'ipod') {
+      villa?.playMusic();
     } else if (id === 'radio') {
       villa?.playRadio();
     } else if (id === 'smooth') {
@@ -2485,7 +2526,7 @@ export function BiggsRoom3DModal({
             cutaway={cutaway}
             bagCount={bagCount}
             bagDrawerOpen={bagDrawerOpen}
-            hudHidden={hudHidden}
+            hudHidden={hudHidden || activeAudioDevice === 'ipod'}
             careerLevel={careerProgress.level}
             careerTierId={careerTier.id}
             careerXpPct={careerXpPct}
@@ -2522,10 +2563,16 @@ export function BiggsRoom3DModal({
           className={`pointer-events-none fixed left-1/2 -translate-x-1/2 z-20 px-4 w-max max-w-[90vw] transition-transform ${
             bagDrawerOpen
               ? 'bottom-[280px] md:bottom-[260px]'
-              : activeAudioDevice === 'radio'
-              ? 'bottom-[260px] md:bottom-[240px]'
+              : activeAudioDevice && !onOpenIpodWidget
+              ? 'bottom-[250px] md:bottom-[230px]'
               : isClothingHudVisible
               ? 'bottom-[200px] md:bottom-[142px]'
+              : activeAudioDevice === 'radio' && station
+              ? 'bottom-[250px]'
+              : activeAudioDevice && station
+              ? 'bottom-[176px]'
+              : activeAudioDevice
+              ? 'bottom-[152px] md:bottom-[104px]'
               : joystickShown
               ? 'bottom-[152px] md:bottom-20'
               : 'bottom-[108px] md:bottom-20'
@@ -2590,14 +2637,14 @@ export function BiggsRoom3DModal({
         </button>
       )}
 
-      {/* BOTTOM FLOATING DOCK — CONTEXTUAL RADIO DECK, SINGLE-PIECE HUD, BAG, OR MINIMAL POV/CAMERA */}
+      {/* BOTTOM FLOATING DOCK — CONTEXTUAL AUDIO DECK, SINGLE-PIECE HUD, BAG, OR MINIMAL POV/CAMERA */}
       <div
         className={`pointer-events-none fixed ${
-          activeAudioDevice ? 'bottom-3 md:bottom-5' : 'bottom-3 md:bottom-4'
+          activeAudioDevice && !isIpodWidgetExpanded ? 'bottom-3 md:bottom-5' : 'bottom-3 md:bottom-4'
         } left-0 right-0 z-20 ${closet || showtime ? 'hidden' : 'flex'} flex-col items-center gap-1.5 px-2 sm:px-4 pb-[env(safe-area-inset-bottom,0px)]`}
       >
-        {activeAudioDevice === 'radio' && (
-          <div className="pointer-events-auto w-full max-w-[420px] rounded-2xl bg-[#0C3A3D] py-2 shadow-[0_8px_24px_rgba(0,0,0,0.28)]">
+        {activeAudioDevice === 'radio' && !isIpodWidgetExpanded && (
+          <div className="pointer-events-auto w-full max-w-md rounded-2xl bg-[#0C3A3D] py-2 shadow-[0_8px_24px_rgba(0,0,0,0.28)]">
             <StationSlot className="px-2 pb-2" />
             <StationList
               className="px-2"
@@ -2609,9 +2656,106 @@ export function BiggsRoom3DModal({
             />
           </div>
         )}
-        {quickBooking ? null : activeAudioDevice === 'radio' && audio ? (
+        {activeAudioDevice === 'ipod' && !isIpodWidgetExpanded && <StationSlot className="pointer-events-auto w-[min(94vw,348px)] rounded-2xl bg-[#0C3A3D] p-1.5 shadow-[0_8px_24px_rgba(0,0,0,0.28)]" />}
+        {activeAudioDevice && onOpenIpodWidget && !isIpodWidgetExpanded && (
+          <div
+            className={`pointer-events-auto flex items-center gap-1 sm:gap-1.5 border rounded-full pl-2.5 pr-1.5 py-1 shadow-[0_8px_24px_rgba(0,0,0,0.22)] max-w-[96vw] ${glassSurface}`}
+          >
+            <Music2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+            {activeAudioDevice !== 'ipod' && (
+            <div className="min-w-0 max-w-[104px] sm:max-w-[155px] leading-tight pr-0.5">
+              <div className="text-[11px] font-bold truncate">
+                {station?.name || audio?.trackTitle || (activeAudioDevice === 'radio' ? 'WCLUB 717 FM' : 'Classic iPod')}
+              </div>
+              <div className={`text-[9.5px] font-semibold truncate ${subText}`}>
+                {activeAudioDevice === 'radio' ? 'Tuning Radio' : 'Holding iPod'}
+              </div>
+            </div>
+            )}
+            {audio && activeAudioDevice === 'radio' && !station && (
+              <div className="flex items-center gap-0.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    onTriggerHaptic?.(6);
+                    playIpodSound(activeAudioDevice === 'radio' ? 'radioStatic' : 'click', { enabled: true });
+                    audio.onPrevTrack();
+                    controllerRef.current?.triggerAudioGesture?.(
+                      activeAudioDevice === 'radio' ? 'tune' : 'scroll'
+                    );
+                  }}
+                  aria-label="Previous track"
+                  className={`w-11 h-11 rounded-full flex items-center justify-center cursor-pointer active:scale-95 transition-transform ${pillIdle}`}
+                >
+                  <SkipBack className="w-3.5 h-3.5 fill-current" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onTriggerHaptic?.(8);
+                    playIpodSound('select', { enabled: true });
+                    audio.onTogglePlay();
+                    controllerRef.current?.triggerAudioGesture?.('press');
+                  }}
+                  aria-label={audio.isPlaying ? 'Pause music' : 'Play music'}
+                  className="w-11 h-11 rounded-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 flex items-center justify-center cursor-pointer active:scale-95 transition-transform shrink-0"
+                >
+                  {audio.isPlaying ? (
+                    <Pause className="w-3.5 h-3.5 fill-current" />
+                  ) : (
+                    <Play className="w-3.5 h-3.5 fill-current ml-0.5" />
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onTriggerHaptic?.(6);
+                    playIpodSound(activeAudioDevice === 'radio' ? 'radioStatic' : 'click', { enabled: true });
+                    audio.onNextTrack();
+                    controllerRef.current?.triggerAudioGesture?.(
+                      activeAudioDevice === 'radio' ? 'tune' : 'scroll'
+                    );
+                  }}
+                  aria-label="Next track"
+                  className={`w-11 h-11 rounded-full flex items-center justify-center cursor-pointer active:scale-95 transition-transform ${pillIdle}`}
+                >
+                  <SkipForward className="w-3.5 h-3.5 fill-current" />
+                </button>
+              </div>
+            )}
+            {activeAudioDevice !== 'ipod' && (
+            <button
+              type="button"
+              onClick={() => {
+                onTriggerHaptic?.(8);
+                onOpenIpodWidget(activeAudioDevice);
+              }}
+              className={`min-h-[44px] px-3.5 rounded-full text-[13px] font-bold cursor-pointer transition-colors whitespace-nowrap shrink-0 ${pillIdle}`}
+            >
+              Full player
+            </button>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                onTriggerHaptic?.(8);
+                setActiveAudioDevice(null);
+                controllerRef.current?.setAudioInteraction?.(null);
+              }}
+              className="min-h-[44px] px-4 rounded-full text-[13px] font-bold cursor-pointer whitespace-nowrap shrink-0 bg-[#0C3A3D] hover:bg-[#114a4e] text-white"
+            >
+              {activeAudioDevice === 'radio' ? 'Done' : 'Put it down'}
+            </button>
+          </div>
+        )}
+        {quickBooking ? null : activeAudioDevice && audio && !onOpenIpodWidget ? (
           <VillaAudioDeck
             {...audio}
+            mode={activeAudioDevice}
+            onSwitchMode={(next) => {
+              setActiveAudioDevice(next);
+              controllerRef.current?.setAudioInteraction?.(next);
+            }}
             onClose={() => {
               setActiveAudioDevice(null);
               controllerRef.current?.setAudioInteraction?.(null);
@@ -2884,7 +3028,7 @@ export function BiggsRoom3DModal({
               controllerRef.current?.putAwayBookingFolder();
             }}
           />
-        ) : !hudHidden && cityAt === null ? (
+        ) : !hudHidden && activeAudioDevice !== 'ipod' && cityAt === null ? (
           /* Zone-Grouped Room Navigator + Clean Single-Row POV Dock */
           <>
             {snapshot.studioSet && !placesOpen && (
@@ -3297,13 +3441,23 @@ export function BiggsRoom3DModal({
             ...(renderDayNote ? [] : (['calendar', 'map'] as const)),
             ...(renderPage ? [] : (['bio', 'newsletter'] as const)),
             ...(renderDressUp ? [] : (['closet'] as const)),
-            ...(audio ? [] : (['radio'] as const)),
+            ...(audio ? [] : (['radio', 'ipod'] as const)),
           ]}
           onPick={handleHouseMenu}
           onClose={() => {
             onTriggerHaptic?.(6);
             setHouseMenuOpen(false);
           }}
+        />
+      )}
+
+      {/* THE IPOD — its own screen and click wheel, on the one in his hand */}
+      {activeAudioDevice === 'ipod' && audio && !isIpodWidgetExpanded && !isPanelOpen && (
+        <VillaIpod
+          audio={audio}
+          placeRef={ipodRef}
+          onGesture={(kind) => controllerRef.current?.triggerAudioGesture?.(kind)}
+          onTriggerHaptic={onTriggerHaptic}
         />
       )}
 

@@ -891,7 +891,7 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   standIn('showroom', ...workTable.children);
   group.add(workTable);
 
-  // Interactive 3D WCLUB 717 Boombox FM Radio
+  // Interactive 3D WCLUB 717 Boombox FM Radio & Classic Click-Wheel iPod Docks
   const audioProps = buildVillaAudioProps();
 
   // 1F Showroom Worktable (left side): Hero WCLUB Boombox Radio (grounded flush on tabletop y = 0.88)
@@ -900,6 +900,20 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   audioProps.radioGroup.userData.navPassable = true;
   tagInteractable(audioProps.radioGroup, { action: 'radio', label: 'WCLUB 717 Studio Radio' }, interactables);
   group.add(audioProps.radioGroup);
+
+  // 1F Showroom Worktable (right side): Classic Click-Wheel iPod on Brushed-Gold Speaker Dock
+  audioProps.ipodShowroomGroup.position.set(4.56, 0.88, -0.40);
+  audioProps.ipodShowroomGroup.rotation.y = -0.34;
+  audioProps.ipodShowroomGroup.userData.navPassable = true;
+  tagInteractable(audioProps.ipodShowroomGroup, { action: 'ipod', label: 'Biggs Classic iPod' }, interactables);
+  group.add(audioProps.ipodShowroomGroup);
+
+  // 2F Executive Studio Desk (left front): Classic Click-Wheel iPod on Dock (grounded at desk y = 4.378)
+  audioProps.ipodStudioGroup.position.set(3.87, 4.378, 1.54);
+  audioProps.ipodStudioGroup.rotation.y = Math.PI - 0.32;
+  audioProps.ipodStudioGroup.userData.navPassable = true;
+  tagInteractable(audioProps.ipodStudioGroup, { action: 'ipod', label: 'Studio Classic iPod' }, interactables);
+  group.add(audioProps.ipodStudioGroup);
 
   // Plush Round Navy Velvet Accent Armchair with Gold Ring Base (front-right showroom lounge corner)
   const velvetChair = new THREE.Group();
@@ -1444,10 +1458,10 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   );
   group.add(bioWall.group);
 
-  // His Live Calendar and tour map, on the open east wall of his loft beside his desk (reachable on foot)
+  // His Live Calendar and tour map, on the big wall across the stairs
   const scheduleWall = buildScheduleWall(mullionMat);
   scheduleWall.group.position.set(SCHEDULE_WALL.x, SCHEDULE_WALL.y, SCHEDULE_WALL.z);
-  scheduleWall.group.rotation.y = -Math.PI / 2;
+  scheduleWall.group.rotation.y = Math.PI / 2;
   scheduleWall.group.userData.navPassable = true;
   tagInteractable(scheduleWall.calendar, { action: 'schedule', label: 'Live Calendar', to: 'calendar' }, interactables);
   tagInteractable(scheduleWall.map, { action: 'schedule', label: 'Tour Map', to: 'map' }, interactables);

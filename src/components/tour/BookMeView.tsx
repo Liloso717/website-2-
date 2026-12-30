@@ -13,6 +13,7 @@ import { CrumpleReceipt, type CrumpleReceiptData } from '../CrumpleReceipt';
 import type { BookingSubView } from './types';
 import { BOOK_ME_GROUPS, BOOK_ME_PRESETS } from './bookingPresets';
 import { CrinkledNotebookScrap, WoodWritingDesk } from './PaperDecor';
+import { AdvertiseSection } from './AdvertiseSection';
 
 function parseBudgetNumber(raw: string): number {
   const cleaned = raw.replace(/[^0-9.]/g, '');
@@ -649,6 +650,7 @@ export function BookMeView({
           </button>
         </div>
       </form>
+      <AdvertiseSection />
     </WoodWritingDesk>
   );
 }

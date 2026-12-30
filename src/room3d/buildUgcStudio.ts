@@ -539,64 +539,47 @@ export function buildUgcStudio(mats: StudioMaterials, reel: VideoReelHandle): Ug
   soft(0.1, 1.9, 0.045, 0.02, mats.gold, 0, 0.95, 0, spoon);
   add(new THREE.SphereGeometry(0.13, 24, 16), mats.gold, 0, 1.95, 0, spoon).scale.set(1, 1.5, 0.24);
 
-  // Museum-to-diveboard skybridge walkway: connects straight out of the museum doorway (z = 1.0)
-  // onto the high dive board so Biggs can sprint out and dive head-first into the cereal pit
+  // The high dive: a steel tower up against the museum's window, with a ladder on the room side
   const tower = pit;
-  const walkY = 3.6;
-  const deckY = walkY - 0.04;
-  const walkZ0 = 0.98;
-  const walkZ1 = DIVE.z + 0.28;
-  const walkLen = walkZ1 - walkZ0;
-  const walkMidZ = (walkZ0 + walkZ1) / 2;
-  const [tx0, tx1] = [DIVE.x - 0.54, DIVE.x + 0.54];
-  const strut = (a: [number, number, number], b: [number, number, number], r = 0.018, mat: THREE.Material = mats.black) => {
+  const deckY = DIVE.y - 0.04;
+  const [tx0, tx1, tz0, tz1] = [DIVE.x - 0.5, DIVE.x + 0.5, DIVE.z - 0.55, DIVE.z + 0.45];
+  [tx0, tx1].forEach((x) =>
+    [tz0, tz1].forEach((z) => add(new THREE.CylinderGeometry(0.045, 0.045, deckY - FLOOR, 12), mats.black, x, (deckY + FLOOR) / 2, z, tower))
+  );
+  // Cross braces
+  const strut = (a: [number, number, number], b: [number, number, number], r = 0.018) => {
     const from = new THREE.Vector3(...a);
     const to = new THREE.Vector3(...b);
-    const mesh = add(new THREE.CylinderGeometry(r, r, from.distanceTo(to), 8), mat, 0, 0, 0, tower);
+    const mesh = add(new THREE.CylinderGeometry(r, r, from.distanceTo(to), 8), mats.black, 0, 0, 0, tower);
     mesh.position.copy(from).add(to).multiplyScalar(0.5);
     mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), to.sub(from).normalize());
   };
-  // Clean steel support columns & structural cross-bracing under the walkway deck
-  [tx0 + 0.06, tx1 - 0.06].forEach((x) =>
-    [walkZ0 + 0.22, walkZ1 - 0.14].forEach((z) =>
-      add(new THREE.CylinderGeometry(0.045, 0.045, deckY - FLOOR, 12), mats.black, x, (deckY + FLOOR) / 2, z, tower)
-    )
-  );
   const level = (deckY - FLOOR) / 3;
   for (let i = 0; i < 3; i++) {
     const [y0, y1] = [FLOOR + i * level, FLOOR + (i + 1) * level];
-    strut([tx0 + 0.06, y0, walkZ0 + 0.22], [tx0 + 0.06, y1, walkZ1 - 0.14]);
-    strut([tx0 + 0.06, y0, walkZ1 - 0.14], [tx0 + 0.06, y1, walkZ0 + 0.22]);
-    strut([tx1 - 0.06, y0, walkZ0 + 0.22], [tx1 - 0.06, y1, walkZ1 - 0.14]);
-    strut([tx1 - 0.06, y0, walkZ1 - 0.14], [tx1 - 0.06, y1, walkZ0 + 0.22]);
+    strut([tx0, y0, tz0], [tx0, y1, tz1]);
+    strut([tx0, y0, tz1], [tx0, y1, tz0]);
+    strut([tx0, y0, tz0], [tx1, y1, tz0]);
+    strut([tx1, y0, tz0], [tx0, y1, tz0]);
   }
-  // Walkway deck slab + teal runway strip + brushed-gold architectural edge rails
-  soft(1.12, 0.08, walkLen, 0.02, white, DIVE.x, deckY, walkMidZ, tower);
-  box(0.54, 0.008, walkLen - 0.08, teal, DIVE.x, walkY + 0.004, walkMidZ, tower);
-  [tx0 + 0.03, tx1 - 0.03].forEach((rx) => {
-    box(0.04, 0.016, walkLen, mats.gold, rx, walkY + 0.008, walkMidZ, tower);
-    // Side safety rails + slim glass balustrade along both sides of the running walkway
-    [0.52, 0.96].forEach((up, idx) =>
-      strut([rx, walkY + up, walkZ0 + 0.04], [rx, walkY + up, walkZ1 - 0.04], idx === 1 ? 0.024 : 0.016, idx === 1 ? mats.gold : mats.black)
-    );
-    [walkZ0 + 0.06, walkMidZ, walkZ1 - 0.06].forEach((rz) =>
-      strut([rx, walkY, rz], [rx, walkY + 0.96, rz], 0.022, mats.black)
-    );
-    const sideGlass = add(new THREE.PlaneGeometry(walkLen - 0.12, 0.88), mats.glass, rx, walkY + 0.48, walkMidZ, tower);
-    sideGlass.rotation.y = Math.PI / 2;
+  soft(1.12, 0.07, 1.12, 0.02, white, DIVE.x, deckY, DIVE.z - 0.05, tower);
+  [0.5, 0.95].forEach((up) => {
+    strut([tx0, DIVE.y + up, tz0], [tx1, DIVE.y + up, tz0], 0.02);
+    [tx0, tx1].forEach((x) => strut([x, DIVE.y + up, x === tx1 ? tz0 + 0.62 : tz0], [x, DIVE.y + up, tz1], 0.02));
   });
-  // Subtle warm LED strip recessed along the underside of the walkway edges
-  [tx0 + 0.05, tx1 - 0.05].forEach((rx) => box(0.022, 0.016, walkLen - 0.1, mats.glow, rx, deckY - 0.045, walkMidZ, tower));
-
-  // Springboard extending straight out from the end of the museum walkway over the giant cereal bowl
+  [[tx0, tz0], [tx1, tz0], [tx0, tz1], [tx1, tz1]].forEach(([x, z]) => strut([x, DIVE.y, z], [x, DIVE.y + 0.95, z], 0.024));
+  // The ladder
+  const ladderX = tx1 + 0.1;
+  const ladderZ = tz0 + 0.31;
+  [ladderZ - 0.22, ladderZ + 0.22].forEach((z) => add(new THREE.CylinderGeometry(0.022, 0.022, DIVE.y + 0.85, 10), mats.chrome, ladderX, FLOOR + (DIVE.y + 0.85) / 2, z, tower));
+  for (let y = FLOOR + 0.28; y < DIVE.y; y += 0.29) box(0.035, 0.03, 0.44, mats.chrome, ladderX, y, ladderZ, tower);
   const board = new THREE.Group();
   board.position.set(DIVE.x, DIVE.y, DIVE.z);
   pit.add(board);
   moving.push(board);
-  const plank = DIVE.tip - DIVE.z + 0.08;
-  soft(0.52, 0.055, plank, 0.018, teal, 0, 0, plank / 2, board);
-  box(0.4, 0.008, plank * 0.86, white, 0, 0.03, plank * 0.52, board);
-  box(0.48, 0.012, 0.14, mats.gold, 0, 0.032, plank - 0.1, board);
+  const plank = DIVE.tip - DIVE.z + 0.05;
+  soft(0.46, 0.055, plank, 0.018, teal, 0, 0, plank / 2, board);
+  box(0.36, 0.006, plank * 0.8, white, 0, 0.03, plank * 0.55, board);
 
   // =========================================================
   // GYM: the giant wall mirror, a treadmill and a dumbbell bigger than he is wide
