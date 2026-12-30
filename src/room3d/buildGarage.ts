@@ -251,22 +251,38 @@ export function buildGarage(mats: GarageMaterials, walls: THREE.Group): GarageHa
   paintMural();
   void siteFonts().then(paintMural);
   // Lit like a wall, not like a screen
-  const muralPaint = new THREE.MeshStandardMaterial({ map: mural.material.map, roughness: 0.9, emissive: 0xffffff, emissiveMap: mural.material.map, emissiveIntensity: 0.38 });
+  const muralPaint = new THREE.MeshStandardMaterial({
+    map: mural.material.map,
+    roughness: 0.9,
+    emissive: 0xffffff,
+    emissiveMap: mural.material.map,
+    emissiveIntensity: 0.55,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+    polygonOffsetUnits: -2,
+  });
   muralPaint.addEventListener('dispose', () => mural.material.dispose());
   const shape = MURAL.w / MURAL.h;
-  const overDoor = top - GARAGE_DOOR.top - 0.12;
-  const alongSide = Math.min((z1 - z0 + 0.3) / shape, top - 0.3);
+  // Outside copies trimmed to the walls they sit on (they used to spill past
+  // the corners) and stood 35mm proud of the concrete so they can't z-fight
+  // or flicker at a grazing phone angle
+  const overDoor = Math.min(top - GARAGE_DOOR.top - 0.2, (x1 - x0 - 0.2) / shape);
+  const alongSide = Math.min((z1 - z0 - 0.2) / shape, top - 0.5);
   const outsideMural = quads(muralPaint, [
-    { width: overDoor * shape, height: overDoor, at: new THREE.Matrix4().makeTranslation((x0 + x1) / 2 - 0.06, GARAGE_DOOR.top + 0.04 + overDoor / 2, z1 + 0.125) },
-    { width: alongSide * shape, height: alongSide, at: new THREE.Matrix4().makeRotationY(-Math.PI / 2).setPosition(x0 - 0.245, top - 0.12 - alongSide / 2, midZ) },
+    { width: overDoor * shape, height: overDoor, at: new THREE.Matrix4().makeTranslation(midX, GARAGE_DOOR.top + 0.1 + overDoor / 2, z1 + 0.155) },
+    { width: alongSide * shape, height: alongSide, at: new THREE.Matrix4().makeRotationY(-Math.PI / 2).setPosition(x0 - 0.275, top - 0.25 - alongSide / 2, midZ) },
   ]);
   outsideMural.name = 'THE WORLD IS YOURS mural (outside)';
   outsideMural.frustumCulled = false;
+  outsideMural.renderOrder = 1;
+  outsideMural.userData.navPassable = true;
   walls.add(outsideMural);
   // Same mural inside, big on the west brick wall, in the room group (not
-  // the cutaway walls) so it shows from inside the garage at phone size
+  // the cutaway walls) so it shows from inside the garage at phone size.
+  // Raised so the whole bottom line clears the tool board over the bench
+  // (board top y2.56; "YOURS" now sits at y2.59–3.60) and the truck roof.
   const insideMural = quads(muralPaint, [
-    { width: 6.2, height: 6.2 / shape, at: new THREE.Matrix4().makeRotationY(Math.PI / 2).setPosition(x0 + 0.045, 3.35, midZ + 0.4) },
+    { width: 6.2, height: 6.2 / shape, at: new THREE.Matrix4().makeRotationY(Math.PI / 2).setPosition(x0 + 0.055, 4.25, midZ + 0.4) },
   ]);
   insideMural.name = 'THE WORLD IS YOURS mural (inside garage)';
   insideMural.frustumCulled = false;
