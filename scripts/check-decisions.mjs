@@ -78,16 +78,17 @@ present('src/room3d/createVillaScene.ts', /calendar: scheduleStop\(/, '3D calend
 present('src/room3d/createVillaScene.ts', /map: scheduleStop\(/, '3D tour-map stop stays');
 present('src/components/LiveCalendarModal.tsx', /WorldBookingMap/, 'Tour map stays on the live calendar');
 
-// Two connected rectangle fish tanks in the divider wall (Mike: museum
-// wall tank + another tank for Biggs's wall, and they connect) — no tank
-// anywhere else: not stairs, globe, closet, ceiling or calendar wall.
+// One big fishtank filling inside Mike's red line in the divider wall
+// (full span between the doorways, floor to top line; museum + Biggs
+// halves one open volume, arched top under the stairs) — no tank
+// anywhere else: not globe, closet, ceiling or calendar wall.
 {
   const calls = files.filter((f) => /buildAquarium\(\)/.test(f.text) && !f.path.endsWith('buildAquarium.ts'));
-  check(calls.length === 1, `Exactly one aquarium build (both connected tanks) — call sites: ${calls.map((f) => f.path).join(', ') || 'none'}`);
+  check(calls.length === 1, `Exactly one aquarium build (one big tank) — call sites: ${calls.map((f) => f.path).join(', ') || 'none'}`);
   const aquarium = files.find((f) => f.path === 'src/room3d/buildAquarium.ts');
   check(
-    !!aquarium && /MUSEUM_TANK/.test(aquarium.text) && /BIGGS_TANK/.test(aquarium.text) && /BOTTOM_CHANNEL/.test(aquarium.text) && /STAIR_ARCH/.test(aquarium.text),
-    'Museum tank + Biggs tank + bottom connection + arched top under stairs all present'
+    !!aquarium && /BIG_TANK/.test(aquarium.text) && /MUSEUM_TANK/.test(aquarium.text) && /BIGGS_TANK/.test(aquarium.text) && /STAIR_ARCH/.test(aquarium.text) && /STAIR_SURROUND/.test(aquarium.text),
+    'One big red-line tank + museum/Biggs halves + arched top + stair surround all present'
   );
   check(
     !!aquarium && ['tiger', 'lion', 'puffer', 'stingray', 'oscar', 'clown'].every((sp) => aquarium.text.includes(`'${sp}'`)),

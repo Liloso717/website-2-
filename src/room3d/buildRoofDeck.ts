@@ -24,7 +24,7 @@ export interface RoofDeckHandle {
   bar: THREE.Object3D;
   /** The whole see-through rooftop floor (no tank up here) */
   pond: THREE.Group;
-  /** The two connected rectangle fish tanks in the divider wall */
+  /** The one big fishtank filling inside the red line, divider wall */
   aquariums: { museum: THREE.Group; biggs: THREE.Group };
   /** The cushion on the front edge */
   ledge: THREE.Object3D;
@@ -226,7 +226,7 @@ export function buildRoofDeck(): RoofDeckHandle {
   const climbMesh = new THREE.Mesh(climb.build(), paint);
   climbMesh.castShadow = climbMesh.receiveShadow = true;
   steps.add(climbMesh);
-  // The two connected rectangle fish tanks, built into the divider wall
+  // The one big fishtank filling inside Mike's red line, divider wall
   const aquariums = buildAquarium();
   steps.add(aquariums.museum, aquariums.biggs);
 

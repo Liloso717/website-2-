@@ -6,41 +6,43 @@
 import * as THREE from 'three';
 import { Joiner, place, seeded, tint } from '../squads/shapes';
 import { createEpoxyFloorBacking, createEpoxyTigerWall } from './marble';
+import { TAP_ONLY_LAYER } from './staticBatch';
 
 /**
- * Mike's two connected rectangle fish tanks, both built into the divider
- * wall between the museum and Biggs's room:
+ * Mike's fishtank, built into the divider wall between the museum and
+ * Biggs's room. He drew a red line in the house Marker across the top
+ * of the two old rectangle tanks and down the right side to the floor
+ * and said "Make the fishtank fill inside the red line" — so it is now
+ * ONE big rectangle filling that outline: the full divider-wall span
+ * between the two museum doorways (back doorway to landing doorway,
+ * both kept open and clear), from the loft floor up to the red top
+ * line just under the ceiling. Frameless clear teal, no surround bands
+ * narrowing the doorways. The museum half (south, beside the roof
+ * stairs) and Biggs's half (north, on his marked wall) are one open
+ * volume now — the pier between the old rectangles is gone, fish swim
+ * the whole filled area and along the bottom between the halves.
+ * Not above the globe, not in his closet or ceiling, nowhere near the
+ * calendar/tour map.
  *
- *  1. The museum tank — the big rectangle in the museum wall closest to
- *     the stairs and both doorways, south of the museum video screens and
- *     north of the landing doorway, beside the roof stairs.
- *  2. Biggs's tank — another rectangle in the marked divider-wall
- *     segment north of the museum tank, between it and the back museum
- *     doorway (Mike's photo mark), facing Biggs/front view. Not above
- *     the globe, not in his closet or ceiling, nowhere near the
- *     calendar/tour map, and clear of both museum doorways.
+ * The TOP of the tank still runs under the roof stairs as an ARCHED
+ * swim-through: an arch channel tucked under the flight (top always
+ * below the treads, so it never blocks the climb, the camera or the
+ * roof exit), fish swim through the arch and Biggs sees them beside
+ * him as he goes up, before he exits to the roof. The aquarium
+ * SURROUNDS the staircase — tank west, arched top under the flight,
+ * and a surround channel east of the flight — so from the front Biggs
+ * standing on the staircase looks like he is inside the tank. The
+ * steps themselves stay solid and dry: the tank is never attached to
+ * the treads or risers, with a clear gap on every side.
  *
- * They connect at the BOTTOM: a frameless channel through the slim
- * pier between the two rectangles at their bottoms, so the fish swim
- * museum tank <-> Biggs's tank along the bottom. The TOP of the museum
- * tank runs under the roof stairs as an ARCHED swim-through: an arch
- * channel tucked under the flight (top always below the treads, so it
- * never blocks the climb, the camera or the roof exit), fish swim
- * through the arch and Biggs sees them beside him as he goes up, before
- * he exits to the roof. The aquarium SURROUNDS the staircase — museum
- * tank west, arched top under the flight, and a surround channel east
- * of the flight — so from the front Biggs standing on the staircase
- * looks like he is inside the tank. The steps themselves stay solid
- * and dry: the tank is never attached to the treads or risers, with a
- * clear gap on every side. That is all the tank there is — no tank above
- * the globe, in the closet or ceiling, or around the calendar/tour map.
- *
- * Frameless clear teal glass, soft blue glow edge, teal epoxy swirl pour
- * lining inside with NO tiger print inside, NO gold, NO steel. Biggs's
- * fish live in both tanks and travel between them: tiger fish, lion
- * fish, puffer fish, stingray, Oscar fish and clown fish. Players feed
- * either tank — tap it and food drops in, the fish swim to it and eat,
- * the puffers puff up and the stingray glides up. No sound.
+ * Frameless clear teal glass, soft blue glow edge, teal epoxy swirl
+ * pour lining inside with NO tiger print inside, NO gold, NO steel.
+ * Reef kept low and sparse so the Biggs Art Gallery on the museum's
+ * far wall stays readable through the glass. Biggs's fish live in the
+ * whole tank: tiger fish, lion fish, puffer fish, stingray, Oscar
+ * fish and clown fish. Players feed either half — tap it and food
+ * drops in, the fish swim to it and eat, the puffers puff up and the
+ * stingray glides up. No sound.
  * Phone-light: reef merged, one instanced mesh per species, animated
  * only while drawn and near.
  */
@@ -52,10 +54,19 @@ export interface TankBounds {
   y0: number;
   y1: number;
 }
-export const MUSEUM_TANK: TankBounds = { x0: -0.84, x1: -0.5, z0: 0.15, z1: 2.95, y0: 3.75, y1: 6.4 };
-export const BIGGS_TANK: TankBounds = { x0: -0.84, x1: -0.5, z0: -2.35, z1: -0.05, y0: 3.75, y1: 6.4 };
-/** The bottom connection through the pier between the two rectangles */
-export const BOTTOM_CHANNEL: TankBounds = { x0: -0.84, x1: -0.5, z0: -0.05, z1: 0.15, y0: 3.9, y1: 4.35 };
+/**
+ * The one big rectangle filling inside Mike's red line: divider wall
+ * between the back museum doorway (z -2.5) and the landing doorway
+ * (z 3.1), loft floor (y 3.6) to the red top line (y 6.4, just under
+ * the 6.605 ceiling). Both doorways stay fully open either side.
+ */
+export const BIG_TANK: TankBounds = { x0: -0.84, x1: -0.5, z0: -2.5, z1: 3.1, y0: 3.6, y1: 6.4 };
+/** South half of the big tank, beside the roof stairs (feed/home zone) */
+export const MUSEUM_TANK: TankBounds = { ...BIG_TANK, z0: 0.3 };
+/** North half of the big tank, on Biggs's marked wall (feed/home zone) */
+export const BIGGS_TANK: TankBounds = { ...BIG_TANK, z1: 0.3 };
+/** The bottom run between the halves — open water inside the big tank */
+export const BOTTOM_CHANNEL: TankBounds = { x0: -0.84, x1: -0.5, z0: -0.05, z1: 0.65, y0: 3.75, y1: 4.35 };
 /**
  * The arched top under the roof stairs: an arch channel east of the
  * museum tank, tucked under the flight. Its apex follows the stair
@@ -110,17 +121,12 @@ function insideArch(x: number, y: number, z: number, margin = 0): boolean {
     y <= archApexY(x, z) - margin
   );
 }
-// [volume, margin at z0?, margin at z1?] — the shared faces between the
-// tanks and the channel are open water, so no margin there or the fish
-// could never swim through; every outer glass face keeps its margin.
-const VOLUMES: [TankBounds, boolean, boolean][] = [
-  [BIGGS_TANK, true, false],
-  [BOTTOM_CHANNEL, false, false],
-  [MUSEUM_TANK, false, true],
-];
+// One open volume: the whole red-line rectangle. Every outer glass
+// face keeps its margin; the arch/surround join it as before.
+const VOLUMES: [TankBounds, boolean, boolean][] = [[BIG_TANK, true, true]];
 const CX = (MUSEUM_TANK.x0 + MUSEUM_TANK.x1) / 2;
 
-/** Is a point inside either tank or the channel, at least `margin` from the glass? */
+/** Is a point inside the big tank (or arch/surround), at least `margin` from the glass? */
 export function insideTank(x: number, y: number, z: number, margin = 0): boolean {
   return (
     VOLUMES.some(
@@ -152,10 +158,10 @@ const SPECIES_LABEL: Record<Species, string> = {
 export function buildAquarium(): { museum: THREE.Group; biggs: THREE.Group } {
   const rand = seeded(717);
   const museum = new THREE.Group();
-  museum.name = 'rectangle fish tank in the museum wall, connected to Biggs tank';
+  museum.name = 'one big fishtank filling inside the red line, museum half';
   const biggs = new THREE.Group();
-  biggs.name = "rectangle fish tank in Biggs's wall, connected to the museum tank";
-  // Both tanks sit inside the divider wall, which is already a nav/camera
+  biggs.name = "one big fishtank filling inside the red line, Biggs half";
+  // The tank sits inside the divider wall, which is already a nav/camera
   // solid; the groups stay nav-passable so merged reef AABBs never seal
   // the doorways either side of them.
   museum.userData.navPassable = true;
@@ -351,11 +357,28 @@ export function buildAquarium(): { museum: THREE.Group; biggs: THREE.Group } {
     }
   };
 
-  shell(museum, MUSEUM_TANK, 'museum tank', 26);
-  shell(biggs, BIGGS_TANK, "Biggs tank on the marked wall", 22);
-  // Bottom connection through the pier between the rectangles.
-  // No surround bands — it sits flush in the wall.
-  shell(museum, BOTTOM_CHANNEL, 'tank bottom connection between the rectangles', 0, { surround: false, lightBar: false });
+  // One big rectangle filling inside the red line, floor to top line,
+  // doorway to doorway. No surround bands — they would narrow both
+  // doorways and sink under the floor; frameless glass + glow edge
+  // only. Reef sparse (30 over the full 5.6m) and low, so the art
+  // gallery on the museum's far wall reads through the glass.
+  shell(museum, BIG_TANK, 'big fishtank filling inside the red line', 30, { surround: false });
+  // Tap-only panes for each half (never drawn): the shell is one mesh
+  // set, so without these a tap on Biggs's half would read as the
+  // museum half and send him through the doorway to feed. Nearest
+  // pane wins, so each half feeds from its own side.
+  const tapPane = (parent: THREE.Group, v: TankBounds, name: string) => {
+    [v.x0 - 0.02, v.x1 + 0.02].forEach((x) => {
+      const pane = new THREE.Mesh(new THREE.PlaneGeometry(v.z1 - v.z0, v.y1 - v.y0), glassMat);
+      pane.position.set(x, (v.y0 + v.y1) / 2, (v.z0 + v.z1) / 2);
+      pane.rotation.y = Math.PI / 2;
+      pane.name = name;
+      pane.layers.set(TAP_ONLY_LAYER);
+      parent.add(pane);
+    });
+  };
+  tapPane(museum, MUSEUM_TANK, 'museum half of the big tank, tap to feed');
+  tapPane(biggs, BIGGS_TANK, "Biggs half of the big tank, tap to feed");
 
   // The arched top under the roof stairs: a frameless arch channel east
   // of the museum tank, apex always 0.38m below the treads, open on the
@@ -515,7 +538,7 @@ export function buildAquarium(): { museum: THREE.Group; biggs: THREE.Group } {
     light.position.set(1.25, surroundBottomY(1.75) + 0.8, 1.75);
     museum.add(light);
   }
-  // Soft blue spill both sides of both tanks
+  // Soft blue spill both sides of the big tank, both halves
   const spill = (parent: THREE.Group, v: TankBounds, side: number, strength: number) => {
     const light = new THREE.PointLight(0x2fa8d8, strength, 6.5, 1.7);
     light.position.set(side < 0 ? v.x0 - 0.45 : v.x1 + 0.45, (v.y0 + v.y1) / 2, (v.z0 + v.z1) / 2);
@@ -743,48 +766,37 @@ export function buildAquarium(): { museum: THREE.Group; biggs: THREE.Group } {
       v.z0 + 0.24 + rand() * (v.z1 - v.z0 - 0.48)
     );
   /**
-   * Routes: between the tanks along the BOTTOM connection through the
-   * pier between them; into the arched top under the stairs from the
-   * museum tank, and round the east surround beside the flight.
+   * Routes: the halves are one open volume, so fish swim straight
+   * between them (along the bottom run included); into the arched top
+   * under the stairs from the museum half, and round the east
+   * surround beside the flight.
    */
-  type Zone = 'museum' | 'biggs' | 'bottom' | 'arch' | 'surround';
+  type Zone = 'museum' | 'biggs' | 'arch' | 'surround';
   const zoneOf = (pos: THREE.Vector3): Zone =>
-    pos.x > STAIR_SURROUND.x0 - 0.02 ? 'surround' : pos.x > STAIR_ARCH.x0 + 0.02 ? 'arch' : pos.z <= BIGGS_TANK.z1 ? 'biggs' : pos.z >= MUSEUM_TANK.z0 ? 'museum' : 'bottom';
+    pos.x > STAIR_SURROUND.x0 - 0.02 ? 'surround' : pos.x > STAIR_ARCH.x0 + 0.02 ? 'arch' : pos.z <= BIGGS_TANK.z1 ? 'biggs' : 'museum';
   const G = {
-    museumBottom: new THREE.Vector3(CX, 4.12, 0.42),
-    bottomWest: new THREE.Vector3(CX, 4.12, 0.05),
-    bottomEast: new THREE.Vector3(CX, 4.12, 0.05),
-    biggsBottom: new THREE.Vector3(CX, 4.12, -0.32),
     museumArch: new THREE.Vector3(CX, 4.55, 1.9), // below the arch spring line at the tank face
     archEntry: new THREE.Vector3(-0.1, 4.65, 1.9),
-    archEast: new THREE.Vector3(0.15, stairSlopeY(1.75) - 0.65, 1.75),
-    surroundEntry: new THREE.Vector3(0.89, stairSlopeY(1.75) - 0.65, 1.75),
+    // Low enough to stay under the arch apex at its east edge
+    // (apex = slope - 0.70 there) all the way into the cross channel
+    archEast: new THREE.Vector3(0.15, stairSlopeY(1.75) - 0.85, 1.75),
+    surroundEntry: new THREE.Vector3(0.89, stairSlopeY(1.75) - 0.85, 1.75),
   };
   const route = (from: THREE.Vector3, to: THREE.Vector3): THREE.Vector3[] => {
     const a = zoneOf(from);
     const b = zoneOf(to);
     if (a === b) return [to.clone()];
     const path: Record<string, THREE.Vector3[]> = {
-      'museum>biggs': [G.museumBottom, G.bottomWest, G.bottomEast, G.biggsBottom],
-      'biggs>museum': [G.biggsBottom, G.bottomEast, G.bottomWest, G.museumBottom],
       'museum>arch': [G.museumArch, G.archEntry],
       'arch>museum': [G.archEntry, G.museumArch],
-      'arch>biggs': [G.archEntry, G.museumArch, G.museumBottom, G.bottomWest, G.bottomEast, G.biggsBottom],
-      'biggs>arch': [G.biggsBottom, G.bottomEast, G.bottomWest, G.museumBottom, G.museumArch, G.archEntry],
-      'bottom>museum': [G.bottomWest, G.museumBottom],
-      'bottom>biggs': [G.bottomEast, G.biggsBottom],
-      'bottom>arch': [G.bottomWest, G.museumBottom, G.museumArch, G.archEntry],
-      'museum>bottom': [G.museumBottom, G.bottomWest],
-      'biggs>bottom': [G.biggsBottom, G.bottomEast],
-      'arch>bottom': [G.archEntry, G.museumArch, G.museumBottom, G.bottomWest],
+      'arch>biggs': [G.archEntry, G.museumArch],
+      'biggs>arch': [G.museumArch, G.archEntry],
       'arch>surround': [G.archEast, G.surroundEntry],
       'surround>arch': [G.surroundEntry, G.archEast],
       'museum>surround': [G.museumArch, G.archEntry, G.archEast, G.surroundEntry],
       'surround>museum': [G.surroundEntry, G.archEast, G.archEntry, G.museumArch],
-      'biggs>surround': [G.biggsBottom, G.bottomEast, G.bottomWest, G.museumBottom, G.museumArch, G.archEntry, G.archEast, G.surroundEntry],
-      'surround>biggs': [G.surroundEntry, G.archEast, G.archEntry, G.museumArch, G.museumBottom, G.bottomWest, G.bottomEast, G.biggsBottom],
-      'bottom>surround': [G.bottomWest, G.museumBottom, G.museumArch, G.archEntry, G.archEast, G.surroundEntry],
-      'surround>bottom': [G.surroundEntry, G.archEast, G.archEntry, G.museumArch, G.museumBottom, G.bottomWest],
+      'biggs>surround': [G.museumArch, G.archEntry, G.archEast, G.surroundEntry],
+      'surround>biggs': [G.surroundEntry, G.archEast, G.archEntry, G.museumArch],
     };
     return [...(path[`${a}>${b}`] ?? []).map((pt) => pt.clone()), to.clone()];
   };
@@ -812,7 +824,7 @@ export function buildAquarium(): { museum: THREE.Group; biggs: THREE.Group } {
   const fish: Fish[] = [];
   plan.forEach(({ species, museum: inMuseum, biggs: inBiggs, speed }) => {
     const mesh = new THREE.InstancedMesh(geos[species], fishMat, inMuseum + inBiggs);
-    mesh.name = `Biggs fish: ${SPECIES_LABEL[species]} (both connected tanks)`;
+    mesh.name = `Biggs fish: ${SPECIES_LABEL[species]} (one big tank)`;
     mesh.frustumCulled = false;
     museum.add(mesh);
     for (let i = 0; i < inMuseum + inBiggs; i++) {
@@ -832,14 +844,14 @@ export function buildAquarium(): { museum: THREE.Group; biggs: THREE.Group } {
     }
   });
 
-  // Food flakes: players tap either tank, food drops in that tank and
-  // the fish swim to it — through the bottom connection if they're in the other one
+  // Food flakes: players tap either half, food drops in that half and
+  // the fish swim to it across the one open tank
   const flakeMesh = new THREE.InstancedMesh(
     new THREE.BoxGeometry(0.024, 0.007, 0.02),
     new THREE.MeshBasicMaterial({ color: 0xffa83a }),
     FLAKES
   );
-  flakeMesh.name = 'fish food, dropped when players feed either tank';
+  flakeMesh.name = 'fish food, dropped when players feed either half of the tank';
   flakeMesh.frustumCulled = false;
   museum.add(flakeMesh);
   const flakes = Array.from({ length: FLAKES }, () => ({ pos: new THREE.Vector3(), live: false, floor: MUSEUM_TANK.y0 + 0.2 }));
@@ -865,13 +877,13 @@ export function buildAquarium(): { museum: THREE.Group; biggs: THREE.Group } {
   museum.userData.species = Object.values(SPECIES_LABEL);
   biggs.userData.species = Object.values(SPECIES_LABEL);
 
-  // Bubbles rising in both tanks
+  // Bubbles rising through the whole big tank
   const bubbleMesh = new THREE.InstancedMesh(
     new THREE.SphereGeometry(0.011, 7, 6),
     new THREE.MeshBasicMaterial({ color: 0xd8f4ff, transparent: true, opacity: 0.55, depthWrite: false }),
     BUBBLES
   );
-  bubbleMesh.name = 'bubbles in both connected tanks';
+  bubbleMesh.name = 'bubbles in the one big tank';
   bubbleMesh.frustumCulled = false;
   bubbleMesh.renderOrder = 5;
   museum.add(bubbleMesh);
@@ -935,8 +947,8 @@ export function buildAquarium(): { museum: THREE.Group; biggs: THREE.Group } {
         f.queue = [];
       }
       if (f.queue.length === 0) {
-        // Wander: through the arch under the stairs, across the bottom
-        // connection to the other tank, or stay in this one
+        // Wander: through the arch under the stairs, across the big
+        // tank to the other half, or stay in this half
         const here = zoneOf(f.pos);
         const roll = rand();
         const target =
@@ -953,7 +965,9 @@ export function buildAquarium(): { museum: THREE.Group; biggs: THREE.Group } {
       const goal = isFinal && f.flake?.live ? f.flake.pos : f.queue[0];
       steer.copy(goal).sub(f.pos);
       const dist = steer.length();
-      const reach = isFinal ? (f.species === 'stingray' || f.species === 'puffer' ? 0.15 : 0.09) : 0.2;
+      // Tight intermediate reach so momentum can't overshoot the arch /
+      // cross-channel join into the pocket above the arch glass
+      const reach = isFinal ? (f.species === 'stingray' || f.species === 'puffer' ? 0.15 : 0.09) : 0.12;
       if (dist < reach) {
         if (isFinal && f.flake?.live) f.flake.live = false;
         f.queue.shift();

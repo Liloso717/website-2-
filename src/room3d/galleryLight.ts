@@ -22,8 +22,8 @@ export interface GalleryLamp {
 }
 
 const LAMP_Y = 6.36;
-/** The two left on that side wall, recentered either side of the middle slot */
-export const SIDE_PICTURES_Z = [1.11, 2.09];
+/** Lookbook pictures on the library back wall (rehung off the tank glass) */
+export const LIBRARY_PICTURES_Z = [1.6, 2.3, 3.0, 4.0, 4.7];
 const back = (x: number, y: number, spread: number, power: number, fromX = x): GalleryLamp => ({
   from: [fromX, LAMP_Y, -2.4],
   to: [x, y, -3.61],
@@ -53,12 +53,8 @@ export const GALLERY_LAMPS: GalleryLamp[] = [
   ].map(
     ([fromZ, z]): GalleryLamp => ({ from: [-1.95, LAMP_Y, fromZ], to: [-0.85, 5.2, z], spread: 0.32, power: 1.3, wall: 'side' })
   ),
-  // Big pictures along the new half
-  ...SIDE_PICTURES_Z.map((z): GalleryLamp => ({ from: [-2.15, LAMP_Y, z], to: [-0.85, 5.1, z], spread: 0.37, power: 1.55, wall: 'front' })),
-  // The five rehung when the freestanding entrance wall came out:
-  // side-wall gap, library back (two), front glass (two)
-  { from: [-1.55, LAMP_Y, 0.14], to: [-0.85, 5.1, 0.14], spread: 0.37, power: 1.55, wall: 'front' },
-  ...[3.0, 4.0].map(
+  // Library back pictures, incl. the three rehung off the tank glass
+  ...LIBRARY_PICTURES_Z.map(
     (z): GalleryLamp => ({ from: [-4.7, LAMP_Y, z], to: [-3.42, 5.1, z], spread: 0.37, power: 1.55, wall: 'front' })
   ),
   ...[-2.72, -1.68].map(

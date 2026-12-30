@@ -42,7 +42,6 @@ import onsetUrl from '../assets/images/villa_photo_onset.webp';
 import portraitUrl from '../assets/images/villa_photo_portrait.webp';
 import sessionUrl from '../assets/images/villa_photo_session.webp';
 import turntableUrl from '../assets/images/villa_photo_turntable.webp';
-import { SIDE_PICTURES_Z } from './galleryLight';
 
 export interface MuseumPhotoSpec {
   item: string;
@@ -92,7 +91,8 @@ export const MUSEUM_PHOTOS: MuseumPhotoSpec[] = [
     at: [-4.02, 5.02, BACK_Z],
     turn: 0,
   },
-  // Along the side wall in the new half, recentered as a pair
+  // Rehung on the library back wall: they used to hang on the divider
+  // glass, covering Mike's big fishtank (and the gallery beyond it)
   ...(
     [
       ['lookbook-tiger-hoodie', tigerHoodieUrl, 'Tiger Hoodie', 'W Club Lookbook'],
@@ -105,21 +105,21 @@ export const MUSEUM_PHOTOS: MuseumPhotoSpec[] = [
       title,
       note,
       size: [0.78, 1.04],
-      at: [-0.85, 5.1, SIDE_PICTURES_Z[i]],
+      at: [-3.42, 5.1, [1.6, 2.3][i]],
       turn: -Math.PI / 2,
     })
   ),
   // The five that hung on the freestanding lookbook wall Mike had removed
   // from the museum entrance, rehung on the room's own surfaces: two on
   // the library's back, one in the gap on the side wall, two on the
-  // front glass. Same frames, titles and tapping as before.
+  // front glass and library back. Same frames, titles and tapping.
   ...(
     [
       // On the library's back, facing into the museum
       ['lookbook-race-crosswalk', raceCrosswalkUrl, 'Race Jacket Crosswalk', [0.66, 0.88], [-3.42, 5.1, 3.0], -Math.PI / 2],
       ['lookbook-suit-necklace', suitNecklaceUrl, 'Brown Suit and Pendant', [0.66, 0.88], [-3.42, 5.1, 4.0], -Math.PI / 2],
-      // In the gap on the side wall, between the screens and the pair
-      ['lookbook-tan-shirt', tanShirtUrl, 'Fedora and Tan Shirt', [0.6, 0.8], [-0.85, 5.1, 0.135], -Math.PI / 2],
+      // On the library back too, clear of the tank glass
+      ['lookbook-tan-shirt', tanShirtUrl, 'Fedora and Tan Shirt', [0.6, 0.8], [-3.42, 5.1, 4.7], -Math.PI / 2],
       // On the front glass
       ['lookbook-tiger-details', tigerDetailsUrl, 'Teal Tiger, Every Angle', [0.7, 0.74], [-2.72, 5.1, 5.7], Math.PI],
       ['lookbook-suv', suvUrl, 'Suit Up in the SUV', [0.7, 0.39], [-1.68, 5.1, 5.7], Math.PI],

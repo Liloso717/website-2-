@@ -86,10 +86,10 @@ const SOLID: Record<NavFloor, [number, number, number, number][]> = {
     [-0.6, 0.62, ROOF.steps.head - 0.5, ROOF.steps.foot + 0.02], // steps up to the roof (dry, tank not attached)
     [0.68, 1.1, 1.0, 2.55], // aquarium east surround beside the flight (gap from treads/handrail)
     [5.58, 5.7, 1.66, 5.66], // clean wall behind live calendar and tour map (no tank round them)
-    // Both connected tanks are inside the divider wall above (Biggs's
-    // marked-wall z -2.35..-0.05, museum z 0.15..2.95, bottom connection
-    // through the pier between them), already solid there; the arched
-    // top sits under the roof steps solid. No other tank solids.
+    // The one big tank fills the divider wall above between the
+    // doorways (z -2.5..3.1, floor to red top line), already solid
+    // there; the arched top sits under the roof steps solid. No
+    // other tank solids, doorways either side stay open.
     [-3.5, -3.4, -3.7, -2.96], // divider between photos and videos
     [1.26, 2.84, -3.6, -3.2], // sideboard under the bio wall
     [CLOSET.x1 - 0.16, 5.7, CLOSET.mirrorZ - 0.55, CLOSET.mirrorZ + 0.55], // the closet's mirror

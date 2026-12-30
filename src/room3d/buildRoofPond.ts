@@ -11,7 +11,7 @@ import { createEpoxyTigerRoofFloor } from './marble';
  * other floor) at clearer strength, over a real cut in the roof slab and
  * Biggs's ceiling (buildArchitecture). Standing anywhere on the roof —
  * bar, sofa, telescope side — you look straight down into Biggs's room.
- * No tank up here: the two connected tanks are in the divider wall below.
+ * No tank up here: the one big tank is in the divider wall below.
  *
  * Single faces top and bottom (never a transparent box, which flickers),
  * top flush at the walk height ROOF.y. Raycast off: a deck-sized tagged

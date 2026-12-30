@@ -6355,9 +6355,9 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
         return true;
       }
       if (rawAction === 'feed') {
-        // Two connected rectangle tanks in the divider wall: tap either
-        // one and food drops in that tank; the fish swim to it, through
-        // the bottom connection if they were in the other tank.
+        // One big tank filling inside the red line: tap either half
+        // and food drops in that half; the fish swim to it across
+        // the one open volume.
         // No sound. He stands facing the glass he tapped.
         const biggsTank = label === 'Biggs fish tank';
         prop(label)?.userData.feed?.();
