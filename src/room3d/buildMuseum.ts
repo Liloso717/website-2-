@@ -72,7 +72,7 @@ const SCREENS: { size: [number, number]; at: [number, number, number]; turn: num
   { size: [0.94, 1.4], at: [-2.12, 5.12, BACK_Z], turn: 0 },
   { size: [0.6, 1.066], at: [-2.97, 5.05, BACK_Z], turn: 0 },
   { size: [0.6, 1.066], at: [-1.27, 5.05, BACK_Z], turn: 0 },
-  // Moved off the marked fishtank wall (z -2.35..-0.05) so they don't
+  // Moved off the fishtank wall so they don't
   // cover Biggs's tank glass; rehung on the clean south divider wall.
   { size: [0.6, 1.066], at: [RIGHT_X, 5.05, 5.55], turn: FACING_LEFT },
   { size: [0.6, 1.066], at: [RIGHT_X, 5.05, 6.27], turn: FACING_LEFT },
@@ -128,23 +128,16 @@ export function buildMuseum(mats: MuseumMaterials, covers: VideoCoversHandle, re
   box(2.66, 2.98, 0.04, wall, -2.12, 5.08, -3.63, walls);
   box(0.03, 2.98, 4.6, wall, -6.685, 5.08, -1.35, walls);
   // East wall skin (museum side of the divider): clean see-through tiger
-  // epoxy wall, with Biggs's rectangle tank on the marked segment north
-  // of the museum tank (z -2.35..-0.05, y 3.75..6.4), the museum tank
-  // beside the roof stairs (z 0.15..2.95, y 3.75..6.4), and their bottom
-  // connection through the pier between them. The video screens that
-  // hung on the marked segment moved south so they don't cover the
-  // glass. Both doorways stay open; no tank anywhere else.
+  // epoxy wall, with Mike's ONE big fishtank filling inside his red
+  // line built into it — full span between the doorways (z -2.5..3.1),
+  // floor to the red top line (y 3.6..6.4). Only headers stay skin;
+  // both doorways open; no tank anywhere else. The lookbook pictures
+  // that hung on this glass moved to the library back wall (see
+  // museumCatalog) so nothing covers the tank or the gallery beyond.
   const skin = (y0: number, y1: number, z0: number, z1: number) =>
     box(0.05, y1 - y0, z1 - z0, wall, -0.825, (y0 + y1) / 2, (z0 + z1) / 2, walls);
   skin(5.745, 6.605, -3.76, LANDING_WAY.z1); // header over the back doorway
-  skin(3.555, 6.605, LANDING_WAY.z1, -2.35); // pier beside the back doorway
-  skin(3.555, 3.75, -2.35, -0.05); // under Biggs's marked-wall tank
-  skin(6.4, 6.605, -2.35, -0.05); // over Biggs's marked-wall tank
-  skin(3.555, 3.9, -0.05, 0.15); // pier under the bottom connection
-  skin(4.35, 6.605, -0.05, 0.15); // pier over the bottom connection
-  skin(3.555, 3.75, 0.15, 2.95); // under the museum tank
-  skin(6.4, 6.605, 0.15, 2.95); // over the museum tank
-  skin(3.555, 6.605, 2.95, LANDING_DOORWAY.z0); // clean wall south of the tank
+  skin(6.4, 6.605, LANDING_WAY.z1, LANDING_DOORWAY.z0); // header over the big tank
   skin(5.885, 6.605, LANDING_DOORWAY.z0, LANDING_DOORWAY.z1); // clean header, doorway open below
   skin(3.555, 6.605, LANDING_DOORWAY.z1, 7.66); // clean wall to the front corner (screens rehung here)
   box(0.1, 2.98, 0.75, wall, -3.45, 5.08, -3.3, walls);
@@ -183,8 +176,8 @@ export function buildMuseum(mats: MuseumMaterials, covers: VideoCoversHandle, re
   glassFloor(3.3, 4.65, -5.12, -1.35);
   glassFloor(2.75, 3.35 + DEEPER, -2.14, -2.0 + DEEPER / 2);
   const thresholdFloor = createSolidTigerEpoxyFloor();
-  // Clean solid threshold in the landing doorway (the tanks' bottom
-  // connection is through the pier between them now, not under here)
+  // Clean solid thresholds in both doorways (the big tank fills the
+  // wall between them, never under or across either doorway)
   box(0.51, 0.05, LANDING_DOORWAY.z1 - LANDING_DOORWAY.z0, thresholdFloor, -0.625, 3.575, (LANDING_DOORWAY.z0 + LANDING_DOORWAY.z1) / 2);
   box(0.42, 0.05, 3.76 + LANDING_WAY.z1, thresholdFloor, -0.58, 3.575, (LANDING_WAY.z1 - 3.76) / 2);
   // The museum ceiling matches the walls: see-through teal epoxy with the
@@ -525,7 +518,7 @@ export function buildMuseum(mats: MuseumMaterials, covers: VideoCoversHandle, re
   box(0.04, 0.035, 5.1, mats.black, -2.17, 6.5, 2.95).castShadow = false;
   // Tracks for the rehung pictures: side wall, library back, front glass
   box(0.04, 0.035, 2.6, mats.black, -1.55, 6.5, 1.6).castShadow = false;
-  box(0.04, 0.035, 2.2, mats.black, -4.7, 6.5, 3.5).castShadow = false;
+  box(0.04, 0.035, 3.6, mats.black, -4.7, 6.5, 3.15).castShadow = false; // library-back picture track, incl. rehung lookbook pictures
   box(2.2, 0.035, 0.04, mats.black, -2.2, 6.5, 4.55).castShadow = false;
   const down = new THREE.Vector3(0, -1, 0);
   const beams: Quad[] = [];

@@ -44,7 +44,7 @@ const FACES: Face[] = [
     at: -0.56,
     looks: 1,
     area: { x0: -3.63, x1: 1.0 + DEEPER, y0: 3.6, y1: 6.605 },
-    gaps: [doorway(LANDING_DOORWAY.z0, LANDING_DOORWAY.z1, 3, 5.885), doorway(-3.7, LANDING_WAY.z1, 3, 5.745), doorway(-2.35, -0.05, 3.75, 6.4), doorway(-0.05, 0.15, 3.9, 4.35), doorway(0.15, 2.95, 3.75, 6.4)], // both doorways + both connected tanks and their bottom connection: no paper over glass
+    gaps: [doorway(LANDING_DOORWAY.z0, LANDING_DOORWAY.z1, 3, 5.885), doorway(-3.7, LANDING_WAY.z1, 3, 5.745), doorway(LANDING_WAY.z1, LANDING_DOORWAY.z0, 3.6, 6.4)], // both doorways + the one big tank filling between them: no paper over glass
   },
   { axis: 'z', at: -3.63, looks: 1, area: { x0: -0.56, x1: 5.6, y0: 3.6, y1: 6.605 }, gaps: [BACK_WINDOWS.landing] },
 ];
