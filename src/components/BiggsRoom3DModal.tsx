@@ -78,7 +78,6 @@ import {
   type ShopTvVisualState,
 } from '../services/cable99';
 import { BiggsMenu, type BiggsMenuChoice } from './room/BiggsMenu';
-import { BiggsMusicPhone } from './room/BiggsMusicPhone';
 import { BookingFolderHud } from './room/BookingFolderHud';
 import { StudioCamera } from './room/StudioCamera';
 import type { VillaSocialDevice } from './room/BiggsSocialDeviceOverlay';
@@ -743,28 +742,6 @@ export function BiggsRoom3DModal({
       controllerRef.current?.putAwayPhone();
     }
   };
-  // Biggs's music phone: Apple Music, Spotify and YouTube in his hand,
-  // inside the house. Opening it quiets the TV and radio — one sound at a time.
-  const [musicPhoneOpen, setMusicPhoneOpen] = useState(false);
-  const musicPhoneWantedRef = useRef(false);
-  const openMusicPhone = useCallback(() => {
-    onTriggerHaptic?.(8);
-    setBagDrawerOpen(false);
-    setCareerTab(null);
-    setLookbookOpen(false);
-    setActiveAudioDevice(null);
-    pauseStation();
-    setActiveExhibit((prev) => (prev?.kind === 'video' && prev.source === 'shop-tv' ? null : prev));
-    musicPhoneWantedRef.current = true;
-    controllerRef.current?.takeOutPhone();
-  }, [onTriggerHaptic]);
-  const closeMusicPhone = useCallback(() => {
-    onTriggerHaptic?.(8);
-    musicPhoneWantedRef.current = false;
-    setMusicPhoneOpen(false);
-    pauseStation();
-    controllerRef.current?.putAwayPhone();
-  }, [onTriggerHaptic]);
   const [page, setPage] = useState<{ id: VillaPage; item?: string } | null>(null);
   const [activeExhibit, setActiveExhibit] = useState<VillaExhibitSelection | null>(null);
   const [wallVideos, setWallVideos] = useState<WallVideo[]>([]);
@@ -808,7 +785,7 @@ export function BiggsRoom3DModal({
     onTriggerHaptic?.(6);
     setSquadBattleOpen(false);
   }, [onTriggerHaptic]);
-  const isPanelOpen = studioPhotoOpen || closet !== null || showtime !== null || isDressUpOpen || booking !== null || socialOpen || musicPhoneOpen || page !== null || activeExhibit !== null || dayNote !== null || adSpace !== null || bitcoinOpen || houseMenuOpen || libraryAt !== null || globeAt !== null || cityAt !== null || squadBattleOpen || ironMeridianOpen;
+  const isPanelOpen = studioPhotoOpen || closet !== null || showtime !== null || isDressUpOpen || booking !== null || socialOpen || page !== null || activeExhibit !== null || dayNote !== null || adSpace !== null || bitcoinOpen || houseMenuOpen || libraryAt !== null || globeAt !== null || cityAt !== null || squadBattleOpen || ironMeridianOpen;
   const panelOpenRef = useRef(isPanelOpen);
   panelOpenRef.current = isPanelOpen;
   const shopTvOpen = activeExhibit?.kind === 'video' && activeExhibit.source === 'shop-tv';
@@ -1013,8 +990,6 @@ export function BiggsRoom3DModal({
     setActiveExhibit((prev) =>
       prev?.kind === 'video' && prev.source === 'shop-tv' ? null : prev
     );
-    // The music phone stays in the house too: playback stops on the way out
-    setMusicPhoneOpen(false);
     pauseStation();
   }, [awayFromHouse]);
 
@@ -1035,7 +1010,6 @@ export function BiggsRoom3DModal({
     setLookbookOpen(false);
     setPlacesOpen(false);
     setActiveAudioDevice(null);
-    setMusicPhoneOpen(false);
     pauseStation();
     setActiveExhibit({
       kind: 'video',
@@ -1575,12 +1549,6 @@ export function BiggsRoom3DModal({
         setCareerTab(null);
         setLookbookOpen(false);
         setActiveAudioDevice(null);
-        // The PHONE button asked for the music phone, not WClub Social
-        if (musicPhoneWantedRef.current) {
-          musicPhoneWantedRef.current = false;
-          setMusicPhoneOpen(true);
-          return;
-        }
         onSocialOpenChangeRef.current?.(true);
         setSocialDevice('phone');
         setSocialBooting(false);
@@ -1598,7 +1566,6 @@ export function BiggsRoom3DModal({
       onOpenAudioDevice: (device) => {
         onTriggerHaptic?.(10);
         playIpodSound(device === 'radio' ? 'radioPowerUp' : 'select', { enabled: true });
-        setMusicPhoneOpen(false);
         setBagDrawerOpen(false);
         setCareerTab(null);
         setLookbookOpen(false);
@@ -2224,7 +2191,6 @@ export function BiggsRoom3DModal({
     ...(onOpenSocialApp
       ? [{ id: 'phone', label: 'iPhone VIP', icon: Smartphone, onPick: onOpenSocialApp }]
       : []),
-    { id: 'music-phone', label: 'Music phone', icon: Music2, onPick: openMusicPhone },
     ...(onOpenStudioPc
       ? [{ id: 'pc', label: 'Studio PC', icon: Monitor, onPick: onOpenStudioPc }]
       : []),
@@ -2554,7 +2520,7 @@ export function BiggsRoom3DModal({
             cutaway={cutaway}
             bagCount={bagCount}
             bagDrawerOpen={bagDrawerOpen}
-            hudHidden={hudHidden || musicPhoneOpen || activeAudioDevice === 'ipod'}
+            hudHidden={hudHidden || activeAudioDevice === 'ipod'}
             careerLevel={careerProgress.level}
             careerTierId={careerTier.id}
             careerXpPct={careerXpPct}
@@ -2662,23 +2628,6 @@ export function BiggsRoom3DModal({
         >
           <span className="text-[15px] leading-none" aria-hidden="true">🏃</span>
           <span className="text-[11px] font-extrabold tracking-wide leading-tight">JOG</span>
-        </button>
-      )}
-
-      {/* HIS PHONE — Apple Music, Spotify and YouTube in his hand, in the house */}
-      {joystickShown && !closet && !showtime && !snapshot.driving && !awayFromHouse && !musicPhoneOpen && (
-        <button
-          type="button"
-          aria-label="Biggs phone — Apple Music, Spotify, YouTube"
-          onClick={openMusicPhone}
-          className={`pointer-events-auto fixed right-2.5 sm:right-4 bottom-[calc(env(safe-area-inset-bottom,0px)+186px)] md:bottom-[92px] z-20 h-[64px] w-[64px] sm:h-[72px] sm:w-[72px] rounded-full border-2 flex flex-col items-center justify-center select-none cursor-pointer active:scale-95 transition-all duration-150 ${
-            isDarkSky
-              ? 'bg-black/25 border-white/30 text-white/85 opacity-75'
-              : 'bg-white/30 border-white/75 text-[#0C3A3D] shadow-[0_4px_14px_rgba(0,0,0,0.16)] opacity-80'
-          }`}
-        >
-          <Smartphone className="w-[18px] h-[18px]" aria-hidden="true" />
-          <span className="text-[11px] font-extrabold tracking-wide leading-tight">PHONE</span>
         </button>
       )}
 
@@ -3073,7 +3022,7 @@ export function BiggsRoom3DModal({
               controllerRef.current?.putAwayBookingFolder();
             }}
           />
-        ) : !hudHidden && !musicPhoneOpen && activeAudioDevice !== 'ipod' && cityAt === null ? (
+        ) : !hudHidden && activeAudioDevice !== 'ipod' && cityAt === null ? (
           /* Zone-Grouped Room Navigator + Clean Single-Row POV Dock */
           <>
             {snapshot.studioSet && !placesOpen && (
@@ -3623,11 +3572,6 @@ export function BiggsRoom3DModal({
           {renderSocialApp()}
         </BiggsSocialDeviceOverlay>
         </Suspense>
-      )}
-
-      {/* HIS MUSIC PHONE — Apple Music, Spotify, YouTube, all inside the house */}
-      {musicPhoneOpen && (
-        <BiggsMusicPhone wallVideos={wallVideos} onClose={closeMusicPhone} onTriggerHaptic={onTriggerHaptic} />
       )}
 
       {/* CAREER SHEET OVERLAY — Sidequests, Quests, Glow Up Shop, Fame Ladder & Top 100 */}
