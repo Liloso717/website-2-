@@ -14,6 +14,14 @@ import {
   VILLA_AD_IMAGE_MAX_CHARS,
   watchVillaAds,
 } from '../services/villaAds';
+import {
+  AD_DEFAULT_HOURS,
+  AD_DURATION_OPTIONS,
+  AD_TAKEOVER_TIER_USD,
+  AD_TIERS,
+  formatAdHours,
+  type AdTierUsd,
+} from '../config/advertise';
 
 /** Fits a picture to an ad space, filling it, and small enough to save. Null if it can't be read. */
 async function fitArtwork(file: File, space: VillaAdSpace): Promise<string | null> {
@@ -53,7 +61,8 @@ const AdSpaceCard: React.FC<{ space: VillaAdSpace; ad?: VillaAd }> = ({ space, a
   const [brandName, setBrandName] = useState('');
   const [tagline, setTagline] = useState('');
   const [link, setLink] = useState('');
-  const [endsOn, setEndsOn] = useState('');
+  const [tierUsd, setTierUsd] = useState<AdTierUsd>(500);
+  const [durationHours, setDurationHours] = useState<number>(AD_DEFAULT_HOURS);
   const [image, setImage] = useState('');
   const [busy, setBusy] = useState(false);
   const [sure, setSure] = useState(false);
@@ -63,7 +72,8 @@ const AdSpaceCard: React.FC<{ space: VillaAdSpace; ad?: VillaAd }> = ({ space, a
     setBrandName(ad?.brandName ?? '');
     setTagline(ad?.tagline ?? '');
     setLink(ad?.websiteUrl ?? '');
-    setEndsOn(ad?.endsOn ?? '');
+    setTierUsd(ad?.tierUsd && AD_TIERS.includes(ad.tierUsd) ? ad.tierUsd : 500);
+    setDurationHours(ad?.durationHours && ad.durationHours <= 2 ? ad.durationHours : AD_DEFAULT_HOURS);
     setImage(ad?.imageDataUrl ?? '');
     setProblem('');
     setOpen(true);
@@ -95,6 +105,8 @@ const AdSpaceCard: React.FC<{ space: VillaAdSpace; ad?: VillaAd }> = ({ space, a
       setProblem('That link doesn’t look right. Try something like yourbrand.com.');
       return;
     }
+    const clampedHours = Math.min(2, Math.max(0.5, durationHours));
+    const expiresAt = new Date(Date.now() + clampedHours * 60 * 60 * 1000).toISOString().slice(0, 40);
     void run(() =>
       putUpVillaAd({
         spaceId: space.id,
@@ -102,7 +114,10 @@ const AdSpaceCard: React.FC<{ space: VillaAdSpace; ad?: VillaAd }> = ({ space, a
         tagline: tagline.trim() || undefined,
         websiteUrl,
         imageDataUrl: image || undefined,
-        endsOn: endsOn || undefined,
+        tierUsd,
+        exclusiveTakeover: tierUsd === AD_TAKEOVER_TIER_USD,
+        durationHours: clampedHours,
+        expiresAt,
       })
     );
   };
@@ -117,7 +132,16 @@ const AdSpaceCard: React.FC<{ space: VillaAdSpace; ad?: VillaAd }> = ({ space, a
           {ad ? (
             <p className="text-xs text-slate-300 break-words">
               {ad.brandName}
-              {ad.endsOn ? (over ? ` · ended ${ad.endsOn}, no longer showing` : ` · up until ${ad.endsOn}`) : ' · up until you take it down'}
+              {ad.tierUsd ? ` · $${ad.tierUsd.toLocaleString()}${ad.exclusiveTakeover ? ' Exclusive Takeover' : ''}` : ''}
+              {ad.expiresAt
+                ? over
+                  ? ' · 2hr window ended, no longer showing'
+                  : ` · ${formatAdHours(ad.durationHours ?? 2)} run`
+                : ad.endsOn
+                  ? over
+                    ? ` · ended ${ad.endsOn}, no longer showing`
+                    : ` · up until ${ad.endsOn}`
+                  : ' · up until you take it down'}
             </p>
           ) : (
             <p className="text-xs text-slate-400">Open. It shows a “Your brand here” ad.</p>
@@ -153,6 +177,44 @@ const AdSpaceCard: React.FC<{ space: VillaAdSpace; ad?: VillaAd }> = ({ space, a
 
       {open && (
         <form onSubmit={save} className="space-y-2.5">
+          <div className="space-y-1">
+            <span className="text-xs font-semibold text-slate-300">Ad Tier ($500 min · $3,000 blocks all competing ads)</span>
+            <div className="grid grid-cols-3 gap-1.5">
+              {AD_TIERS.map((tier) => (
+                <button
+                  key={tier}
+                  type="button"
+                  onClick={() => setTierUsd(tier)}
+                  className={`min-h-[40px] rounded-xl text-xs font-bold border cursor-pointer transition-colors ${
+                    tierUsd === tier
+                      ? 'bg-[#F7DF94] text-[#14110B] border-[#F7DF94]'
+                      : 'bg-black/30 text-slate-200 border-white/15 hover:bg-white/10'
+                  }`}
+                >
+                  {tier === AD_TAKEOVER_TIER_USD ? '$3,000 Takeover' : `$${tier.toLocaleString()}`}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="space-y-1">
+            <span className="text-xs font-semibold text-slate-300">Duration (2 hr max)</span>
+            <div className="grid grid-cols-3 gap-1.5">
+              {AD_DURATION_OPTIONS.map((opt) => (
+                <button
+                  key={opt.hours}
+                  type="button"
+                  onClick={() => setDurationHours(opt.hours)}
+                  className={`min-h-[40px] rounded-xl text-xs font-bold border cursor-pointer transition-colors ${
+                    durationHours === opt.hours
+                      ? 'bg-white text-[#14110B] border-white'
+                      : 'bg-black/30 text-slate-200 border-white/15 hover:bg-white/10'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
           <label className="block space-y-1">
             <span className="text-xs font-semibold text-slate-300">Brand name</span>
             <input required maxLength={60} value={brandName} onChange={(e) => setBrandName(e.target.value)} className={field} />
@@ -164,10 +226,6 @@ const AdSpaceCard: React.FC<{ space: VillaAdSpace; ad?: VillaAd }> = ({ space, a
           <label className="block space-y-1">
             <span className="text-xs font-semibold text-slate-300">Website (optional)</span>
             <input inputMode="url" maxLength={240} value={link} onChange={(e) => setLink(e.target.value)} placeholder="yourbrand.com" className={field} />
-          </label>
-          <label className="block space-y-1">
-            <span className="text-xs font-semibold text-slate-300">Last day (optional)</span>
-            <input type="date" value={endsOn} onChange={(e) => setEndsOn(e.target.value)} className={field} />
           </label>
           <div className="space-y-1.5">
             <span className="block text-xs font-semibold text-slate-300">

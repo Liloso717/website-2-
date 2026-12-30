@@ -21,6 +21,13 @@ import {
 } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType, ensureGuestAuth } from '../firebase';
 import {
+  AD_MAX_HOURS,
+  AD_TAKEOVER_TIER_USD,
+  isAdWindowExpired,
+  isTakeoverSiteSponsor,
+  type AdTierUsd,
+} from '../config/advertise';
+import {
   computeDailyFitcheckStats,
   loadLocalDailyFitcheckLog,
   mergeDailyFitcheckLogs,
@@ -2737,10 +2744,19 @@ export const FEATURED_SITE_SPONSOR: SiteSponsor = {
 };
 
 export function withFeaturedSiteSponsor(list: SiteSponsor[]): SiteSponsor[] {
-  const rest = list.filter(
+  const live = list.filter(
     (item) =>
       item &&
       item.active !== false &&
+      !isAdWindowExpired(item.expiresAt)
+  );
+  // $3,000 Ad-Block Takeover: zero competing ads — no other tiers or sponsors (not even default featured) can appear
+  const activeTakeover = live.find(isTakeoverSiteSponsor);
+  if (activeTakeover) {
+    return [activeTakeover];
+  }
+  const rest = live.filter(
+    (item) =>
       item.sponsorId !== FEATURED_SITE_SPONSOR.sponsorId &&
       item.brandName.trim().toLowerCase() !== 'thewclubbiggs llc'
   );
@@ -2804,6 +2820,9 @@ export async function submitSiteSponsorBooking(params: {
   accentTone: SiteSponsorAccent;
   logoDataUrl?: string;
   slotTier: SiteSponsorTier;
+  tierUsd?: AdTierUsd;
+  durationHours?: number;
+  exclusiveTakeover?: boolean;
   placementZones?: string[];
   customPlacement?: string;
   startDate?: string;
@@ -2816,13 +2835,26 @@ export async function submitSiteSponsorBooking(params: {
   notes?: string;
 }): Promise<{ sponsor: SiteSponsor; bookingRef: string }> {
   const sponsorId = `spn_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
-  const nowIso = new Date().toISOString().slice(0, 40);
+  const nowMs = Date.now();
+  const nowIso = new Date(nowMs).toISOString().slice(0, 40);
   const cleanBrandName = params.brandName.trim().slice(0, 60);
   const cleanTagline = params.tagline.trim().slice(0, 110);
   const cleanUrl = normalizeSponsorWebsiteUrl(params.websiteUrl);
-  const cleanBadge = (params.badgeText || '').trim().toUpperCase().slice(0, 18);
+  const isTakeover = Boolean(
+    params.exclusiveTakeover ||
+      params.tierUsd === AD_TAKEOVER_TIER_USD ||
+      params.slotTier === '$3,000 Takeover'
+  );
+  const cleanBadge = (params.badgeText || (isTakeover ? 'TAKEOVER' : '')).trim().toUpperCase().slice(0, 18);
   const cleanLogo =
     params.logoDataUrl && params.logoDataUrl.length <= 90000 ? params.logoDataUrl : undefined;
+  const clampedHours =
+    typeof params.durationHours === 'number' && Number.isFinite(params.durationHours) && params.durationHours > 0
+      ? Math.min(AD_MAX_HOURS, Math.max(0.5, params.durationHours))
+      : undefined;
+  const expiresAt = clampedHours
+    ? new Date(nowMs + clampedHours * 60 * 60 * 1000).toISOString().slice(0, 40)
+    : undefined;
 
   const chosenZones = (params.placementZones || [])
     .map((z) => z.trim())
@@ -2855,6 +2887,18 @@ export async function submitSiteSponsorBooking(params: {
   if (cleanLogo) {
     publicRecord.logoDataUrl = cleanLogo;
   }
+  if (params.tierUsd) {
+    publicRecord.tierUsd = params.tierUsd;
+  }
+  if (isTakeover) {
+    publicRecord.exclusiveTakeover = true;
+  }
+  if (clampedHours) {
+    publicRecord.durationHours = clampedHours;
+  }
+  if (expiresAt) {
+    publicRecord.expiresAt = expiresAt;
+  }
 
   const sponsorObj: SiteSponsor = {
     sponsorId,
@@ -2865,6 +2909,10 @@ export async function submitSiteSponsorBooking(params: {
     accentTone: params.accentTone,
     logoDataUrl: cleanLogo,
     slotTier: params.slotTier,
+    tierUsd: params.tierUsd,
+    exclusiveTakeover: isTakeover || undefined,
+    durationHours: clampedHours,
+    expiresAt,
     active: true,
     createdAt: nowIso,
   };

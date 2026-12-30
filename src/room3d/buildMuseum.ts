@@ -15,7 +15,7 @@ import { COVER_COUNT, type VideoCoversHandle } from './videoCovers';
 import type { VideoReelHandle } from './videoReel';
 import { BODY, drawnSurface, HEADING, siteFonts } from './wallPictures';
 import { isMobileOrLowMemDevice } from '../dressup/utils/mobilePerf';
-import { createEpoxyTigerFloor, createEpoxyTigerWall } from './marble';
+import { createEpoxyTigerFloor, createEpoxyTigerWall, createSolidTigerEpoxyFloor } from './marble';
 
 interface MuseumMaterials {
   concrete: THREE.Material;
@@ -153,8 +153,9 @@ export function buildMuseum(mats: MuseumMaterials, covers: VideoCoversHandle, re
   };
   glassFloor(3.3, 4.65, -5.12, -1.35);
   glassFloor(2.75, 3.35 + DEEPER, -2.14, -2.0 + DEEPER / 2);
-  box(0.42, 0.05, LANDING_DOORWAY.z1 - LANDING_DOORWAY.z0, mats.oak, -0.58, 3.575, (LANDING_DOORWAY.z0 + LANDING_DOORWAY.z1) / 2);
-  box(0.42, 0.05, 3.76 + LANDING_WAY.z1, mats.oak, -0.58, 3.575, (LANDING_WAY.z1 - 3.76) / 2);
+  const thresholdFloor = createSolidTigerEpoxyFloor();
+  box(0.42, 0.05, LANDING_DOORWAY.z1 - LANDING_DOORWAY.z0, thresholdFloor, -0.58, 3.575, (LANDING_DOORWAY.z0 + LANDING_DOORWAY.z1) / 2);
+  box(0.42, 0.05, 3.76 + LANDING_WAY.z1, thresholdFloor, -0.58, 3.575, (LANDING_WAY.z1 - 3.76) / 2);
   // The museum ceiling matches the walls: see-through teal epoxy with the
   // tiger print. Same slab, same place, still in the walls group so the
   // cutaway hides it with the shell; exhibits and floor untouched

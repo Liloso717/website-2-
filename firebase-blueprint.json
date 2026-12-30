@@ -1030,7 +1030,21 @@
         },
         "slotTier": {
           "type": "string",
-          "enum": ["1-Day Frame", "7-Day Frame", "30-Day Frame", "Season Partner"]
+          "enum": ["$500 Tier", "$1,500 Tier", "$3,000 Takeover", "1-Day Frame", "7-Day Frame", "30-Day Frame", "Season Partner"]
+        },
+        "tierUsd": {
+          "type": "number",
+          "enum": [500, 1500, 3000]
+        },
+        "exclusiveTakeover": {
+          "type": "boolean"
+        },
+        "durationHours": {
+          "type": "number"
+        },
+        "expiresAt": {
+          "type": "string",
+          "maxLength": 40
         },
         "active": {
           "type": "boolean"
@@ -1050,14 +1064,100 @@
         "createdAt"
       ]
     },
+    "AdRequest": {
+      "title": "AdRequest",
+      "description": "Private paid website advertising request ($500, $1,500, or $3,000 exclusive takeover tier, 2 hours max; admin read/delete only)",
+      "type": "object",
+      "properties": {
+        "requestId": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "contact": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 150
+        },
+        "brandLink": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "packageId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "packageName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "tierUsd": {
+          "type": "number",
+          "enum": [500, 1500, 3000]
+        },
+        "priceUsd": {
+          "type": "number"
+        },
+        "adCount": {
+          "type": "number"
+        },
+        "durationHours": {
+          "type": "number"
+        },
+        "exclusiveTakeover": {
+          "type": "boolean"
+        },
+        "startDate": {
+          "type": "string",
+          "maxLength": 10
+        },
+        "startTime": {
+          "type": "string",
+          "maxLength": 5
+        },
+        "message": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending-payment"]
+        },
+        "createdAt": {
+          "type": "string",
+          "maxLength": 40
+        }
+      },
+      "required": [
+        "requestId",
+        "name",
+        "contact",
+        "packageId",
+        "packageName",
+        "tierUsd",
+        "priceUsd",
+        "adCount",
+        "durationHours",
+        "exclusiveTakeover",
+        "status",
+        "createdAt"
+      ]
+    },
     "VillaAd": {
       "title": "VillaAd",
-      "description": "Sponsor ad on the 3D villa's billboard or signs, put up by the owner (zero PII)",
+      "description": "Sponsor ad on the 3D villa's billboard, signs, studio banner, or shop TV, put up by the owner (zero PII)",
       "type": "object",
       "properties": {
         "spaceId": {
           "type": "string",
-          "enum": ["billboard", "street-sign", "studio-banner"]
+          "enum": ["billboard", "street-sign", "studio-banner", "shop-tv"]
         },
         "brandName": {
           "type": "string",
@@ -1075,6 +1175,20 @@
         "imageDataUrl": {
           "type": "string",
           "maxLength": 400000
+        },
+        "tierUsd": {
+          "type": "number",
+          "enum": [500, 1500, 3000]
+        },
+        "exclusiveTakeover": {
+          "type": "boolean"
+        },
+        "durationHours": {
+          "type": "number"
+        },
+        "expiresAt": {
+          "type": "string",
+          "maxLength": 40
         },
         "endsOn": {
           "type": "string",
@@ -2220,6 +2334,10 @@
     "/memberships/{memberId}": {
       "schema": "MemberEnrollment",
       "description": "Official Member sign-up records (PII protected to owner/admin)"
+    },
+    "/ad_requests/{requestId}": {
+      "schema": "AdRequest",
+      "description": "Private paid advertising requests ($500, $1,500, $3,000 takeover tiers; 2hr max; admin-only read/delete)"
     },
     "/site_sponsors/{sponsorId}": {
       "schema": "SiteSponsor",

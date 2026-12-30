@@ -62,7 +62,15 @@ export interface VillaAd {
   websiteUrl?: string;
   /** Finished artwork. Without it, the name and tagline are painted instead. */
   imageDataUrl?: string;
-  /** Last day it shows, as YYYY-MM-DD. Without it, it stays until taken down. */
+  /** Ad pricing tier ($500, $1,500, or $3,000 full ad-block takeover). */
+  tierUsd?: 500 | 1500 | 3000;
+  /** True for $3,000 exclusive takeover — blocks all competing ads and other tiers. */
+  exclusiveTakeover?: boolean;
+  /** Run length in hours (2 hours maximum). */
+  durationHours?: number;
+  /** ISO timestamp when the ad expires (max 2 hours from launch). */
+  expiresAt?: string;
+  /** Legacy last day it shows, as YYYY-MM-DD. */
   endsOn?: string;
   updatedAt: string;
 }

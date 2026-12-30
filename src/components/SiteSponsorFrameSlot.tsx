@@ -7,6 +7,7 @@ import React, { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { ArrowUpRight, ChevronDown, ChevronLeft, ChevronRight, Plus, ShieldCheck, Users, X } from 'lucide-react';
 import { SiteSponsor, SiteSponsorAccent } from '../types';
+import { isTakeoverSiteSponsor, resolveVisibleSiteSponsors } from '../config/advertise';
 
 export interface SponsorAccentPalette {
   id: SiteSponsorAccent;
@@ -335,7 +336,16 @@ export const SiteSponsorFrameSlot = React.memo(function SiteSponsorFrameSlot({
   adFreeRemainingLabel = '',
   onBookSponsorSlot,
 }: SiteSponsorFrameSlotProps) {
-  const activeSponsors = sponsors.filter((s) => s.active !== false);
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  const hasExpiringSponsor = sponsors.some((s) => Boolean(s.expiresAt));
+  useEffect(() => {
+    if (!hasExpiringSponsor || hidden) return;
+    const id = window.setInterval(() => setNowMs(Date.now()), 30_000);
+    return () => window.clearInterval(id);
+  }, [hasExpiringSponsor, hidden]);
+
+  const activeSponsors = resolveVisibleSiteSponsors(sponsors, nowMs);
+  const takeoverLive = activeSponsors.length === 1 && isTakeoverSiteSponsor(activeSponsors[0]);
   const [activeIndex, setActiveIndex] = useState(0);
   const [paused, setPaused] = useState(false);
   const [mobileExpanded, setMobileExpanded] = useState(false);
@@ -486,7 +496,7 @@ export const SiteSponsorFrameSlot = React.memo(function SiteSponsorFrameSlot({
                     setActiveIndex((prev) => (prev - 1 + activeSponsors.length) % activeSponsors.length)
                   }
                   onNext={() => setActiveIndex((prev) => (prev + 1) % activeSponsors.length)}
-                  onBookSlot={onBookSponsorSlot}
+                  onBookSlot={takeoverLive ? undefined : onBookSponsorSlot}
                 />
               </motion.div>
             </AnimatePresence>

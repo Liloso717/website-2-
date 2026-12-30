@@ -12,7 +12,7 @@ import { softBox } from './softBox';
 import type { StudioSet } from './types';
 import { drawnSurface, HEADING, loadPicture, siteFonts } from './wallPictures';
 import { quads } from './quads';
-import { createEpoxyTigerWall } from './marble';
+import { createSolidTigerEpoxyFloor } from './marble';
 
 /** How far the patio pushes the field back from the house */
 export const PATIO = 9.8;
@@ -121,12 +121,11 @@ export function buildPatio(): PatioHandle {
   // Same footprint and top height as the old teak planks, so walking is unchanged.
   const deck = { x0: -9.4, x1: -1.15, z0: -13.7, z1: -5 };
   const { lagoon } = RIVER;
-  const epoxyTiger = createEpoxyTigerWall();
+  const epoxyTiger = createSolidTigerEpoxyFloor();
   const sheet = (x0: number, x1: number, z0: number, z1: number, y: number) => {
     const mesh = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, 0.05, z1 - z0), epoxyTiger);
     mesh.position.set((x0 + x1) / 2, y, (z0 + z1) / 2);
     mesh.receiveShadow = true;
-    mesh.renderOrder = 1;
     group.add(mesh);
     return mesh;
   };

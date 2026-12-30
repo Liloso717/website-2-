@@ -132,7 +132,15 @@ function paintAd(ctx: CanvasRenderingContext2D, space: VillaAdSpace, ad: VillaAd
   }
   // Always says so when someone paid to be there
   const px = Math.round(Math.min(w, h) * 0.034);
-  pill(ctx, 'Sponsored', px * 0.8, h - px * 2.9, px, 'rgba(12,20,22,0.72)', '#ffffff');
+  pill(
+    ctx,
+    ad.exclusiveTakeover ? 'Exclusive Takeover' : 'Sponsored',
+    px * 0.8,
+    h - px * 2.9,
+    px,
+    ad.exclusiveTakeover ? 'rgba(20,19,17,0.88)' : 'rgba(12,20,22,0.72)',
+    ad.exclusiveTakeover ? '#F7DF94' : '#ffffff'
+  );
 }
 
 /** A rooftop billboard, a street sign on the lawn, a banner in the studio and the TVs' ad break, all for rent. */
@@ -240,7 +248,13 @@ export function buildAdSpaces({ metal, gold, concrete, glow }: AdSpaceMaterials)
     setAds: (ads) =>
       boards.forEach((b) => {
         const ad = ads.find((a) => a.spaceId === b.space.id) ?? null;
-        if (ad?.updatedAt === b.ad?.updatedAt) return;
+        if (
+          ad?.updatedAt === b.ad?.updatedAt &&
+          ad?.brandName === b.ad?.brandName &&
+          ad?.exclusiveTakeover === b.ad?.exclusiveTakeover
+        ) {
+          return;
+        }
         b.ad = ad;
         b.art = null;
         if (!ad?.imageDataUrl) {

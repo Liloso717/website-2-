@@ -432,7 +432,14 @@ export interface TourCityContact {
 
 export type SiteSponsorAccent = 'gold' | 'cobalt' | 'orange' | 'emerald' | 'rose' | 'obsidian';
 
-export type SiteSponsorTier = '1-Day Frame' | '7-Day Frame' | '30-Day Frame' | 'Season Partner';
+export type SiteSponsorTier =
+  | '$500 Tier'
+  | '$1,500 Tier'
+  | '$3,000 Takeover'
+  | '1-Day Frame'
+  | '7-Day Frame'
+  | '30-Day Frame'
+  | 'Season Partner';
 
 export interface SiteSponsor {
   sponsorId: string;
@@ -443,6 +450,10 @@ export interface SiteSponsor {
   accentTone: SiteSponsorAccent;
   logoDataUrl?: string;
   slotTier: SiteSponsorTier;
+  tierUsd?: 500 | 1500 | 3000;
+  exclusiveTakeover?: boolean;
+  durationHours?: number;
+  expiresAt?: string;
   active: boolean;
   createdAt: string;
 }
@@ -462,6 +473,7 @@ export interface RadioAdSlot {
   startsAt: string;
   expiresAt: string;
   accentTone: RadioAdSlotAccent;
+  exclusiveTakeover?: boolean;
   active: boolean;
   createdAt: string;
 }

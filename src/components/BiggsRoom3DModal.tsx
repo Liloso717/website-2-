@@ -153,7 +153,8 @@ import {
   loadLockerItemIds,
 } from '../utils/shopLater';
 import { publishCareerToBoard } from '../services/careerLeaderboard';
-import { isVillaAdOver, watchVillaAds } from '../services/villaAds';
+import { watchVillaAds } from '../services/villaAds';
+import { resolveVisibleVillaAds } from '../config/advertise';
 import type { VillaAd, VillaAdSpaceId } from '../room3d/adSpaces';
 import { watchBtcPrice, type BtcPrice } from '../services/btcPrice';
 import { CITY_PLACES } from '../room3d/city/places';
@@ -1649,9 +1650,9 @@ export function BiggsRoom3DModal({
         ctrl.setSchedule(schedule);
         setTourPins(tourStops(schedule.pins));
       });
-      // An ad past its last day comes down by itself
+      // Expired ads come down automatically; an active $3,000 takeover owns all spaces with zero competing ads
       stopAds = watchVillaAds((all) => {
-        const up = all.filter((ad) => !isVillaAdOver(ad));
+        const up = resolveVisibleVillaAds(all);
         setVillaAds(up);
         if (controllerRef.current === ctrl) ctrl.setAds(up);
       });

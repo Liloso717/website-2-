@@ -34,7 +34,7 @@ import { buildAdSpaces, type AdSpacesHandle } from './buildAdSpaces';
 import { buildMailbox, type MailboxHandle } from './buildMailbox';
 import { buildJewelry, type JewelryHandle } from './buildJewelry';
 import type { MirrorSpec } from './mirrors';
-import { createEpoxyTigerFloor, createEpoxyTigerWall, createMarbleFloors, createSolidTigerEpoxyFloor } from './marble';
+import { createEpoxyTigerWall, createMarbleFloors, createSolidTigerEpoxyFloor } from './marble';
 import { buildWallpaper } from './wallpaper';
 import { createVideoCovers } from './videoCovers';
 import { createVideoReel, type VideoReelHandle } from './videoReel';
@@ -518,12 +518,9 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   // 3. GROUND FLOOR — BIGGS PRIVATE FASHION SHOWROOM
   //    (x: -0.55 .. +5.75, z: -3.72 .. +1.80)
   // =========================================================
-  const showroomFloor = shadowBox(6.35, 0.06, 5.6 + DEEPER, marble.white, 2.6, 0.03, -0.95 + DEEPER / 2, false, true);
-  group.add(showroomFloor);
-  // The wall design on the floor too, but SOLID tiger print epoxy — the
-  // see-through version glitched on Mike's phone. Fully opaque, top flush
-  // at the same walk height
-  const showroomSheet = shadowBox(6.35, 0.02, 5.6 + DEEPER, createSolidTigerEpoxyFloor(), 2.6, 0.05, -0.95 + DEEPER / 2, false, true);
+  // Single solid tiger-epoxy slab matching the museum floor pattern (no stacked
+  // marble.white underneath to Z-fight on mobile GPUs); top stays flush at y = 0.06
+  const showroomSheet = shadowBox(6.35, 0.06, 5.6 + DEEPER, createSolidTigerEpoxyFloor(), 2.6, 0.03, -0.95 + DEEPER / 2, false, true);
   showroomSheet.name = 'showroom floor, solid tiger print epoxy';
   group.add(showroomSheet);
 
@@ -1016,12 +1013,13 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   const going = (STAIRS.foot - STAIRS.head) / stepCount;
   const side = STAIRS.wide / 2;
   const stairGlassMat = new THREE.MeshStandardMaterial({ color: 0xdfecee, roughness: 0.04, transparent: true, opacity: 0.12, envMapIntensity: 0.4, depthWrite: false });
-  // Thick epoxy treads that look like they float, each with a warm light tucked under its front
+  // Thick tiger-epoxy treads matching the museum & showroom floor, each with a warm light tucked under its front
+  const tigerFloorMat = createSolidTigerEpoxyFloor();
   for (let i = 0; i < stepCount; i++) {
     const top = stairwayConfig.bottomY + rise * (i + 0.5);
     const z = STAIRS.foot - going * (i + 0.5);
     stairGroup.add(
-      shadowBox(STAIRS.wide, 0.085, going + 0.05, marble.white, STAIRS.x, top - 0.0425, z),
+      shadowBox(STAIRS.wide, 0.085, going + 0.05, tigerFloorMat, STAIRS.x, top - 0.0425, z),
       shadowBox(STAIRS.wide - 0.12, 0.01, 0.022, warmGlowMat, STAIRS.x, top - 0.09, z + going / 2 - 0.02, false, false)
     );
   }
@@ -1071,8 +1069,8 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
     .flatMap((r) => around(r, { x0: -3.515, x1: -0.765, z0: -3.675, z1: 5.675 }))
     .forEach((r) => {
       group.add(slab(r));
-      // Epoxy skin on the slab top, so the balcony and landing aren't bare concrete
-      group.add(shadowBox(r.x1 - r.x0, 0.04, r.z1 - r.z0, marble.white, (r.x0 + r.x1) / 2, 3.57, (r.z0 + r.z1) / 2, false, true));
+      // Tiger-epoxy skin on the slab top, matching the museum and loft floors
+      group.add(shadowBox(r.x1 - r.x0, 0.04, r.z1 - r.z0, tigerFloorMat, (r.x0 + r.x1) / 2, 3.57, (r.z0 + r.z1) / 2, false, true));
     });
   // Right wing, over the shop
   around({ x0: -0.32, x1: 6.08, z0: -3.85, z1: 2.1 + DEEPER }, STAIRWELL).forEach((r) => group.add(slab(r)));
@@ -1192,7 +1190,7 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
       walnut: walnutMat,
       glass: glassMat,
       glow: warmGlowMat,
-      floor: marble.white,
+      floor: tigerFloorMat,
     },
     videoReel
   );
@@ -1229,20 +1227,13 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
     shadowBox(0.24, 0.86, 3.8 + LANDING_WAY.z1, interiorWallMat, -0.68, 6.175, (LANDING_WAY.z1 - 3.8) / 2),
     shadowBox(0.32, 3.05, 1.25, concreteMidMat, 5.76, 5.08, -3.15)
   );
-  // The same epoxy pour upstairs, round the stairwell
-  around({ x0: -0.39, x1: 5.8, z0: -3.76, z1: 1.8 + DEEPER }, STAIRWELL).forEach((r) =>
-    group.add(shadowBox(r.x1 - r.x0, 0.05, r.z1 - r.z0, marble.white, (r.x0 + r.x1) / 2, 3.575, (r.z0 + r.z1) / 2, false, true))
-  );
-  // Biggs's room floor in the wall design: see-through teal epoxy with the
-  // tiger print, sheeted over the solid pour so it has a backing and doesn't
-  // read as a hole. The walk-in closet sits on this same floor, so its floor
-  // gets the design too. Top a hair over the pour (3.603 vs 3.60) so the
-  // sheet never z-fights it; walk height, bed, ceiling mirror, action
-  // figure and closet are all untouched
+  // Biggs's room & walk-in closet floor in a single solid tiger-epoxy slab
+  // matching the museum floor pattern seamlessly. Top stays flush at y = 3.60,
+  // so walk height, bed, ceiling mirror, closet, and glass stairwell guard are
+  // all untouched with zero washout or transparency sorting glitches
   around({ x0: -0.39, x1: 5.8, z0: -3.76, z1: 1.8 + DEEPER }, STAIRWELL).forEach((r) => {
-    const sheet = shadowBox(r.x1 - r.x0, 0.02, r.z1 - r.z0, createEpoxyTigerFloor(), (r.x0 + r.x1) / 2, 3.593, (r.z0 + r.z1) / 2, false, true);
-    sheet.name = "Biggs's room and closet floor, see-through epoxy tiger";
-    sheet.renderOrder = 1;
+    const sheet = shadowBox(r.x1 - r.x0, 0.05, r.z1 - r.z0, tigerFloorMat, (r.x0 + r.x1) / 2, 3.575, (r.z0 + r.z1) / 2, false, true);
+    sheet.name = "Biggs's room and closet floor, solid tiger print epoxy";
     group.add(sheet);
   });
   // Low glass round the stairwell, open at the back where the stairs come up. From across the room everything on the

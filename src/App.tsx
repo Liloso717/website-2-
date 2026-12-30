@@ -107,6 +107,7 @@ import {
   upsertListenerProfileInFirestore,
   withFeaturedSiteSponsor,
 } from './services/community';
+import { resolveVisibleRadioAdSlots, resolveVisibleSiteSponsors } from './config/advertise';
 import { stopStation, useStation } from './services/stationPlayer';
 import { videoJustStarted } from './services/videoTurns';
 import { StationPlayer } from './components/music/StationPlayer';
@@ -4679,7 +4680,7 @@ export default function App() {
 
       {/* MAIN PAGE TOP FRAME SLOT — OFFICIAL SITE SPONSORS */}
       <SiteSponsorFrameSlot
-        sponsors={siteSponsors}
+        sponsors={resolveVisibleSiteSponsors(siteSponsors)}
         heroScrollOpacity={heroScrollOpacity}
         hidden={Boolean(activeModal || pendingBooking || confirmedCalendarSummary || mobileMenuOpen || siteSearchOpen)}
         totalSiteVisits={totalSiteVisits}
@@ -5482,7 +5483,7 @@ export default function App() {
                     setIpodExpandSeq((n) => n + 1);
                     triggerHaptic(10);
                   }}
-                  radioAdSlots={radioAdSlots}
+                  radioAdSlots={resolveVisibleRadioAdSlots(radioAdSlots, siteSponsors)}
                   onOpenRadioAdSlots={() => {
                     openBookMe();
                   }}

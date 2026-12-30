@@ -6,7 +6,16 @@
 import { doc, setDoc } from 'firebase/firestore';
 import { db } from '../firebase';
 import { cleanAdLink } from './villaAds';
-import { AD_MAX_COUNT, AD_MAX_DAYS, AD_MIN_COUNT, AD_MIN_DAYS, AD_MIN_PRICE_USD, adMinTotalUsd } from '../config/advertise';
+import {
+  AD_MAX_COUNT,
+  AD_MAX_HOURS,
+  AD_MIN_COUNT,
+  AD_MIN_HOURS,
+  AD_TAKEOVER_TIER_USD,
+  AD_TIERS,
+  adMinTotalUsd,
+  type AdTierUsd,
+} from '../config/advertise';
 
 export interface AdRequestInput {
   name: string;
@@ -14,9 +23,11 @@ export interface AdRequestInput {
   brandLink: string;
   packageId: string;
   packageName: string;
+  tierUsd: AdTierUsd;
   priceUsd: number;
   adCount: number;
-  days: number;
+  durationHours: number;
+  exclusiveTakeover: boolean;
   startDate: string;
   startTime: string;
   message: string;
@@ -24,16 +35,21 @@ export interface AdRequestInput {
 
 /** Saves a paid-advertising request privately (admin-read only, see firestore.rules). */
 export async function submitAdRequest(input: AdRequestInput): Promise<string> {
-  const adCount = Math.round(input.adCount);
+  if (!AD_TIERS.includes(input.tierUsd)) {
+    throw new Error('Pick one of the official ad tiers: $500, $1,500, or $3,000.');
+  }
+  const exclusiveTakeover = input.tierUsd === AD_TAKEOVER_TIER_USD;
+  const adCount = exclusiveTakeover ? 1 : Math.round(input.adCount);
   if (!Number.isFinite(adCount) || adCount < AD_MIN_COUNT || adCount > AD_MAX_COUNT) {
     throw new Error(`Pick ${AD_MIN_COUNT}–${AD_MAX_COUNT} ads.`);
   }
-  if (!Number.isFinite(input.priceUsd) || input.priceUsd < adMinTotalUsd(adCount)) {
-    throw new Error(`Flexible pricing — $${AD_MIN_PRICE_USD.toLocaleString()} per ad minimum, firm.`);
+  const minTotal = adMinTotalUsd(input.tierUsd, adCount);
+  if (!Number.isFinite(input.priceUsd) || input.priceUsd < minTotal) {
+    throw new Error(`Minimum for the $${input.tierUsd.toLocaleString()} tier is $${minTotal.toLocaleString()} firm.`);
   }
-  const days = Math.round(input.days);
-  if (!Number.isFinite(days) || days < AD_MIN_DAYS || days > AD_MAX_DAYS) {
-    throw new Error(`Pick ${AD_MIN_DAYS}–${AD_MAX_DAYS} days — flexible, your call.`);
+  const durationHours = Number(input.durationHours);
+  if (!Number.isFinite(durationHours) || durationHours < AD_MIN_HOURS || durationHours > AD_MAX_HOURS) {
+    throw new Error(`Ad space duration is ${AD_MAX_HOURS} hours maximum.`);
   }
   const requestId = `ad_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
   const record: Record<string, unknown> = {
@@ -42,9 +58,11 @@ export async function submitAdRequest(input: AdRequestInput): Promise<string> {
     contact: input.contact.trim().slice(0, 150),
     packageId: input.packageId.slice(0, 40),
     packageName: input.packageName.slice(0, 80),
-    priceUsd: Math.max(adMinTotalUsd(adCount), Math.min(50000, Math.round(input.priceUsd))),
+    tierUsd: input.tierUsd,
+    priceUsd: Math.max(minTotal, Math.min(50000, Math.round(input.priceUsd))),
     adCount,
-    days,
+    durationHours,
+    exclusiveTakeover,
     status: 'pending-payment',
     createdAt: new Date().toISOString().slice(0, 40),
   };
