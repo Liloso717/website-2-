@@ -87,8 +87,8 @@ present('src/components/LiveCalendarModal.tsx', /WorldBookingMap/, 'Tour map sta
   check(calls.length === 1, `Exactly one aquarium build (one big tank) — call sites: ${calls.map((f) => f.path).join(', ') || 'none'}`);
   const aquarium = files.find((f) => f.path === 'src/room3d/buildAquarium.ts');
   check(
-    !!aquarium && /BIG_TANK/.test(aquarium.text) && /MUSEUM_TANK/.test(aquarium.text) && /BIGGS_TANK/.test(aquarium.text) && /STAIR_ARCH/.test(aquarium.text) && /STAIR_SURROUND/.test(aquarium.text) && /surroundArchY/.test(aquarium.text) && /ARCH_CREST/.test(aquarium.text) && /ENTRANCE_ARCH/.test(aquarium.text) && /entranceUnderY/.test(aquarium.text),
-    'One big red-line tank + museum/Biggs halves + arched top over stair opening + arched stairway entrance + stair surround all present'
+    !!aquarium && /BIG_TANK/.test(aquarium.text) && /MUSEUM_TANK/.test(aquarium.text) && /BIGGS_TANK/.test(aquarium.text) && /STAIR_ARCH/.test(aquarium.text) && /STAIR_SURROUND/.test(aquarium.text) && /surroundArchY/.test(aquarium.text) && /ARCH_CREST/.test(aquarium.text) && /ENTRANCE_ARCH/.test(aquarium.text) && /entranceUnderY/.test(aquarium.text) && /ARCH_TUNNEL/.test(aquarium.text) && /tunnelUnderY/.test(aquarium.text) && /tunnelWaypoint/.test(aquarium.text),
+    'One big red-line tank + museum/Biggs halves + arched top over stair opening + arched stairway entrance + arch tank tunnel / staircase ceiling over whole flight + stair surround all present'
   );
   check(
     !!aquarium && ['tiger', 'lion', 'puffer', 'stingray', 'oscar', 'clown'].every((sp) => aquarium.text.includes(`'${sp}'`)),

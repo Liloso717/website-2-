@@ -12,7 +12,6 @@ import { softBox } from './softBox';
 import { gradientColors, type IpodColorTheme } from '../utils/ipodColors';
 import type { VillaTextures } from './textures';
 import type { BiggsOutfitId, MerchTryOnSlot } from './types';
-import { isMobileOrLowMemDevice } from '../dressup/utils/mobilePerf';
 
 export type BiggsClipName =
   | 'window'
@@ -786,15 +785,14 @@ export function buildBiggsCharacter(
   // =========================================================
   // SCULPTED 3D HANDHELD CLASSIC CLICK-WHEEL IPOD (Live LCD + Printed Click Wheel!)
   // =========================================================
-  const isMobileChar = isMobileOrLowMemDevice();
-  const ipodScreenScale = isMobileChar ? 0.5 : 1;
+  const ipodScreenScale = 1; // full-res iPod screen on phones too (Mike: no graphics downgrades)
   const ipodScreenCanvas = document.createElement('canvas');
   ipodScreenCanvas.width = Math.round(512 * ipodScreenScale);
   ipodScreenCanvas.height = Math.round(400 * ipodScreenScale);
   const ipodScreenCtx = ipodScreenCanvas.getContext('2d');
   const handheldIpodScreenTex = new THREE.CanvasTexture(ipodScreenCanvas);
   handheldIpodScreenTex.colorSpace = THREE.SRGBColorSpace;
-  handheldIpodScreenTex.anisotropy = isMobileChar ? 2 : 4;
+  handheldIpodScreenTex.anisotropy = 4;
 
   let lastIpodScreenKey = '';
   const redrawHeldIpodScreen = (info: HeldIpodTrackDisplay) => {
@@ -892,12 +890,12 @@ export function buildBiggsCharacter(
   redrawHeldIpodScreen({ title: 'WCLUB RADIO', artist: 'mrbiggs717o', isPlaying: false, percent: 38 });
 
   // Printed Click Wheel CanvasTexture (shows crisp MENU / ⏮ / ⏭ / ⏯ markings in 1st-person POV!)
-  const wheelScale = isMobileChar ? 1 : 3;
+  const wheelScale = 3; // full-res click wheel on phones too
   const wheelCanvas = document.createElement('canvas');
   wheelCanvas.width = wheelCanvas.height = 256 * wheelScale;
   const handheldWheelTex = new THREE.CanvasTexture(wheelCanvas);
   handheldWheelTex.colorSpace = THREE.SRGBColorSpace;
-  handheldWheelTex.anisotropy = isMobileChar ? 2 : 8;
+  handheldWheelTex.anisotropy = 8;
   const paintClickWheel = (light: string, dark: string, marks: string) => {
     const ctx = wheelCanvas.getContext('2d');
     if (!ctx) return;

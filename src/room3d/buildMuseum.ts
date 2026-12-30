@@ -619,8 +619,7 @@ export function buildMuseum(mats: MuseumMaterials, covers: VideoCoversHandle, re
                 finish();
                 return;
               }
-              // Keep museum frames crisp on phone screens while preventing 4096px 2D canvas + RGBA OOM crashes
-              const maxDim = item.url === ART_WALL_PICTURE ? 1024 : 512;
+              const maxDim = 4096; // full-res artwork (Mike: no graphics downgrades); DataTexture still frees the canvas
               const nw = img.naturalWidth || img.width || 1;
               const nh = img.naturalHeight || img.height || 1;
               const scale = Math.min(1, maxDim / Math.max(nw, nh));

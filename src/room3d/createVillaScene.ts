@@ -1403,7 +1403,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     isWeakGpu
       ? [1, 0.85, 0.7]
       : isMobile
-      ? [1.1, 0.95, 0.8]
+      ? [1.2, 1.05, 0.9, 0.75]
       : [1.75, 1.4, 1.15, 1]
   ).map((q) => Math.min(screenRatio, q));
   let quality = loadQuality(RATIO_STEPS.length);
