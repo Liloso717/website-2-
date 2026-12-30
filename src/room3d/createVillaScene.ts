@@ -943,10 +943,16 @@ const CAMERA_PRESETS: Record<CameraPreset, CameraView> = {
     target: new THREE.Vector3(-0.4, 2.45, -0.4),
     fit: [14.8, 10.2],
   },
+  // Front view, turned a little from the south-east so Biggs sees the
+  // AQUARIUM and the STAIRS together: both rectangle tanks' room-side
+  // glass, the arched top under the roof stairs and both stair flights
+  // read in frame (square-on from the front the tanks were edge-on
+  // slivers behind the divider). Sightlines pass over the closet corner
+  // and through the front glass; calendar/map and walkways untouched.
   front: {
-    pos: new THREE.Vector3(-0.2, 4.2, 16 + DEEPER),
-    target: new THREE.Vector3(-0.2, 3.1, 0 + 3),
-    fit: [14.5, 9.5],
+    pos: new THREE.Vector3(11.7, 6.8, 11.8 + DEEPER),
+    target: new THREE.Vector3(-0.3, 3.6, 2.8),
+    fit: [16, 9.5],
   },
   side: {
     pos: new THREE.Vector3(15.5, 6.4, 9 + DEEPER),
@@ -1525,7 +1531,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   const villa = buildVillaArchitecture(textures);
   const cars = buildDrivewayCars();
   // Every house point light except the two outdoor lamps (those already toggle
-  // on phones after dark): the four interior lamps plus the tank's two blue
+  // on phones after dark): the four interior lamps plus the museum tank's two blue
   // spills. Collected once so they can all switch off together in Nashville,
   // where the street sits ~62m below them and their reach is at most 11.5m —
   // down there they add exactly nothing to the picture but still cost every
@@ -3380,8 +3386,6 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   /** Beside the roof sofa, where he sits down from */
   /** Just behind the cushion on the front edge */
   const LEDGE_SIDE: NavPoint = { x: LEDGE.x, z: LEDGE.z - 0.62 };
-  // Beside the clear glass roof floor over the one staircase tank's top segment
-  const TANK_ROOF_SIDE: NavPoint = { x: 1.45, z: 0.4 };
   const ROOF_SEAT_SIDE: NavPoint = { x: ROOF.seat.x - 0.25, z: ROOF.seat.z - 0.62 };
 
   /** Gets him on his feet up on the roof, to be walked anywhere on it. He stays up there until he takes the hatch or is sent somewhere else. */
@@ -5498,7 +5502,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   /** Out back, the house's own things are behind a wall */
   const inReach = () =>
     onRoof() && act?.set === 'roof'
-      ? villa.interactables.filter((o) => o === villa.adSpaces.billboard || o.userData.villaLabel === 'Roof deck' || o.userData.villaLabel === 'Roof ledge' || o.userData.villaLabel === 'Trap door slide' || o.userData.villaAction === 'bar' || o.userData.villaAction === 'vip' || o.userData.villaAction === 'feed' || o.userData.villaAction === 'city') // the rooms are under his feet
+      ? villa.interactables.filter((o) => o === villa.adSpaces.billboard || o.userData.villaLabel === 'Roof deck' || o.userData.villaLabel === 'Roof ledge' || o.userData.villaLabel === 'Trap door slide' || o.userData.villaAction === 'bar' || o.userData.villaAction === 'vip' || o.userData.villaAction === 'city') // the rooms are under his feet
       : yardInView()
       ? tappable().filter((o) => OUT_BACK.includes(o.userData.villaAction as string))
       : tappable().filter((o) => o.userData.villaAction !== 'patio');
@@ -5521,7 +5525,8 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       ['sofa', 'Roof deck', 'Sit down', new THREE.Vector3(ROOF_SEAT_SIDE.x, ROOF.y, ROOF_SEAT_SIDE.z), [ROOF.seat.x - 0.25, ROOF.y + 1.05, ROOF.seat.z + 0.2]],
       ['sofa', 'Roof ledge', 'Sit on the ledge', new THREE.Vector3(LEDGE_SIDE.x, ROOF.y, LEDGE_SIDE.z), [LEDGE.x, ROOF.y + 0.55, LEDGE.z - 0.16]],
       ['telescope', 'Telescope', 'See the city', new THREE.Vector3(SCOPE_SIDE.x, ROOF.y, SCOPE_SIDE.z), [SCOPE.x, SCOPE.y + 1.78, SCOPE.z]],
-      ['waves', 'Staircase fish tank', 'Feed the fish', new THREE.Vector3(2.12, UPPER_Y, 3.35), [1.78, 4.65, 3.35]],
+      ['waves', 'Museum fish tank', 'Feed the fish', new THREE.Vector3(-1.45, UPPER_Y, 1.55), [-0.84, 5.2, 1.55]],
+      ['waves', 'Biggs fish tank', 'Feed Biggs fish', new THREE.Vector3(1.35, UPPER_Y, 6.4), [-0.5, 5.75, 6.4]],
       ['cup', 'Hydration bar', 'See the menu', new THREE.Vector3(BAR_SPOT.x, ROOF.y, BAR_SPOT.z), [BAR.x - 0.2, ROOF.y + 1.98, BAR.menuZ]],
       ['slide', 'Trap door slide', 'Trap door slide', new THREE.Vector3(TRAP_DOOR.stand.x, ROOF.y, TRAP_DOOR.stand.z), [TRAP_DOOR.x, ROOF.y + 1.5, TRAP_DOOR.z]],
       ['calendar', 'Live Calendar', 'Live Calendar', SCHEDULE_STOPS.calendar.pos, [SCHEDULE_WALL.x - 0.12, 5.95, SCHEDULE_WALL.calendarZ]],
@@ -6249,18 +6254,19 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
         return true;
       }
       if (rawAction === 'feed') {
-        // The one tank is at the staircase: feed it there, beside its low
-        // segment in the loft, or from the glass roof floor over its top
-        prop('Staircase fish tank')?.userData.feed?.();
-        if (onRoof()) walkRoofTo(TANK_ROOF_SIDE);
-        else
-          buildPathTo({
-            floor: 'upstairs',
-            pos: new THREE.Vector3(2.12, UPPER_Y, 3.35),
-            facingY: -Math.PI / 2,
-            clip: 'window',
-            label: 'Feeding the staircase fish',
-          });
+        // Two connected rectangle tanks in the divider wall: tap either
+        // one and food drops in that tank; the fish swim to it, through
+        // the bottom connection if they were in the other tank.
+        // No sound. He stands facing the glass he tapped.
+        const biggsTank = label === 'Biggs fish tank';
+        prop(label)?.userData.feed?.();
+        buildPathTo({
+          floor: 'upstairs',
+          pos: biggsTank ? new THREE.Vector3(1.35, UPPER_Y, 6.4) : new THREE.Vector3(-1.45, UPPER_Y, 1.55),
+          facingY: biggsTank ? -Math.PI / 2 : Math.PI / 2,
+          clip: 'window',
+          label: biggsTank ? "Feeding Biggs's fish" : 'Feeding the museum fish',
+        });
         return true;
       }
       if (rawAction === 'city') {

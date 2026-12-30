@@ -36,15 +36,11 @@ const UPSTAIRS: Box[] = [
   [-0.82, -0.55, LANDING_WAY.z1, LANDING_DOORWAY.z0],
   [-0.82, -0.55, LANDING_DOORWAY.z1, 1.6 + DEEPER],
   [-3.5, -3.4, -3.7, -2.96],
-  [0.57, 1.78, -1.01, 4.01], // the one widened staircase fish tank, beside the rooftop steps
-  [0.26, 0.76, 3.51, 4.02], // tank ceiling riser at the stair foot
   [5.58, 5.78, 1.66, 5.66], // clean wall behind live calendar and tour map (no tank round them)
-  [5.24, 5.66, -3.66, -3.24], // 360 tank north-east corner vertical riser
-  [-0.84, -0.52, 0.88, 3.06], // tank wall left of the roof stairs
-  [-0.56, 0.62, 0.88, 3.06], // tank under the roof staircase
-  [-3.72, -3.26, 4.64, 5.92], // museum wall aquarium
+  [0.68, 1.04, 1.1, 2.4], // aquarium east surround beside roof flight
+  // Both connected tanks are inside the divider wall above; no other tank solids.
   [LIBRARY.x - LIBRARY.deep / 2, LIBRARY.x + LIBRARY.deep / 2, LIBRARY.z - LIBRARY.wide / 2, LIBRARY.z + LIBRARY.wide / 2],
-  [CLOSET.x0 - 0.22, CLOSET.x0 + 0.22, CLOSET.z0, CLOSET.door.z0], // closet wall + tank frame beside its doorway
+  [CLOSET.x0 - 0.22, CLOSET.x0 + 0.22, CLOSET.z0, CLOSET.door.z0], // closet wall beside its doorway
   [CLOSET.x0 - 0.22, CLOSET.x0 + 0.22, CLOSET.door.z1, CLOSET.z1],
   [CLOSET.x0, CLOSET.x1, CLOSET.z0 - 0.07, CLOSET.z0 + 0.07],
 ];

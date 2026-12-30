@@ -125,10 +125,24 @@ export function buildMuseum(mats: MuseumMaterials, covers: VideoCoversHandle, re
   box(3.36, 2.98, 0.04, wall, -5.12, 5.08, -3.63, walls);
   box(2.66, 2.98, 0.04, wall, -2.12, 5.08, -3.63, walls);
   box(0.03, 2.98, 4.6, wall, -6.685, 5.08, -1.35, walls);
-  // west tank north arm faces museum directly — no epoxy skin over it
-  // west tank south panel faces museum directly
-  box(0.05, 0.7, LANDING_DOORWAY.z1 - LANDING_DOORWAY.z0, wall, -0.825, 6.22, (LANDING_DOORWAY.z0 + LANDING_DOORWAY.z1) / 2, walls);
-  box(0.05, 0.84, 3.62 + LANDING_WAY.z1, wall, -0.825, 6.15, (LANDING_WAY.z1 - 3.62) / 2, walls);
+  // East wall skin (museum side of the divider): clean see-through tiger
+  // epoxy wall, with the museum rectangle tank built into it between the
+  // video screens and the landing doorway (z 0.15..2.95, y 3.75..6.4),
+  // the bottom connection under that doorway's threshold, up the leg
+  // south of it, and Biggs's tank further south (z 5.35..7.45, y 5.05..6.4).
+  // Both doorways stay open under their headers; no tank anywhere else.
+  const skin = (y0: number, y1: number, z0: number, z1: number) =>
+    box(0.05, y1 - y0, z1 - z0, wall, -0.825, (y0 + y1) / 2, (z0 + z1) / 2, walls);
+  skin(5.745, 6.605, -3.76, LANDING_WAY.z1); // header over the back doorway
+  skin(3.555, 6.605, LANDING_WAY.z1, 0.15); // behind the video screens
+  skin(3.555, 3.75, 0.15, 2.95); // under the rectangle tank
+  skin(6.4, 6.605, 0.15, 2.95); // over the rectangle tank
+  skin(4.0, 6.605, 2.95, LANDING_DOORWAY.z0); // over the bottom corner
+  skin(5.885, 6.605, LANDING_DOORWAY.z0, LANDING_DOORWAY.z1); // clean header, doorway open below
+  skin(5.45, 6.605, LANDING_DOORWAY.z1, 5.35); // over the bottom leg
+  skin(3.555, 5.05, 5.35, 7.45); // under Biggs's tank
+  skin(6.4, 6.605, 5.35, 7.45);
+  skin(3.555, 6.605, 7.45, 7.66); // clean wall to the front corner
   box(0.1, 2.98, 0.75, wall, -3.45, 5.08, -3.3, walls);
   // See-through epoxy glass floor, Mike's teal swirl pour with the tiger
   // print over it in the strong floor print, so the stripes read at a slant:
@@ -165,7 +179,15 @@ export function buildMuseum(mats: MuseumMaterials, covers: VideoCoversHandle, re
   glassFloor(3.3, 4.65, -5.12, -1.35);
   glassFloor(2.75, 3.35 + DEEPER, -2.14, -2.0 + DEEPER / 2);
   const thresholdFloor = createSolidTigerEpoxyFloor();
-  box(0.42, 0.05, LANDING_DOORWAY.z1 - LANDING_DOORWAY.z0, thresholdFloor, -0.58, 3.575, (LANDING_DOORWAY.z0 + LANDING_DOORWAY.z1) / 2);
+  // Glass strip in the landing doorway threshold over the tanks' bottom
+  // connection, so the fish are seen swimming under the doorway; solid
+  // tiger edges either side, same walking height as before
+  const thresholdGlass = new THREE.MeshStandardMaterial({ color: 0xa9dde0, transparent: true, opacity: 0.22, roughness: 0.05, depthWrite: false });
+  const glassStrip = box(0.34, 0.05, LANDING_DOORWAY.z1 - LANDING_DOORWAY.z0, thresholdGlass, -0.67, 3.575, (LANDING_DOORWAY.z0 + LANDING_DOORWAY.z1) / 2);
+  glassStrip.name = 'glass threshold over the fish tank bottom connection';
+  glassStrip.renderOrder = 3;
+  box(0.04, 0.05, LANDING_DOORWAY.z1 - LANDING_DOORWAY.z0, thresholdFloor, -0.86, 3.575, (LANDING_DOORWAY.z0 + LANDING_DOORWAY.z1) / 2);
+  box(0.13, 0.05, LANDING_DOORWAY.z1 - LANDING_DOORWAY.z0, thresholdFloor, -0.435, 3.575, (LANDING_DOORWAY.z0 + LANDING_DOORWAY.z1) / 2);
   box(0.42, 0.05, 3.76 + LANDING_WAY.z1, thresholdFloor, -0.58, 3.575, (LANDING_WAY.z1 - 3.76) / 2);
   // The museum ceiling matches the walls: see-through teal epoxy with the
   // tiger print. Same slab, same place, still in the walls group so the

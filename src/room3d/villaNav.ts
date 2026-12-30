@@ -83,15 +83,13 @@ const SOLID: Record<NavFloor, [number, number, number, number][]> = {
     [-6.9, DIVE.x - 0.42, 0.94, 1.6 + DEEPER],
     [DIVE.x + 0.42, -3.42, 0.94, 1.6 + DEEPER],
     [DIVE.x - 0.42, DIVE.x + 0.42, DIVE.tip - 0.12, 1.6 + DEEPER],
-    [-0.6, 0.62, ROOF.steps.head - 0.5, ROOF.steps.foot + 0.02], // steps up to the roof
-    [0.57, 1.78, -1.01, 4.01], // the one widened staircase fish tank, beside the rooftop steps
-    [0.26, 0.76, 3.51, 4.02], // tank ceiling riser at the stair foot
+    [-0.6, 0.62, ROOF.steps.head - 0.5, ROOF.steps.foot + 0.02], // steps up to the roof (dry, tank not attached)
+    [0.68, 1.04, 1.1, 2.4], // aquarium east surround beside the flight (gap from treads/handrail)
     [5.58, 5.7, 1.66, 5.66], // clean wall behind live calendar and tour map (no tank round them)
-    [5.24, 5.66, -3.66, -3.24], // 360 tank north-east corner vertical riser
-    [5.24, 5.66, -3.32, 1.75], // east wall tank baseboard + middle panel Biggs room
-    [5.24, 5.66, 5.58, 7.7], // east wall south tank panel over closet
-    [-0.84, -0.52, 0.88, 3.06], // tank wall left of the roof stairs (route round foot/head stays open)
-    [-3.72, -3.26, 4.64, 5.92], // museum wall aquarium, built into the glass wall south of the library
+    // Both connected tanks are inside the divider wall above (museum
+    // z 0.15..2.95, Biggs's z 5.35..7.45, bottom connection under the
+    // doorway threshold), already solid there; the arched top sits under
+    // the roof steps solid. No other tank solids anywhere.
     [-3.5, -3.4, -3.7, -2.96], // divider between photos and videos
     [1.26, 2.84, -3.6, -3.2], // sideboard under the bio wall
     [CLOSET.x1 - 0.16, 5.7, CLOSET.mirrorZ - 0.55, CLOSET.mirrorZ + 0.55], // the closet's mirror

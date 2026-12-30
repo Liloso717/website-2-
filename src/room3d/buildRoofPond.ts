@@ -10,10 +10,8 @@ import { createEpoxyTigerRoofFloor } from './marble';
  * epoxy tiger, poured in house metres so it runs consistent with every
  * other floor) at clearer strength, over a real cut in the roof slab and
  * Biggs's ceiling (buildArchitecture). Standing anywhere on the roof —
- * bar, sofa, telescope side — you look straight down into Biggs's room,
- * and the staircase tank's widened top segment runs under the deck's west
- * edge, so the fish show through the ceiling glass too. The one tank is
- * still only at the staircase; this is just the floor over it.
+ * bar, sofa, telescope side — you look straight down into Biggs's room.
+ * No tank up here: the two connected tanks are in the divider wall below.
  *
  * Single faces top and bottom (never a transparent box, which flickers),
  * top flush at the walk height ROOF.y. Raycast off: a deck-sized tagged
@@ -33,7 +31,7 @@ export function buildRoofPond(): THREE.Group {
   const top = new THREE.Mesh(new THREE.PlaneGeometry(w, d), mat);
   top.rotation.x = -Math.PI / 2;
   top.position.set(cx, Y, cz);
-  top.name = 'rooftop floor, whole see-through epoxy tiger over Biggs room and tank';
+  top.name = 'rooftop floor, whole see-through epoxy tiger over Biggs room';
   // No shadow receive: furniture shadows would land on the glass AND again
   // on the room floor below (double shadow); grounding reads through it
   top.receiveShadow = false;

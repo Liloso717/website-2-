@@ -78,12 +78,21 @@ present('src/room3d/createVillaScene.ts', /calendar: scheduleStop\(/, '3D calend
 present('src/room3d/createVillaScene.ts', /map: scheduleStop\(/, '3D tour-map stop stays');
 present('src/components/LiveCalendarModal.tsx', /WorldBookingMap/, 'Tour map stays on the live calendar');
 
-// One fish tank, at the staircase
+// Two connected rectangle fish tanks in the divider wall (Mike: museum
+// wall tank + another tank for Biggs's wall, and they connect) — no tank
+// anywhere else: not stairs, globe, closet, ceiling or calendar wall.
 {
   const calls = files.filter((f) => /buildAquarium\(\)/.test(f.text) && !f.path.endsWith('buildAquarium.ts'));
-  check(calls.length === 1, `Exactly one staircase tank is built — call sites: ${calls.map((f) => f.path).join(', ') || 'none'}`);
-  const fish = files.filter((f) => /fishMesh = /.test(f.text));
-  check(fish.length === 1 && fish[0].path === 'src/room3d/buildAquarium.ts', 'Fish live only in the staircase tank');
+  check(calls.length === 1, `Exactly one aquarium build (both connected tanks) — call sites: ${calls.map((f) => f.path).join(', ') || 'none'}`);
+  const aquarium = files.find((f) => f.path === 'src/room3d/buildAquarium.ts');
+  check(
+    !!aquarium && /MUSEUM_TANK/.test(aquarium.text) && /BIGGS_TANK/.test(aquarium.text) && /BOTTOM_CHANNEL/.test(aquarium.text) && /STAIR_ARCH/.test(aquarium.text),
+    'Museum tank + Biggs tank + bottom connection + arched top under stairs all present'
+  );
+  check(
+    !!aquarium && ['tiger', 'lion', 'puffer', 'stingray', 'oscar', 'clown'].every((sp) => aquarium.text.includes(`'${sp}'`)),
+    "Biggs's fish species all present: tiger, lion, puffer, stingray, Oscar, clown"
+  );
 }
 
 // VIP rename stays
