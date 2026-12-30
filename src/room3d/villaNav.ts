@@ -84,7 +84,7 @@ const SOLID: Record<NavFloor, [number, number, number, number][]> = {
     [DIVE.x + 0.42, -3.42, 0.94, 1.6 + DEEPER],
     [DIVE.x - 0.42, DIVE.x + 0.42, DIVE.tip - 0.12, 1.6 + DEEPER],
     [-0.6, 0.62, ROOF.steps.head - 0.5, ROOF.steps.foot + 0.02], // steps up to the roof
-    [0.62, 1.05, 0.8, 3.24], // the reef aquarium beside the rooftop steps
+    [0.62, 1.55, 0.53, 3.52], // the reef aquarium beside the rooftop steps
     [-3.5, -3.4, -3.7, -2.96], // divider between photos and videos
     [1.26, 2.84, -3.6, -3.2], // sideboard under the bio wall
     [CLOSET.x1 - 0.16, 5.7, CLOSET.mirrorZ - 0.55, CLOSET.mirrorZ + 0.55], // the closet's mirror
