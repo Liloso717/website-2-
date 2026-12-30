@@ -196,15 +196,9 @@ export function buildRoofDeck(): RoofDeckHandle {
     const t = i / (count + 1);
     box(climb, 0.98, 0.045, 0.24, x, LOFT + (Y - LOFT) * t, foot + (head - foot) * t, tint(0x0e7c86), 0.01);
   }
-  const from = new THREE.Vector3(0, LOFT, foot);
-  const to = new THREE.Vector3(0, Y, head);
-  const pitch = Math.atan2(to.z - from.z, to.y - from.y);
-  [-0.51, 0.51].forEach((dx) => {
-    const side = softBox(0.05, from.distanceTo(to), 0.2, 0.01, 1).rotateX(pitch);
-    climb.add(place(side, x + dx, (LOFT + Y) / 2, (foot + head) / 2), ink);
-    const hand = new THREE.CylinderGeometry(0.02, 0.02, from.distanceTo(to), 10).rotateX(pitch);
-    climb.add(place(hand, x + dx, (LOFT + Y) / 2 + 0.72, (foot + head) / 2), ink);
-  });
+  // No stringer/handrail: sloped tank walls flank both sides of the climb
+  // (buildAquarium), fish left and right as Biggs goes up, tank under the
+  // stairs too. Inner faces x -0.56..0.56 keep the stair width unchanged.
   const climbMesh = new THREE.Mesh(climb.build(), paint);
   climbMesh.castShadow = climbMesh.receiveShadow = true;
   steps.add(climbMesh);
