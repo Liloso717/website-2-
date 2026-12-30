@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import sealUrl from '../assets/images/villa_seal_512.webp';
 import { Joiner, place, seeded, tint, type Tint } from '../squads/shapes';
 import { loadPicture } from './wallPictures';
-import { createSolidTigerEpoxyFloor } from './marble';
+import { createEpoxyTigerFloor, createMarbleFloors } from './marble';
 
 type Spot = [x: number, z: number];
 
@@ -207,8 +207,14 @@ export function buildRiver(): RiverHandle {
     map.anisotropy = 4;
     return map;
   };
-  // Single opaque tiger-epoxy bed matching the museum floor cleanly beneath the water
-  const bed = new THREE.Mesh(sheet, createSolidTigerEpoxyFloor());
+  // The bed wears the museum floor's pattern: see-through tiger print epoxy
+  // over a plain epoxy backing, so the whole channel matches without a hole
+  // showing through where the ground is cut away for the water
+  const backing = new THREE.Mesh(sheet, createMarbleFloors().white);
+  backing.position.y = RIVER.floor - 0.015;
+  backing.receiveShadow = true;
+  group.add(backing);
+  const bed = new THREE.Mesh(sheet, createEpoxyTigerFloor());
   bed.position.y = RIVER.floor;
   bed.receiveShadow = true;
   group.add(bed);

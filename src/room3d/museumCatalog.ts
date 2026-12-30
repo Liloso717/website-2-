@@ -42,7 +42,7 @@ import onsetUrl from '../assets/images/villa_photo_onset.webp';
 import portraitUrl from '../assets/images/villa_photo_portrait.webp';
 import sessionUrl from '../assets/images/villa_photo_session.webp';
 import turntableUrl from '../assets/images/villa_photo_turntable.webp';
-import { FRONT_PICTURES_Z, SIDE_PICTURES_Z } from './galleryLight';
+import { SIDE_PICTURES_Z } from './galleryLight';
 import type { CameraPreset } from './types';
 
 export interface MuseumPhotoSpec {
@@ -63,12 +63,6 @@ export const ART_WALL_PICTURE = '/assets/villa/art-wall.webp?v=2';
 const BACK_Z = -3.61;
 const LEFT_X = -6.665;
 const FACING_RIGHT = Math.PI / 2;
-
-/**
- * The freestanding lookbook wall in the museum's open half: the walls were full,
- * so these six hang three to a side, facing the side-wall pictures and the glass.
- */
-export const LOOKBOOK_WALL = { x: -2.15, thick: 0.12, z0: 0.05, z1: 3.15, top: 6.0 };
 
 /** Single source of truth for both the 3D 2F Museum frames and the in-room Exhibit Lightbox */
 export const MUSEUM_PHOTOS: MuseumPhotoSpec[] = [
@@ -116,27 +110,30 @@ export const MUSEUM_PHOTOS: MuseumPhotoSpec[] = [
       turn: -Math.PI / 2,
     })
   ),
-  // On the freestanding lookbook wall: three facing the side-wall pictures, and
-  // the two left facing the glass recentered as a pair either side of the middle
+  // The five that hung on the freestanding lookbook wall Mike had removed
+  // from the museum entrance, rehung on the room's own surfaces: two on
+  // the library's back, one in the gap on the side wall, two on the
+  // front glass. Same frames, titles and tapping as before.
   ...(
     [
-      // Facing the side-wall pictures
-      ['lookbook-race-crosswalk', raceCrosswalkUrl, 'Race Jacket Crosswalk', [0.66, 0.88], 1, FRONT_PICTURES_Z[0]],
-      ['lookbook-suit-necklace', suitNecklaceUrl, 'Brown Suit and Pendant', [0.66, 0.88], 1, FRONT_PICTURES_Z[1]],
-      ['lookbook-tan-shirt', tanShirtUrl, 'Fedora and Tan Shirt', [0.66, 0.88], 1, FRONT_PICTURES_Z[2]],
-      // Facing the glass
-      ['lookbook-tiger-details', tigerDetailsUrl, 'Teal Tiger, Every Angle', [0.7, 0.74], -1, SIDE_PICTURES_Z[0]],
-      ['lookbook-suv', suvUrl, 'Suit Up in the SUV', [0.7, 0.39], -1, SIDE_PICTURES_Z[1]],
+      // On the library's back, facing into the museum
+      ['lookbook-race-crosswalk', raceCrosswalkUrl, 'Race Jacket Crosswalk', [0.66, 0.88], [-3.42, 5.1, 3.0], -Math.PI / 2],
+      ['lookbook-suit-necklace', suitNecklaceUrl, 'Brown Suit and Pendant', [0.66, 0.88], [-3.42, 5.1, 4.0], -Math.PI / 2],
+      // In the gap on the side wall, between the screens and the pair
+      ['lookbook-tan-shirt', tanShirtUrl, 'Fedora and Tan Shirt', [0.6, 0.8], [-0.85, 5.1, 0.135], -Math.PI / 2],
+      // On the front glass
+      ['lookbook-tiger-details', tigerDetailsUrl, 'Teal Tiger, Every Angle', [0.7, 0.74], [-2.72, 5.1, 5.7], Math.PI],
+      ['lookbook-suv', suvUrl, 'Suit Up in the SUV', [0.7, 0.39], [-1.68, 5.1, 5.7], Math.PI],
     ] as const
   ).map(
-    ([item, url, title, size, side, z]): MuseumPhotoSpec => ({
+    ([item, url, title, size, at, turn]): MuseumPhotoSpec => ({
       item,
       url,
       title,
       note: 'W Club Lookbook',
       size: [size[0], size[1]],
-      at: [LOOKBOOK_WALL.x + (side * LOOKBOOK_WALL.thick) / 2, 5.1, z],
-      turn: (side * Math.PI) / 2,
+      at: [at[0], at[1], at[2]],
+      turn,
     })
   ),
   // The art wall, written by scripts/house/hang_art_wall.py
