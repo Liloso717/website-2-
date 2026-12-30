@@ -34,7 +34,7 @@ import { buildAdSpaces, type AdSpacesHandle } from './buildAdSpaces';
 import { buildMailbox, type MailboxHandle } from './buildMailbox';
 import { buildJewelry, type JewelryHandle } from './buildJewelry';
 import type { MirrorSpec } from './mirrors';
-import { createMarbleFloors } from './marble';
+import { createEpoxyTigerWall, createMarbleFloors } from './marble';
 import { buildWallpaper } from './wallpaper';
 import { createVideoCovers } from './videoCovers';
 import { createVideoReel, type VideoReelHandle } from './videoReel';
@@ -258,11 +258,8 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
     depthWrite: false,
     side: THREE.DoubleSide,
   });
-  const interiorWallMat = new THREE.MeshStandardMaterial({
-    color: 0xeeeae2,
-    roughness: 0.9,
-    metalness: 0.0,
-  });
+  // Interior walls: the museum floor's see-through epoxy pour, tiger print kept over it
+  const interiorWallMat = createEpoxyTigerWall();
   const walnutMat = new THREE.MeshStandardMaterial({
     color: 0xffffff,
     map: textures.walnutWood,

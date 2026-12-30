@@ -15,6 +15,7 @@ import { COVER_COUNT, type VideoCoversHandle } from './videoCovers';
 import type { VideoReelHandle } from './videoReel';
 import { BODY, drawnSurface, HEADING, siteFonts } from './wallPictures';
 import { isMobileOrLowMemDevice } from '../dressup/utils/mobilePerf';
+import { createEpoxyTigerWall } from './marble';
 
 interface MuseumMaterials {
   concrete: THREE.Material;
@@ -87,12 +88,15 @@ export function buildMuseum(mats: MuseumMaterials, covers: VideoCoversHandle, re
   const walls = new THREE.Group();
   group.add(walls);
   const plaster = new THREE.MeshStandardMaterial({ color: 0xf3efe7, roughness: 0.94, emissive: 0xf3e6d2, emissiveIntensity: 0.16 });
+  // The walls themselves: the floor's see-through epoxy pour, tiger print kept over it.
+  // Shared house-wide; the gallery lighting below only darkens it inside this room.
+  const wall = createEpoxyTigerWall();
   const green = new THREE.MeshStandardMaterial({ color: 0x0f3732, roughness: 0.92, emissive: 0x0f3732, emissiveIntensity: 0.25 });
   const seat = new THREE.MeshStandardMaterial({ color: 0x23201e, roughness: 0.5 });
   const rope = new THREE.MeshStandardMaterial({ color: 0x138a86, roughness: 0.7 });
   const leaves = new THREE.MeshStandardMaterial({ color: 0x3b633c, roughness: 0.78 });
   // Dark in here, so the pictures and screens stand out under their spotlights
-  [plaster, green, seat, rope, leaves, mats.black, mats.gold, mats.oak, mats.walnut].forEach((mat) => lightForGallery(mat));
+  [plaster, wall, green, seat, rope, leaves, mats.black, mats.gold, mats.oak, mats.walnut].forEach((mat) => lightForGallery(mat));
 
   const add = (geo: THREE.BufferGeometry, mat: THREE.Material, x: number, y: number, z: number, parent: THREE.Object3D = group) => {
     const mesh = new THREE.Mesh(geo, mat);
@@ -117,14 +121,14 @@ export function buildMuseum(mats: MuseumMaterials, covers: VideoCoversHandle, re
   // Shell. The doorway to the loft is the gap at the back of the right-hand wall
   box(6.15, 3.05, 0.2, mats.concrete, -3.82, 5.08, -3.76, walls);
   box(0.2, 3.05, 4.78, mats.concrete, -6.8, 5.08, -1.335, walls);
-  box(3.36, 2.98, 0.04, plaster, -5.12, 5.08, -3.63, walls);
+  box(3.36, 2.98, 0.04, wall, -5.12, 5.08, -3.63, walls);
   box(2.66, 2.98, 0.04, green, -2.12, 5.08, -3.63, walls);
-  box(0.03, 2.98, 4.6, plaster, -6.685, 5.08, -1.35, walls);
+  box(0.03, 2.98, 4.6, wall, -6.685, 5.08, -1.35, walls);
   box(0.05, 2.98, LANDING_DOORWAY.z0 - LANDING_WAY.z1, green, -0.825, 5.08, (LANDING_DOORWAY.z0 + LANDING_WAY.z1) / 2, walls);
   box(0.05, 2.98, -0.28 + DEEPER - LANDING_DOORWAY.z1, green, -0.825, 5.08, (-0.28 + DEEPER + LANDING_DOORWAY.z1) / 2, walls);
   box(0.05, 0.7, LANDING_DOORWAY.z1 - LANDING_DOORWAY.z0, green, -0.825, 6.22, (LANDING_DOORWAY.z0 + LANDING_DOORWAY.z1) / 2, walls);
   box(0.05, 0.84, 3.62 + LANDING_WAY.z1, green, -0.825, 6.15, (LANDING_WAY.z1 - 3.62) / 2, walls);
-  box(0.1, 2.98, 0.75, plaster, -3.45, 5.08, -3.3, walls);
+  box(0.1, 2.98, 0.75, wall, -3.45, 5.08, -3.3, walls);
   // See-through epoxy glass floor, Mike's teal swirl pour: the UGC studio
   // below shows through the tint. One continuous seamless sheet — no square
   // tiles or pane divisions, the swirls flow uninterrupted; only a clean
