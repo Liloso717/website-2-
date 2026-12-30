@@ -186,6 +186,7 @@ function DeferredAppRoot() {
   );
 }
 
+document.getElementById('root')?.setAttribute('data-booted', '1');
 createRoot(document.getElementById('root')!).render(
   <AppErrorBoundary>
     <DissolveProvider>

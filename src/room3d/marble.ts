@@ -4,7 +4,7 @@
  */
 
 import * as THREE from 'three';
-import { isMobileOrLowMemDevice, releaseCanvas } from '../dressup/utils/mobilePerf';
+import { releaseCanvas } from '../dressup/utils/mobilePerf';
 
 /**
  * Mike's floor, from his reference photo: glossy teal epoxy resin with deep
@@ -16,7 +16,7 @@ import { isMobileOrLowMemDevice, releaseCanvas } from '../dressup/utils/mobilePe
  * room to room and pane to pane instead of tiling per slab. No mirror
  * render pass — the gloss is clearcoat and environment sheen only.
  */
-const getPourSize = () => (isMobileOrLowMemDevice() ? 256 : 512);
+const getPourSize = () => 512;
 /** How much floor one pour of the texture covers, in metres */
 const SPAN = 11;
 
@@ -156,7 +156,7 @@ function pourEpoxy(): THREE.DataTexture {
   // exact same colour everywhere and never touches the buggy path
   texture.colorSpace = THREE.NoColorSpace;
   texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
-  texture.anisotropy = isMobileOrLowMemDevice() ? 2 : 8;
+  texture.anisotropy = 8;
   texture.needsUpdate = true;
   return texture;
 }
@@ -180,12 +180,11 @@ export function createMarbleFloors(): MarbleFloors {
   const picture = { value: pour() };
 
   const lay = () => {
-    const mobile = isMobileOrLowMemDevice();
     const mat = new THREE.MeshPhysicalMaterial({
       color: 0xffffff,
-      roughness: mobile ? 0.12 : 0.08,
+      roughness: 0.08,
       metalness: 0,
-      clearcoat: mobile ? 0 : 1,
+      clearcoat: 1,
       clearcoatRoughness: 0.06,
       envMapIntensity: 1.35,
     });
@@ -247,12 +246,11 @@ export function createEpoxyFloorBacking(lit = false): THREE.MeshPhysicalMaterial
   const made = lit ? sharedLitBacking : sharedFloorBacking;
   if (made) return made;
   const picture = { value: pour() };
-  const mobile = isMobileOrLowMemDevice();
   const mat = new THREE.MeshPhysicalMaterial({
     color: 0xffffff,
     roughness: 0.18,
     metalness: 0,
-    clearcoat: mobile ? 0 : 0.6,
+    clearcoat: 0.6,
     clearcoatRoughness: 0.12,
     envMapIntensity: 0.9,
     emissive: lit ? 0x0a3a40 : 0x000000,
@@ -362,7 +360,6 @@ function acquireStripesUniform(): { value: THREE.Texture } {
   if (!sharedStripesLoading && sharedStripesUniform.value.image === sharedStripesBlankCanvas) {
     sharedStripesLoading = true;
     const targetUniform = sharedStripesUniform;
-    const mobile = isMobileOrLowMemDevice();
     new THREE.TextureLoader().load(
       STRIPES,
       (tex: THREE.Texture) => {
@@ -374,7 +371,7 @@ function acquireStripesUniform(): { value: THREE.Texture } {
         // Hand-decoded in the shader like the pour (see DECODE)
         tex.colorSpace = THREE.NoColorSpace;
         tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-        tex.anisotropy = mobile ? 2 : 8;
+        tex.anisotropy = 8;
         const prev = targetUniform.value;
         targetUniform.value = tex;
         prev.dispose();
@@ -406,15 +403,14 @@ function releaseStripesUniform() {
 }
 
 function makeEpoxyTiger(solid: boolean, strongPrint: boolean, clearer = false): THREE.MeshPhysicalMaterial {
-  const mobile = isMobileOrLowMemDevice();
   const epoxy = { value: pour() };
   const stripes = acquireStripesUniform();
 
   const mat = new THREE.MeshPhysicalMaterial({
     color: 0xffffff,
-    roughness: mobile ? 0.12 : 0.08,
+    roughness: 0.08,
     metalness: 0,
-    clearcoat: mobile ? 0 : 1,
+    clearcoat: 1,
     clearcoatRoughness: 0.06,
     envMapIntensity: clearer ? 1.0 : 1.25,
     emissive: 0x062a30,

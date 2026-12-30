@@ -49,6 +49,7 @@ import {
 } from './buildCharacter';
 import {
   detectSoftwareWebGL,
+  detectWeakGpu,
   isMobileOrLowMemDevice,
   releaseCanvas,
 } from '../dressup/utils/mobilePerf';
@@ -1328,6 +1329,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   const { container } = options;
   const isMobile = isMobileOrLowMemDevice() || window.innerWidth < 768;
   const isSoftwareGpu = detectSoftwareWebGL();
+  const isWeakGpu = isSoftwareGpu || detectWeakGpu();
 
   // =========================================================
   // RENDERER, SCENE, DUAL CAMERAS (ORTHO 3RD + PERSPECTIVE 1ST/2ND)
@@ -1337,9 +1339,9 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     renderer = new THREE.WebGLRenderer({
       // MSAA is one of the priciest things a phone GPU can be asked for, and the pixel
       // ratio below already smooths edges — desktop keeps antialiasing, phones skip it
-      antialias: !isSoftwareGpu && !isMobile,
+      antialias: !isWeakGpu && !isMobile,
       alpha: true, // the TVs are windows onto the player, which plays behind all this
-      powerPreference: isMobile ? 'default' : 'high-performance',
+      powerPreference: isMobile || isWeakGpu ? 'default' : 'high-performance',
     });
   } catch {
     renderer = new THREE.WebGLRenderer({
@@ -1351,11 +1353,11 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   // Steady crisp pixel ratio: never reallocates framebuffers on camera start/stop (watchSpeed adjusts only if sustained FPS drops)
   const screenRatio = window.devicePixelRatio || 1;
   const RATIO_STEPS = (
-    isSoftwareGpu
-      ? [1, 0.85, 0.75]
+    isWeakGpu
+      ? [1, 0.85, 0.7]
       : isMobile
-      ? [1.0, 0.85, 0.72]
-      : [1.5, 1.25, 1.05, 0.9]
+      ? [1.2, 1.05, 0.9, 0.75]
+      : [1.75, 1.4, 1.15, 1]
   ).map((q) => Math.min(screenRatio, q));
   let quality = loadQuality(RATIO_STEPS.length);
   const STILL_STEPS = RATIO_STEPS;
@@ -1366,7 +1368,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   renderer.setSize(viewW, viewH);
   renderer.shadowMap.enabled = !isSoftwareGpu;
   // Soft shadows sample the shadow map many times per pixel; phones get plain PCF
-  renderer.shadowMap.type = isMobile ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
+  renderer.shadowMap.type = isMobile || isWeakGpu ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
   // Redrawn only when something that casts one has moved (see updateShadows)
   renderer.shadowMap.autoUpdate = false;
   renderer.shadowMap.needsUpdate = !isSoftwareGpu;
@@ -1439,7 +1441,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       return null;
     }
   };
-  let reflections = buildReflections();
+  let reflections = isWeakGpu ? null : buildReflections();
   scene.environment = reflections?.texture ?? null;
   scene.environmentIntensity = 0.34;
 
@@ -1575,7 +1577,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   const sunLight = new THREE.DirectionalLight(0xfff8ec, 2.1);
   sunLight.position.set(-9, 19, 14);
   sunLight.castShadow = true;
-  const shadowRes = isMobile ? 512 : 1024;
+  const shadowRes = isWeakGpu ? 512 : isMobile ? 1024 : 2048;
   sunLight.shadow.mapSize.set(shadowRes, shadowRes);
   sunLight.shadow.camera.left = -12;
   sunLight.shadow.camera.right = 12;
@@ -6706,7 +6708,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     options.onContextLostChange?.(false);
     try {
       reflections?.dispose();
-      reflections = buildReflections();
+      reflections = isWeakGpu ? null : buildReflections();
       const envTex = reflections?.texture ?? null;
       scene.environment = envTex;
       for (const mat of shinyMaterials) mat.envMap = envTex;
@@ -10650,7 +10652,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     },
   });
   const updateMirrors = (cam: any, dt: number) => {
-    if (!isSoftwareGpu && !contextLost && !paused) mirrors.update(cam, dt, isActive());
+    if (!isWeakGpu && !contextLost && !paused) mirrors.update(cam, dt, isActive());
   };
 
   let skipFrame = false;

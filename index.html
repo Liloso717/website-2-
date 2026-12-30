@@ -114,7 +114,31 @@
         <p>Official Registered Business: The W Club Biggs LLC · Nashville, TN · Contact: <a href="mailto:biggs717o@gmail.com" style="color:#E5C158;">biggs717o@gmail.com</a></p>
       </main>
     </noscript>
+    <script>
+      // Boot watchdog (plain ES5 for old Macs): if the app never replaces the
+      // loading star, say so instead of spinning forever.
+      setTimeout(function () {
+        var root = document.getElementById('root');
+        if (!root || root.getAttribute('data-booted')) return;
+        if (root.innerHTML.indexOf('bootStarSpin') === -1) return;
+        root.innerHTML = '<main style="max-width:560px;margin:12vh auto;padding:28px;font-family:system-ui,sans-serif;color:#FAF7F0;text-align:center">'
+          + '<h1 style="font-size:22px">Thewclubbiggs is taking a while</h1>'
+          + '<p style="color:#ccc;line-height:1.5">This computer or browser may be older. Try a hard refresh (Cmd+Shift+R), close other tabs, or open the site in Chrome. Clearing the saved copy below fixes most stuck loads.</p>'
+          + '<button id="boot-clear" style="min-height:44px;padding:10px 22px;border-radius:999px;border:0;background:#E5C158;color:#111;font-weight:800;cursor:pointer">Clear saved copy &amp; reload</button></main>';
+        var b = document.getElementById('boot-clear');
+        if (b) b.onclick = function () {
+          var done = function () { location.reload(); };
+          try {
+            var jobs = [];
+            if ('serviceWorker' in navigator) jobs.push(navigator.serviceWorker.getRegistrations().then(function (rs) { return Promise.all(rs.map(function (r) { return r.unregister(); })); }));
+            if (window.caches) jobs.push(caches.keys().then(function (ks) { return Promise.all(ks.map(function (k) { return caches.delete(k); })); }));
+            Promise.all(jobs).then(done, done);
+          } catch (e) { done(); }
+        };
+      }, 15000);
+    </script>
     <script type="module" src="/src/main.tsx"></script>
+    <script nomodule>document.getElementById("root").innerHTML="<main style=\"max-width:560px;margin:12vh auto;padding:28px;font-family:system-ui,sans-serif;color:#FAF7F0;text-align:center\"><h1>Thewclubbiggs</h1><p>This browser is too old for the site. Please open it in a newer Chrome or Safari.</p></main>";</script>
     <!-- Defer non-critical 3P scripts (AdSense) until after initial load so hero frame gets full priority -->
     <script>
       window.addEventListener('load', function () {

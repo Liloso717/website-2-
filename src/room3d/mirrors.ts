@@ -84,8 +84,9 @@ void main() {
  * is redrawn at a time, and only while it's in view and big enough to see something in.
  */
 export function createMirrors(specs: MirrorSpec[], { renderer, scene, isMobile, tidy }: MirrorsOptions): MirrorsHandle {
-  // Mobile-safe crisp reflection target (256px on phones, 512px on desktop) — cuts iPhone framebuffer RAM by 55%
-  const tall = isMobile ? 256 : 512;
+  // Tall enough that a mirror filling a phone screen still looks like glass, not a thumbnail
+  const tall = isMobile ? 512 : 640;
+  const floats = renderer.extensions.has('EXT_color_buffer_half_float') || renderer.extensions.has('EXT_color_buffer_float');
   const view = new THREE.PerspectiveCamera();
   view.matrixAutoUpdate = false;
   const plane = new THREE.Plane();
@@ -111,7 +112,7 @@ export function createMirrors(specs: MirrorSpec[], { renderer, scene, isMobile, 
     return {
       mesh,
       uniforms,
-      wide: Math.max(isMobile ? 128 : 192, wide),
+      wide: Math.max(192, wide),
       middle: new THREE.Vector3((x0 + x1) / 2, (y0 + y1) / 2, z),
       corners: [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(([x, y]) => new THREE.Vector3(x, y, z).applyMatrix4(mesh.matrixWorld)),
       target: null as THREE.WebGLRenderTarget | null,
@@ -165,14 +166,15 @@ export function createMirrors(specs: MirrorSpec[], { renderer, scene, isMobile, 
     }
     if (!mirror.target) {
       mirror.target = new THREE.WebGLRenderTarget(mirror.wide, tall, {
-        type: THREE.UnsignedByteType,
-        // UnsignedByte + no mipmaps + 0x MSAA on mobile (2x desktop) avoids WebGL2
-        // HalfFloat+MSAA framebuffer crashes on iOS Safari / Android Chrome / older macOS GPUs
-        samples: isMobile ? 0 : 2,
+        type: floats ? THREE.HalfFloatType : THREE.UnsignedByteType,
+        // A small target redrawn a few times a second can afford 2x
+        // on a phone (one live target at a time there), 4x elsewhere.
+        samples: isMobile ? 2 : 4,
       });
-      mirror.target.texture.generateMipmaps = false;
-      mirror.target.texture.minFilter = THREE.LinearFilter;
-      mirror.target.texture.magFilter = THREE.LinearFilter;
+      // Mipmaps too: without them a mirror seen small shimmers as its
+      // picture is minified. Same resolution, no graphics downgrade.
+      mirror.target.texture.generateMipmaps = true;
+      mirror.target.texture.minFilter = THREE.LinearMipmapLinearFilter;
     }
     // The same camera, reflected in the glass. Flipped left to right as well, so shapes don't turn inside out
     plane.setFromNormalAndCoplanarPoint(normal, centre);
@@ -256,15 +258,15 @@ export function createMirrors(specs: MirrorSpec[], { renderer, scene, isMobile, 
         // camera between redraws.
         const every = isMobile
           ? !lively
-            ? 0.9
+            ? 0.6
             : size > 0.35
-            ? 0.35
-            : 0.55
+            ? 0.22
+            : 0.38
           : !lively
-          ? 0.35
+          ? 0.3
           : size > 0.35
-          ? 0.08
-          : 0.14;
+          ? 0.055
+          : 0.11;
         const late = mirror.age / every;
         if (late >= 1 && (!due || late > due.late)) due = { mirror, box, late };
       }
