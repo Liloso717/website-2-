@@ -12,7 +12,7 @@ import { softBox } from './softBox';
 import type { StudioSet } from './types';
 import { drawnSurface, HEADING, loadPicture, siteFonts } from './wallPictures';
 import { quads } from './quads';
-import { createEpoxyTigerWall } from './marble';
+import { createEpoxyFloorBacking, createEpoxyTigerFloor, createEpoxyTigerWall } from './marble';
 
 /** How far the patio pushes the field back from the house */
 export const PATIO = 9.8;
@@ -116,9 +116,13 @@ export function buildPatio(): PatioHandle {
   const post = (r: number, h: number, x: number, z: number, color: Tint, y = h / 2, to = solid) =>
     to.add(place(new THREE.CylinderGeometry(r, r, h, 14), x, y, z), color);
   // ---------- pool deck / patio along the water ----------
-  // The see-through teal epoxy pour with the tiger print over it, same as the
-  // walls. The water itself stays water; the deck round it is epoxy glass.
-  // Same footprint and top height as the old teak planks, so walking is unchanged.
+  // The see-through teal epoxy pour with the tiger print over it. The deck
+  // is a floor, so it wears the floor version — stronger print, clearer
+  // field — as one single-face sheet over an offset-pour backing, the same
+  // construction as the showroom and Biggs's room floors, so the depth
+  // shows and no transparent box face blends through the top. The water
+  // itself stays water. Same footprint and top height (y = 0.085) as the
+  // old teak planks, so walking is unchanged.
   const deck = { x0: -9.4, x1: -1.15, z0: -13.7, z1: -5 };
   const { lagoon } = RIVER;
   const epoxyTiger = createEpoxyTigerWall();
@@ -130,9 +134,22 @@ export function buildPatio(): PatioHandle {
     group.add(mesh);
     return mesh;
   };
-  sheet(lagoon.x0 + 0.28, deck.x1, deck.z0, lagoon.z0 - 0.2, 0.06);
-  sheet(lagoon.x1 + 0.24, deck.x1, lagoon.z0 - 0.2, lagoon.z1 + 0.2, 0.06);
-  sheet(deck.x0, deck.x1, lagoon.z1 + 0.2, deck.z1, 0.06);
+  const deckSheet = (x0: number, x1: number, z0: number, z1: number) => {
+    const backing = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, z1 - z0), createEpoxyFloorBacking());
+    backing.rotation.x = -Math.PI / 2;
+    backing.position.set((x0 + x1) / 2, 0.04, (z0 + z1) / 2);
+    backing.receiveShadow = true;
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, z1 - z0), createEpoxyTigerFloor());
+    mesh.rotation.x = -Math.PI / 2;
+    mesh.position.set((x0 + x1) / 2, 0.085, (z0 + z1) / 2);
+    mesh.receiveShadow = true;
+    mesh.renderOrder = 1;
+    group.add(backing, mesh);
+    return mesh;
+  };
+  deckSheet(lagoon.x0 + 0.28, deck.x1, deck.z0, lagoon.z0 - 0.2);
+  deckSheet(lagoon.x1 + 0.24, deck.x1, lagoon.z0 - 0.2, lagoon.z1 + 0.2);
+  deckSheet(deck.x0, deck.x1, lagoon.z1 + 0.2, deck.z1);
   box(0.08, 0.07, deck.z1 - deck.z0 + 0.08, deck.x1 + 0.04, 0.062, (deck.z0 + deck.z1) / 2, black, 0);
   // Rails to get in and out by
   [-8.55, -9.35].forEach((z) => {

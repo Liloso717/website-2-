@@ -16,7 +16,7 @@ import type { StudioSet } from './types';
 import type { VideoReelHandle } from './videoReel';
 import { BODY, drawnSurface, HEADING, loadPicture, siteFonts } from './wallPictures';
 import { isMobileOrLowMemDevice, releaseCanvas } from '../dressup/utils/mobilePerf';
-import { createEpoxyTigerFloor, createEpoxyTigerWall } from './marble';
+import { createEpoxyFloorBacking, createEpoxyTigerFloor, createEpoxyTigerWall } from './marble';
 
 interface StudioMaterials {
   concrete: THREE.Material;
@@ -286,8 +286,9 @@ export function buildUgcStudio(mats: StudioMaterials, reel: VideoReelHandle): Ug
   // =========================================================
   // POOL — deck rim and coping in the see-through epoxy tiger, the pool floor
   // in the museum floor's pattern: see-through tiger print epoxy (strong
-  // print so it reads through the water), over the studio floor backing;
-  // the water stays water
+  // print so it reads through the water) over an offset-pour backing, so
+  // the depth shows through the sheet instead of the aligned studio floor
+  // cancelling it out; the water stays water
   // =========================================================
   const pool = setPiece('pool', 'Indoor pool');
   const pw = POOL.x1 - POOL.x0;
@@ -303,7 +304,15 @@ export function buildUgcStudio(mats: StudioMaterials, reel: VideoReelHandle): Ug
   box(T, rimH, pd, plaster, POOL.x1 - T / 2, wallY, pz, pool);
   soft(pw + 0.06, 0.05, T + 0.08, 0.02, plaster, px, POOL.rim, POOL.z1 - T / 2, pool);
   soft(T + 0.08, 0.05, pd, 0.02, plaster, POOL.x1 - T / 2, POOL.rim, pz, pool);
-  add(new THREE.PlaneGeometry(pw, pd), createEpoxyTigerFloor(), px, 0.1, pz, pool).rotation.x = -Math.PI / 2;
+  // Backing 28mm under the sheet, clear of the studio floor at y = 0.06;
+  // sheet after opaque and before the seal and water, so sorting is fixed
+  const poolBacking = add(new THREE.PlaneGeometry(pw, pd), createEpoxyFloorBacking(), px, 0.072, pz, pool);
+  poolBacking.rotation.x = -Math.PI / 2;
+  poolBacking.receiveShadow = true;
+  const poolFloor = add(new THREE.PlaneGeometry(pw, pd), createEpoxyTigerFloor(), px, 0.1, pz, pool);
+  poolFloor.rotation.x = -Math.PI / 2;
+  poolFloor.receiveShadow = true;
+  poolFloor.renderOrder = 1;
 
   // Water: the light that dances on a pool, over the W Club seal at the bottom
   const poolSeal = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false });
