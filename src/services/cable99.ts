@@ -29,6 +29,9 @@ export interface Cable99Channel {
 
 export interface ShopTvVisualState {
   powered: boolean;
+  /** Someone has interacted with a TV (tapped it, opened the remote, picked a channel).
+   *  Until then the TVs show the Advertise Here standby and no player boots or decodes. */
+  engaged?: boolean;
   mode: 'cable99-channel' | 'wclub';
   channelNumber: number;
   callSign: string;

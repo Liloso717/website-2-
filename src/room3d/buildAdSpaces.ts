@@ -115,7 +115,7 @@ function paintForRent(ctx: CanvasRenderingContext2D, space: VillaAdSpace, photo:
   ctx.fillStyle = GREEN;
   const tv = id === 'shop-tv';
   const end = headline(ctx, tv ? 'Advertise your brand here' : 'Your brand here', 56, 60, w - side - 100, h * 0.62, tv ? 120 : 190);
-  pill(ctx, tv ? 'Tap the TV to book it' : 'Rent this billboard', 56, Math.min(end + 26, h - 130), 40, GREEN, PAPER);
+  pill(ctx, tv ? 'Tap the TV to watch' : 'Rent this billboard', 56, Math.min(end + 26, h - 130), 40, GREEN, PAPER);
 }
 
 function paintAd(ctx: CanvasRenderingContext2D, space: VillaAdSpace, ad: VillaAd, art: HTMLImageElement | null) {

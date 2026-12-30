@@ -40,13 +40,13 @@ export interface CornerTvHandle {
   setTvState: (next: ShopTvVisualState) => void;
   /** The picture for the ad break */
   setAd: (picture: THREE.Material) => void;
-  /** An ad is on instead of the show */
+  /** Advertise Here standby is on instead of the show (nobody has interacted with a TV yet) */
   adOn: () => boolean;
   /** Makes that screen a window onto the player behind the scene, and the rest of them pictures. -1 for none */
   setWindow: (at: number) => void;
-  /** Plays the ad again, for at least this many seconds */
+  /** Keeps the Advertise Here standby up (it stays until someone interacts with a TV) */
   showAd: (seconds: number) => void;
-  /** Counts the ad down. Only while a TV is in sight, so it's never over before anyone's seen it */
+  /** Kept for the scene loop: the standby no longer counts down */
   watch: (seconds: number) => void;
   setPaused: (paused: boolean) => void;
   setVisibleInView: (visible: boolean) => void;
@@ -77,9 +77,6 @@ const TVS: TvPlacement[] = [
   { room: 'yard', pos: [PATIO_TV.x, PATIO_TV.y, PATIO_TV.z], rotY: 0, size: [PATIO_TV.width / 1.343, PATIO_TV.width / 1.343] },
   { room: 'cave', pos: [CAVE_SCREEN.x + 0.0265, CAVE_SCREEN.y + 0.002, CAVE_SCREEN.z], rotY: -Math.PI / 2, size: [CAVE_SCREEN.width / 1.343, CAVE_SCREEN.height / 0.75], bare: true },
 ];
-
-/** How long the ad is up before the TV plays */
-const AD_SECONDS = 7;
 
 /**
  * Every TV in the house. They're on his own channel to begin with, which is his YouTube live while he's streaming, and
@@ -186,6 +183,27 @@ export function buildCornerTv(
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText('STANDBY · TAP FOR REMOTE', width / 2, height / 2);
+        return;
+      }
+
+      if (!tvState.engaged) {
+        // Advertise Here standby until someone interacts with a TV
+        const grad = ctx.createLinearGradient(0, 0, width, height);
+        grad.addColorStop(0, '#0c3a3d');
+        grad.addColorStop(1, '#07191c');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, width, height);
+        ctx.strokeStyle = 'rgba(244,212,130,0.75)';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(12, 12, width - 24, height - 24);
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = '#f4d482';
+        ctx.font = `800 44px ${HEADING}`;
+        ctx.fillText('ADVERTISE HERE', width / 2, height / 2 - 24);
+        ctx.fillStyle = 'rgba(255,255,255,0.85)';
+        ctx.font = `600 20px ${BODY}`;
+        ctx.fillText('Tap the TV to watch', width / 2, height / 2 + 24);
         return;
       }
 
@@ -297,7 +315,7 @@ export function buildCornerTv(
         ctx.fillStyle = '#ffffff';
         ctx.font = `700 28px ${BODY}`;
         ctx.textAlign = 'right';
-        ctx.fillText(`TV starts in ${Math.ceil(adLeft)}`, width - 20, height / 2 + 1);
+        ctx.fillText('Tap TV to watch', width - 20, height / 2 + 1);
         return;
       }
       ctx.fillStyle = tvState.powered ? '#0c3a3d' : '#12171b';
@@ -321,12 +339,12 @@ export function buildCornerTv(
     });
   };
 
-  // ---------- The ad before the show ----------
+  // ---------- Advertise Here standby ----------
+  // It stays on every TV until someone interacts with one (tap, remote, channel).
+  // No countdown, and no player boots behind it.
   let adPicture: THREE.Material | null = null;
-  let adLeft = 0;
-  const adOn = () => adPicture !== null && adLeft > 0 && tvState.powered;
-  const startAd = (seconds: number) => {
-    adLeft = Math.max(adLeft, seconds);
+  const adOn = () => adPicture !== null && tvState.powered && !tvState.engaged;
+  const startAd = (_seconds: number) => {
     refreshLayerVisibility();
     paintBar();
   };
@@ -343,7 +361,7 @@ export function buildCornerTv(
 
   const refreshLayerVisibility = () => {
     const ad = adOn();
-    const showWclub = tvState.powered && tvState.mode === 'wclub' && !ad;
+    const showWclub = Boolean(tvState.engaged) && tvState.powered && tvState.mode === 'wclub' && !ad;
     wclubPanels.forEach((panel) => {
       panel.visible = showWclub;
     });
@@ -465,13 +483,13 @@ export function buildCornerTv(
     ledMat.color.setHex(tvState.powered ? 0x34d399 : 0xef4444);
     paintBar();
     paintCave();
-    if (tvState.powered && tvState.mode !== 'wclub' && withZap) {
+    if (tvState.engaged && tvState.powered && tvState.mode !== 'wclub' && withZap) {
       triggerStaticZap();
     } else {
       refreshLayerVisibility();
       paintScreen();
     }
-    if (tvState.powered && tvState.mode !== 'wclub' && tvState.ytId) {
+    if (tvState.engaged && tvState.powered && tvState.mode !== 'wclub' && tvState.ytId) {
       loadChannelThumb(tvState.ytId);
     }
   };
@@ -492,6 +510,7 @@ export function buildCornerTv(
       !paused &&
       visibleInView &&
       !(typeof document !== 'undefined' && document.hidden) &&
+      tvState.engaged &&
       tvState.powered &&
       tvState.mode !== 'wclub' &&
       staticZapFrames <= 0
@@ -522,22 +541,22 @@ export function buildCornerTv(
         next.live === tvState.live &&
         next.note === tvState.note &&
         next.fallbackUrl === tvState.fallbackUrl &&
-        next.muted === tvState.muted
+        next.muted === tvState.muted &&
+        Boolean(next.engaged) === Boolean(tvState.engaged)
       ) {
         return;
       }
-      const turnedOn = next.powered && !tvState.powered;
       const channelChanged =
         next.channelNumber !== tvState.channelNumber ||
         next.mode !== tvState.mode ||
         (next.powered && !tvState.powered);
       tvState = { ...next };
-      if (turnedOn) adLeft = AD_SECONDS;
       syncVisuals(channelChanged);
     },
     setAd: (picture) => {
       adPicture = picture;
-      startAd(AD_SECONDS);
+      refreshLayerVisibility();
+      paintBar();
     },
     adOn,
     setWindow: (at) => {
@@ -545,12 +564,8 @@ export function buildCornerTv(
       refreshLayerVisibility();
     },
     showAd: startAd,
-    watch: (seconds) => {
-      if (!adOn()) return;
-      const before = Math.ceil(adLeft);
-      adLeft = Math.max(0, adLeft - seconds);
-      if (adLeft === 0) syncVisuals(true); // static, then the show
-      else if (Math.ceil(adLeft) !== before) paintBar();
+    watch: () => {
+      // Advertise Here stays until a TV interaction; nothing counts down.
     },
     setPaused: (nextPaused: boolean) => {
       paused = nextPaused;

@@ -1000,6 +1000,12 @@ export function BiggsRoom3DModal({
     if (shopTvOpen && !awayFromHouse) controllerRef.current?.takeOutRemote();
     else controllerRef.current?.putAwayRemote();
   }, [shopTvOpen, awayFromHouse]);
+  // A game covering the house unloads the TV player back to Advertise Here —
+  // nothing decodes behind Iron Meridian / Star Struck.
+  useEffect(() => {
+    if (!ironMeridianOpen && !squadBattleOpen) return;
+    setShopTvState((prev) => (prev.engaged ? { ...prev, engaged: false, muted: true } : prev));
+  }, [ironMeridianOpen, squadBattleOpen]);
   // Iron Meridian never runs in the background (it crashed Mike's phone):
   // the man cave TV shows a standby screen and the game loads only on tap.
   useEffect(() => {

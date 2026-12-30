@@ -4766,7 +4766,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   /** How far in the last indoor view was. Zoomed out past that, the walls come back. */
   let insideZoom = 1.9;
   function triggerCameraPreset(preset: CameraPreset) {
-    if (preset === 'shop-tv') villa.cornerTv.showAd(20); // the ad stays up while someone's looking at the space
+    if (preset === 'shop-tv') villa.cornerTv.showAd(20); // Advertise Here stays up until someone interacts with a TV
     if (isPerspectivePov()) {
       applyPovMode('third-person', false);
     }
@@ -5943,7 +5943,6 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       }
       if (rawAction === 'patio') {
         if (obj.userData.villaTo !== 'tv') goToStudio(obj.userData.villaTo as StudioSet);
-        else if (villa.cornerTv.adOn()) options.onOpenAd?.('shop-tv');
         else {
           askToHold('remote', 40);
           options.onOpenExhibit?.({ kind: 'video', videoId: 'cable99', title: 'Riverside TV', source: 'shop-tv', inPlace: true });
@@ -6057,16 +6056,10 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       // The TVs in the other rooms: he watches from where he is
       if (rawAction === 'tv' && obj.userData.villaTo !== 'media') {
         if (obj.userData.villaTo === 'cave' && !villa.cornerTv.rooms.cave.visible) goToStudio('cave');
-        else if (villa.cornerTv.adOn()) options.onOpenAd?.('shop-tv');
         else {
           askToHold('remote', 40);
           options.onOpenExhibit?.({ kind: 'video', videoId: 'cable99', title: String(obj.userData.villaLabel), source: 'shop-tv', inPlace: true });
         }
-        return true;
-      }
-      if (rawAction === 'tv' && villa.cornerTv.adOn()) {
-        if (povMode === 'third-person') triggerCameraPreset('shop-tv');
-        options.onOpenAd?.('shop-tv');
         return true;
       }
       if (rawAction === 'tv') {
@@ -11102,7 +11095,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     },
     setShopTvState: (state) => {
       shopTvPowered = state.powered;
-      shopTvWclub = state.mode === 'wclub';
+      shopTvWclub = state.mode === 'wclub' && Boolean(state.engaged);
       villa.cornerTv.setTvState(state);
     },
     setTvPicture: (on) => {
