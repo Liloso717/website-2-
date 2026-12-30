@@ -1922,28 +1922,6 @@ button, a, [role="button"], input[type="range"] {
   animation: crayonWobbleD 4.1s ease-in-out infinite -2.4s;
 }
 
-@media (pointer: fine) {
-  .cash-cursor-active,
-  .cash-cursor-active * {
-    cursor: none !important;
-  }
-
-  .cash-cursor-active input[type="text"],
-  .cash-cursor-active input[type="search"],
-  .cash-cursor-active input:not([type]),
-  .cash-cursor-active textarea {
-    cursor: text !important;
-  }
-
-  .cash-cursor-active select {
-    cursor: pointer !important;
-  }
-
-  .cash-cursor-active canvas.cursor-crosshair {
-    cursor: crosshair !important;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;

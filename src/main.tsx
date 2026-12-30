@@ -90,12 +90,6 @@ if (typeof window !== 'undefined') {
 // just like modal popups already load on demand.
 const LazyApp = lazyWithRetry(() => import('./App.tsx'));
 
-const WetInkButtonsOverlay = lazyWithRetry(() =>
-  import('./components/WetInkButtonsOverlay').then((m) => ({
-    default: m.WetInkButtonsOverlay,
-  }))
-);
-
 function FirstScreenHeroShell() {
   const isMobile =
     typeof window !== 'undefined' && typeof window.innerWidth === 'number'
@@ -192,43 +186,10 @@ function DeferredAppRoot() {
   );
 }
 
-function DesktopWetInkOverlay() {
-  const [shouldMount, setShouldMount] = useState(false);
-
-  useEffect(() => {
-    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
-    const isTouch = window.matchMedia('(pointer: coarse)').matches;
-    const isReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (isTouch || isReduced) return;
-
-    const win = window as Window & {
-      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
-      cancelIdleCallback?: (id: number) => void;
-    };
-
-    if (typeof win.requestIdleCallback === 'function') {
-      const id = win.requestIdleCallback(() => setShouldMount(true), { timeout: 2200 });
-      return () => win.cancelIdleCallback?.(id);
-    }
-
-    const timer = window.setTimeout(() => setShouldMount(true), 1200);
-    return () => window.clearTimeout(timer);
-  }, []);
-
-  if (!shouldMount) return null;
-
-  return (
-    <Suspense fallback={null}>
-      <WetInkButtonsOverlay />
-    </Suspense>
-  );
-}
-
 createRoot(document.getElementById('root')!).render(
   <AppErrorBoundary>
     <DissolveProvider>
       <DeferredAppRoot />
-      <DesktopWetInkOverlay />
     </DissolveProvider>
   </AppErrorBoundary>
 );
