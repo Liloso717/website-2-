@@ -99,6 +99,7 @@ export interface CreateUgcBookingInput {
 
 export async function createUgcBooking(input: CreateUgcBookingInput): Promise<UgcBooking> {
   const uid = await ensureGuestAuth();
+  if (!uid) throw new Error('Sign in to create a UGC booking.');
   const now = new Date().toISOString();
   const bookingId = `ugc_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
 
@@ -153,7 +154,7 @@ export async function createUgcBooking(input: CreateUgcBookingInput): Promise<Ug
     creatorNetUsd: fees.creatorNetUsd,
     isVipBrand: Boolean(input.isVipBrand),
     status: 'in_the_works',
-    ...(uid ? { ownerUid: uid } : {}),
+    ownerUid: uid,
     createdAt: now,
     updatedAt: now,
   };

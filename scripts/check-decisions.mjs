@@ -1,0 +1,97 @@
+#!/usr/bin/env node
+/**
+ * Regression guard for Mike's settled site decisions.
+ * Grep-level checks only — no install needed: `node scripts/check-decisions.mjs`
+ * Exits non-zero and names the decision that broke.
+ */
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { join, relative } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = fileURLToPath(new URL('..', import.meta.url));
+const TEXT = /\.(ts|tsx|js|jsx|mjs|html|css|json)$/;
+
+function collect(dir, out = []) {
+  for (const name of readdirSync(dir)) {
+    const path = join(dir, name);
+    if (statSync(path).isDirectory()) collect(path, out);
+    else if (TEXT.test(name)) out.push(path);
+  }
+  return out;
+}
+
+const files = [
+  ...collect(join(root, 'src')),
+  join(root, 'server.ts'),
+  join(root, 'index.html'),
+].map((path) => ({ path: relative(root, path), text: readFileSync(path, 'utf8') }));
+
+const failures = [];
+const check = (ok, label) => {
+  if (!ok) failures.push(label);
+};
+const absent = (pattern, label) => {
+  const hits = files.filter((f) => pattern.test(f.text)).map((f) => f.path);
+  check(hits.length === 0, `${label} — found in: ${hits.join(', ')}`);
+};
+const present = (file, pattern, label) => {
+  const entry = files.find((f) => f.path === file);
+  check(Boolean(entry && pattern.test(entry.text)), `${label} — missing from ${file}`);
+};
+
+// Removed / shelved — must stay out
+absent(/\bvalet\b/i, 'Valet stays removed');
+absent(/\bblitz\b/i, 'BLITZ stays shelved');
+absent(/paramount\s*\+|paramount plus/i, 'Paramount+ stays shelved');
+absent(/musicPhone|music-phone|music phone/i, 'Music phone stays out');
+// (Scoped to the AI-chat copy in server.ts: ClassicIpodPlayer's own comments
+// still call its in-house open state a floating widget, which is fine.)
+{
+  const server = files.find((f) => f.path === 'server.ts');
+  check(Boolean(server) && !/persistent floating iPod/i.test(server.text), 'AI chat does not describe a floating home-screen iPod');
+}
+
+// iPod + GTA radio stay in, inside the 3D house
+present('src/App.tsx', /ClassicIpodPlayer/, 'Classic iPod stays in');
+present('src/App.tsx', /3D HOUSE ONLY/, 'iPod stays house-only');
+for (const station of ['Radio Los Santos', 'The Vibe 98.8', 'The Beat 102.7']) {
+  present('src/services/stationPlayer.ts', new RegExp(station.replace('.', '\\.')), `GTA station stays: ${station}`);
+}
+
+// No autoplay: SoundCloud embeds default off, Iron Meridian gets no autoplay permission
+present('src/app/soundcloud.ts', /autoPlay = false/, 'SoundCloud autoplay stays off by default');
+{
+  const tv = files.find((f) => f.path === 'src/components/room/IronMeridianTv.tsx');
+  check(Boolean(tv) && !/allow="[^"]*autoplay/.test(tv.text), 'Iron Meridian iframe gets no autoplay permission');
+}
+
+// Exactly Mike's four house mirrors
+{
+  const arch = files.find((f) => f.path === 'src/room3d/buildArchitecture.ts');
+  const block = arch?.text.match(/mirrors: \[([\s\S]*?)\n {4}\],/);
+  const entries = block ? block[1].split('\n').filter((l) => l.trim().endsWith(',')).length : -1;
+  check(entries === 4, `House keeps exactly 4 mirrors — found ${entries}`);
+}
+
+// Calendar + tour map placement stays
+present('src/room3d/createVillaScene.ts', /calendar: scheduleStop\(/, '3D calendar stop stays');
+present('src/room3d/createVillaScene.ts', /map: scheduleStop\(/, '3D tour-map stop stays');
+present('src/components/LiveCalendarModal.tsx', /WorldBookingMap/, 'Tour map stays on the live calendar');
+
+// One fish tank, at the staircase
+{
+  const calls = files.filter((f) => /buildAquarium\(\)/.test(f.text) && !f.path.endsWith('buildAquarium.ts'));
+  check(calls.length === 1, `Exactly one staircase tank is built — call sites: ${calls.map((f) => f.path).join(', ') || 'none'}`);
+  const fish = files.filter((f) => /fishMesh = /.test(f.text));
+  check(fish.length === 1 && fish[0].path === 'src/room3d/buildAquarium.ts', 'Fish live only in the staircase tank');
+}
+
+// VIP rename stays
+present('src/App.tsx', /WClub VIP/, 'WClub VIP rename stays');
+
+if (failures.length > 0) {
+  console.error('Mike-decision regression guard FAILED:');
+  for (const failure of failures) console.error(`  - ${failure}`);
+  process.exit(1);
+}
+console.log(`Mike-decision regression guard passed (${files.length} files checked).`);

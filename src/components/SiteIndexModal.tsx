@@ -8,6 +8,7 @@ import {
   Aperture,
   ArrowUpRight,
   Briefcase,
+  Building2,
   Calendar,
   Camera,
   Disc3,
@@ -16,6 +17,7 @@ import {
   Info,
   Mail,
   Map as MapIcon,
+  Megaphone,
   Search,
   Shirt,
   Trophy,
@@ -23,6 +25,7 @@ import {
   X,
 } from 'lucide-react';
 import type { ModalType } from '../types';
+import { useModalA11y } from '../utils/useModalA11y';
 
 interface SiteIndexItem {
   id: string;
@@ -36,6 +39,28 @@ interface SiteIndexItem {
 }
 
 const SITE_INDEX_ITEMS: SiteIndexItem[] = [
+  {
+    id: 'biggs-3d-house',
+    title: 'Biggs 3D House & Nashville',
+    section: '3D House',
+    description:
+      'Walk the 2-story house, hit the garage and drive Nashville — man cave TV, museum, showroom & rooftop.',
+    keywords: ['house', '3d', 'room', 'villa', 'nashville', 'drive', 'car', 'garage', 'man cave', 'museum', 'home'],
+    targetModal: 'room',
+    Icon: Building2,
+    accent: '#0F766E',
+  },
+  {
+    id: 'advertise',
+    title: 'Advertise with Biggs',
+    section: 'Ads & Sponsors',
+    description:
+      'Put your brand in the site sponsor frame, on radio, billboards and promo slots — pricing inside Book Me.',
+    keywords: ['advertise', 'advertising', 'ad', 'ads', 'sponsor', 'sponsorship', 'billboard', 'promo', 'brand', 'radio ad'],
+    targetModal: 'tour',
+    Icon: Megaphone,
+    accent: '#D97706',
+  },
   {
     id: 'wclub-social',
     title: 'WClub Social',
@@ -86,7 +111,7 @@ const SITE_INDEX_ITEMS: SiteIndexItem[] = [
     section: 'Bookings',
     description:
       'Quick Booking plus all 28 official services — music features, live shows, brand collabs, ad slots, sponsorships, podcasts & shoots.',
-    keywords: ['book', 'booking', 'feature', 'show', 'sponsor', 'ads', 'shoot', 'services'],
+    keywords: ['book', 'booking', 'feature', 'show', 'sponsor', 'ads', 'advertise', 'shoot', 'services'],
     targetModal: 'tour',
     Icon: Calendar,
     accent: '#2563EB',
@@ -140,8 +165,8 @@ const SITE_INDEX_ITEMS: SiteIndexItem[] = [
     title: 'Games & Quests',
     section: 'Play & Earn',
     description:
-      'Complete daily check-ins, trivia, and listener quests to grow your Score and unlock club milestones.',
-    keywords: ['games', 'quests', 'trivia', 'points', 'xp', 'rewards', 'daily'],
+      'Play Star Struck and Iron Meridian, plus daily check-ins, trivia, and listener quests to grow your Score.',
+    keywords: ['games', 'quests', 'trivia', 'points', 'xp', 'rewards', 'daily', 'star struck', 'iron meridian', 'play'],
     targetModal: 'games',
     Icon: Gamepad2,
     accent: '#059669',
@@ -184,6 +209,7 @@ export const SiteIndexModal: React.FC<SiteIndexModalProps> = ({
   onTriggerHaptic,
 }) => {
   const [query, setQuery] = useState('');
+  const surfaceRef = useModalA11y<HTMLDivElement>(open);
 
   useEffect(() => {
     if (!open) return;
@@ -217,8 +243,10 @@ export const SiteIndexModal: React.FC<SiteIndexModalProps> = ({
       className="fixed inset-0 z-[90] bg-black/65 backdrop-blur-sm flex items-start sm:items-center justify-center p-3 sm:p-6 overflow-y-auto animate-fadeIn"
     >
       <div
+        ref={surfaceRef}
+        tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-2xl my-auto rounded-[28px] bg-white text-[#111111] shadow-[0_24px_64px_rgba(0,0,0,0.35)] border border-neutral-200 overflow-hidden"
+        className="w-full max-w-2xl my-auto rounded-[28px] bg-white text-[#111111] shadow-[0_24px_64px_rgba(0,0,0,0.35)] border border-neutral-200 overflow-hidden focus:outline-none"
       >
         {/* Minimalist Site Map Header */}
         <div className="px-5 py-4 border-b border-neutral-100 flex items-center justify-between gap-3">
@@ -246,7 +274,7 @@ export const SiteIndexModal: React.FC<SiteIndexModalProps> = ({
               onClose();
             }}
             aria-label="Close Site Map"
-            className="w-9 h-9 rounded-full bg-[#F4F4F6] hover:bg-neutral-200 text-[#111111] flex items-center justify-center cursor-pointer shrink-0 transition-colors"
+            className="w-11 h-11 rounded-full bg-[#F4F4F6] hover:bg-neutral-200 text-[#111111] flex items-center justify-center cursor-pointer shrink-0 transition-colors"
           >
             <X className="w-4 h-4" />
           </button>
@@ -262,7 +290,7 @@ export const SiteIndexModal: React.FC<SiteIndexModalProps> = ({
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Find anything (e.g. deals, video, dress up, profile, book me, music)..."
               aria-label="Filter site map"
-              className="w-full min-h-[42px] pl-10 pr-4 rounded-2xl bg-[#F5F5F7] text-base sm:text-xs text-[#111111] placeholder:text-neutral-400 focus:outline-none focus:ring-1 focus:ring-[#111111]"
+              className="w-full min-h-[44px] pl-10 pr-4 rounded-2xl bg-[#F5F5F7] text-base text-[#111111] placeholder:text-neutral-400 focus:outline-none focus:ring-1 focus:ring-[#111111]"
             />
           </div>
         </div>
@@ -275,7 +303,7 @@ export const SiteIndexModal: React.FC<SiteIndexModalProps> = ({
               <button
                 type="button"
                 onClick={() => setQuery('')}
-                className="text-xs font-bold text-[#111111] underline cursor-pointer bg-transparent border-0"
+                className="min-h-[44px] px-2 text-xs font-bold text-[#111111] underline cursor-pointer bg-transparent border-0"
               >
                 Show full map
               </button>

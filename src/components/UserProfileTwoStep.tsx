@@ -146,7 +146,6 @@ function buildSmoothSplinePath(pts: { x: number; y: number }[]): string {
 
 export function UserProfileTwoStep({
   profile,
-  levelInfo,
   xpScore,
   clubPoints,
   effectiveListenSeconds,

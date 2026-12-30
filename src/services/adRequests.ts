@@ -3,8 +3,16 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { doc, setDoc } from 'firebase/firestore';
-import { db } from '../firebase';
+import {
+  collection,
+  doc,
+  limit,
+  onSnapshot,
+  orderBy,
+  query,
+  setDoc,
+} from 'firebase/firestore';
+import { db, ensureGuestAuth } from '../firebase';
 import {
   AD_MAX_COUNT,
   AD_MAX_HOURS,
@@ -35,7 +43,42 @@ export interface AdRequestInput {
 }
 
 /** Saves a paid-advertising request privately (admin-read only, see firestore.rules). */
+export interface AdminAdRequestRecord extends AdRequestInput {
+  requestId: string;
+  startsAt: string;
+  expiresAt: string;
+  startsAtMs: number;
+  expiresAtMs: number;
+  status: string;
+  createdAt: string;
+}
+
+/** Owner-only live feed of paid-ad requests (admin-read in firestore.rules). */
+export function subscribeAdminAdRequests(
+  onData: (requests: AdminAdRequestRecord[]) => void,
+  onError?: (err: unknown) => void
+) {
+  const q = query(collection(db, 'ad_requests'), orderBy('createdAt', 'desc'), limit(100));
+  return onSnapshot(
+    q,
+    (snapshot) => {
+      onData(
+        snapshot.docs.map((d) => ({
+          ...(d.data() as Omit<AdminAdRequestRecord, 'requestId'>),
+          requestId: d.id,
+        }))
+      );
+    },
+    (error) => {
+      console.warn('Admin ad requests listener notice:', error);
+      if (onError) onError(error);
+    }
+  );
+}
+
 export async function submitAdRequest(input: AdRequestInput): Promise<string> {
+  const uid = await ensureGuestAuth();
+  if (!uid) throw new Error('Sign-in unavailable — ad requests need an account.');
   if (!AD_TIERS.includes(input.tierUsd)) {
     throw new Error('Pick one of the official ad tiers: $500, $1,500, or $3,000.');
   }

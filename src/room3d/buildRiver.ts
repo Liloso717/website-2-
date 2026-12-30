@@ -174,9 +174,7 @@ export function buildRiver(): RiverHandle {
   const rand = seeded(212);
   const solid = new Joiner();
   const glow = new Joiner();
-  const stone = tint(0xf3eee3);
   const teal = tint(0x17938e);
-  const deepTeal = tint(0x0f5257);
   const white = tint(0xf8f5ee);
   const orange = tint(0xe2703a);
   const gold = tint(0xd2a24c);

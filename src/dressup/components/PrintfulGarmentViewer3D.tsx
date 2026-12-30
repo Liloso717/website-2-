@@ -66,7 +66,7 @@ function isSoftwareWebGL(gl: WebGLRenderingContext | WebGL2RenderingContext): bo
  */
 function buildGarmentTextures(
   img: HTMLImageElement,
-  item: WardrobeItem,
+  _item: WardrobeItem,
   backImg?: HTMLImageElement | null
 ): {
   frontTexture: THREE.CanvasTexture;

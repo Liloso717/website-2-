@@ -23,15 +23,6 @@ service cloud.firestore {
       return hasAnyAuth() && request.resource.data.ownerUid == request.auth.uid;
     }
 
-    // Caller owns the existing document. Older documents created before
-    // ownerUid existed can be claimed once by whoever writes them next.
-    function ownsExisting() {
-      return hasAnyAuth() && (
-        ('ownerUid' in resource.data && resource.data.ownerUid == request.auth.uid) ||
-        !('ownerUid' in resource.data)
-      );
-    }
-
     function isValidOwnerUid(data) {
       return !('ownerUid' in data) || (data.ownerUid is string && data.ownerUid.size() > 0 && data.ownerUid.size() <= 128);
     }
@@ -63,6 +54,19 @@ service cloud.firestore {
           request.auth.token.email == 'vtro6tv@gmail.com' ||
           request.auth.token.email == 'biggs717o@gmail.com'
         );
+    }
+
+    // Strict ownership: legacy docs without ownerUid are NOT claimable.
+    function isStrictOwner(data) {
+      return hasAnyAuth() && 'ownerUid' in data && data.ownerUid == request.auth.uid;
+    }
+
+    // Caller owns the listener profile with this id (profile docs are public,
+    // but only their owner may act in their name).
+    function profileOwnedByCaller(profileId) {
+      return hasAnyAuth() && isValidId(profileId) &&
+             exists(/databases/$(database)/documents/listener_profiles/$(profileId)) &&
+             get(/databases/$(database)/documents/listener_profiles/$(profileId)).data.get('ownerUid', '') == request.auth.uid;
     }
 
     function isValidToyTone(val) {
@@ -201,18 +205,18 @@ service cloud.firestore {
              (!('topGenre' in data) || (data.topGenre is string && data.topGenre.size() <= 60)) &&
              data.streakDays is number && data.streakDays >= 1 && data.streakDays <= 3650 &&
              data.lastActiveDay is string && data.lastActiveDay.size() >= 8 && data.lastActiveDay.size() <= 12 &&
-             data.winsCount is number && data.winsCount >= 0 &&
+             data.winsCount is int && data.winsCount >= 0 && data.winsCount <= 100000 &&
              data.completedTaskIds is list && data.completedTaskIds.size() <= 25 &&
              (data.completedTaskIds.size() == 0 || (data.completedTaskIds[0] is string && data.completedTaskIds[0].size() <= 40)) &&
              (!('unlockedAchievementIds' in data) || (
                data.unlockedAchievementIds is list && data.unlockedAchievementIds.size() <= 25 &&
                (data.unlockedAchievementIds.size() == 0 || (data.unlockedAchievementIds[0] is string && data.unlockedAchievementIds[0].size() <= 40))
              )) &&
-             (!('quizPoints' in data) || (data.quizPoints is number && data.quizPoints >= 0)) &&
+             (!('quizPoints' in data) || (data.quizPoints is int && data.quizPoints >= 0 && data.quizPoints <= 1000000)) &&
              (!('reviewsCount' in data) || (data.reviewsCount is number && data.reviewsCount >= 0 && data.reviewsCount <= 100000)) &&
              (!('suggestionsCount' in data) || (data.suggestionsCount is number && data.suggestionsCount >= 0 && data.suggestionsCount <= 100000)) &&
-             (!('clubPoints' in data) || (data.clubPoints is number && data.clubPoints >= 0)) &&
-             (!('pointsSpent' in data) || (data.pointsSpent is number && data.pointsSpent >= 0)) &&
+             (!('clubPoints' in data) || (data.clubPoints is int && data.clubPoints >= 0 && data.clubPoints <= 10000000)) &&
+             (!('pointsSpent' in data) || (data.pointsSpent is int && data.pointsSpent >= 0 && data.pointsSpent <= 10000000)) &&
              (!('completedQuestIds' in data) || (
                data.completedQuestIds is list && data.completedQuestIds.size() <= 25 &&
                (data.completedQuestIds.size() == 0 || (data.completedQuestIds[0] is string && data.completedQuestIds[0].size() <= 40))
@@ -253,7 +257,7 @@ service cloud.firestore {
              (!('fitcheckTotalDays' in data) || (data.fitcheckTotalDays is number && data.fitcheckTotalDays >= 0 && data.fitcheckTotalDays <= 3650)) &&
              (!('fitcheckLastDate' in data) || (data.fitcheckLastDate is string && data.fitcheckLastDate.size() <= 12)) &&
              (!('dailyFitcheckLog' in data) || (data.dailyFitcheckLog is map && data.dailyFitcheckLog.size() <= 35)) &&
-             data.xpScore is number && data.xpScore >= 0 &&
+             data.xpScore is int && data.xpScore >= 0 && data.xpScore <= 100000000 &&
              data.createdAt is string && data.createdAt.size() > 0 && data.createdAt.size() <= 40 &&
              data.updatedAt is string && data.updatedAt.size() > 0 && data.updatedAt.size() <= 40;
     }
@@ -396,6 +400,62 @@ service cloud.firestore {
              data.createdAt is string && data.createdAt.size() > 0 && data.createdAt.size() <= 40;
     }
 
+    // Exact loyalty catalog (mirrors LOYALTY_REWARDS_CATALOG in
+    // src/services/loyaltyRewards.ts): reward id, cost and voucher prefix
+    // must match, so a voucher cannot be forged at a made-up price.
+    function isCatalogReward(data) {
+      return (data.rewardId == 'ws_pack_250' && data.pointsCost == 75 && data.voucherCode.matches('^WCB-WS250-[A-Z0-9]{4}$')) ||
+             (data.rewardId == 'ad_free_24h' && data.pointsCost == 120 && data.voucherCode.matches('^WCB-ADFREE-[A-Z0-9]{4}$')) ||
+             (data.rewardId == 'merch_10_off' && data.pointsCost == 150 && data.voucherCode.matches('^WCB-10OFF-[A-Z0-9]{4}$')) ||
+             (data.rewardId == 'radio_priority_req' && data.pointsCost == 200 && data.voucherCode.matches('^WCB-RADIO-[A-Z0-9]{4}$')) ||
+             (data.rewardId == 'ws_grail_1000' && data.pointsCost == 250 && data.voucherCode.matches('^WCB-WS1K-[A-Z0-9]{4}$')) ||
+             (data.rewardId == 'physical_media_20_off' && data.pointsCost == 400 && data.voucherCode.matches('^WCB-20MEDIA-[A-Z0-9]{4}$')) ||
+             (data.rewardId == 'unreleased_stems_key' && data.pointsCost == 600 && data.voucherCode.matches('^WCB-VAULT-[A-Z0-9]{4}$')) ||
+             (data.rewardId == 'signed_edition_upgrade' && data.pointsCost == 1200 && data.voucherCode.matches('^WCB-SIGNED-[A-Z0-9]{4}$')) ||
+             (data.rewardId == 'vip_guestlist_pass' && data.pointsCost == 2500 && data.voucherCode.matches('^WCB-VIPPASS-[A-Z0-9]{4}$'));
+    }
+
+    // XP is computed client-side from these counters (computeXpScore in
+    // src/services/community.ts); cap it at that formula plus slack so the
+    // score itself cannot be inflated independently of the counters.
+    function listenerXpCeiling(data) {
+      return data.totalListenSeconds * 2 +
+             data.tracksPlayed * 18 +
+             data.streakDays * 75 +
+             data.winsCount * 120 +
+             data.get('quizPoints', 0) +
+             data.get('reviewsCount', 0) * 150 +
+             data.get('suggestionsCount', 0) * 90 +
+             data.get('unlockedAchievementIds', []).size() * 75 +
+             data.get('wheelSpins', 0) * 40 +
+             data.get('battlesVoted', 0) * 75 +
+             data.get('top10SharedCount', 0) * 120 +
+             500;
+    }
+
+    function boundedCounterDelta(key, maxDelta) {
+      return incoming().get(key, 0) >= existing().get(key, 0) &&
+             incoming().get(key, 0) <= existing().get(key, 0) + maxDelta;
+    }
+
+    function listOnlyGrows(key, maxGrowth) {
+      return incoming().get(key, []).hasAll(existing().get(key, [])) &&
+             incoming().get(key, []).size() <= existing().get(key, []).size() + maxGrowth;
+    }
+
+    // Club Points move in exactly two ways: a bounded earn (largest single
+    // legit grant is the 600-pt quest; 1500 also covers a day of offline
+    // grants syncing at once, matching the daily engagement cap) or a
+    // catalog redemption, where the
+    // balance drops by exactly what pointsSpent rises.
+    function validClubPointsTransition() {
+      let clubDelta = incoming().get('clubPoints', 0) - existing().get('clubPoints', 0);
+      let spentDelta = incoming().get('pointsSpent', 0) - existing().get('pointsSpent', 0);
+      return (spentDelta == 0 && clubDelta >= 0 && clubDelta <= 1500) ||
+             (spentDelta in [75, 120, 150, 200, 250, 400, 600, 1200, 2500] &&
+              clubDelta == -spentDelta);
+    }
+
     // Test connection doc
     match /test/connection {
       allow read: if true;
@@ -458,12 +518,13 @@ service cloud.firestore {
     function isValidRewardRedemption(data) {
       return data.keys().hasAll([
                'profileId', 'holderName', 'holderHandle', 'rewardId',
-               'rewardTitle', 'pointsCost', 'voucherCode', 'createdAt'
+               'rewardTitle', 'pointsCost', 'voucherCode', 'ownerUid', 'createdAt'
              ]) &&
              data.keys().hasOnly([
                'profileId', 'holderName', 'holderHandle', 'rewardId',
-               'rewardTitle', 'pointsCost', 'voucherCode', 'note', 'createdAt'
+               'rewardTitle', 'pointsCost', 'voucherCode', 'note', 'ownerUid', 'createdAt'
              ]) &&
+             isValidOwnerUid(data) &&
              isValidId(data.profileId) &&
              data.holderName is string && data.holderName.size() > 0 && data.holderName.size() <= 50 &&
              data.holderHandle is string && data.holderHandle.size() > 0 && data.holderHandle.size() <= 32 &&
@@ -527,10 +588,10 @@ service cloud.firestore {
              data.eventTitle is string && data.eventTitle.size() > 0 && data.eventTitle.size() <= 140 &&
              (!('city' in data) || (data.city is string && data.city.size() <= 80)) &&
              data.fullName is string && data.fullName.size() > 0 && data.fullName.size() <= 100 &&
-             data.email is string && data.email.size() > 3 && data.email.size() <= 150 &&
+             data.email is string && data.email.size() > 3 && data.email.size() <= 150 && data.email.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$') &&
              (!('phone' in data) || (data.phone is string && data.phone.size() <= 40)) &&
              data.ticketTier is string && data.ticketTier.size() > 0 && data.ticketTier.size() <= 50 &&
-             data.quantity is number && data.quantity >= 1 && data.quantity <= 20 &&
+             data.quantity is int && data.quantity >= 1 && data.quantity <= 20 &&
              (!('notes' in data) || (data.notes is string && data.notes.size() <= 500)) &&
              data.createdAt is string && data.createdAt.size() > 0 && data.createdAt.size() <= 40;
     }
@@ -791,12 +852,13 @@ service cloud.firestore {
     // Entity Validation: BookingAvailabilitySlot (Public booking calendar availability — zero PII)
     function isValidBookingAvailability(data) {
       return data.keys().hasAll(['dateKey', 'status', 'requestCount', 'updatedAt']) &&
-             data.keys().hasOnly(['dateKey', 'status', 'requestCount', 'cityLabel', 'publicNote', 'updatedAt']) &&
+             data.keys().hasOnly(['dateKey', 'status', 'requestCount', 'cityLabel', 'publicNote', 'lastBookingId', 'updatedAt']) &&
              isValidDateKey(data.dateKey) &&
              data.status in ['open', 'pending', 'booked', 'blocked'] &&
              data.requestCount is number && data.requestCount >= 0 && data.requestCount <= 1000 &&
              (!('cityLabel' in data) || (data.cityLabel is string && data.cityLabel.size() <= 80)) &&
              (!('publicNote' in data) || (data.publicNote is string && data.publicNote.size() <= 120)) &&
+             (!('lastBookingId' in data) || isValidId(data.lastBookingId)) &&
              data.updatedAt is string && data.updatedAt.size() > 0 && data.updatedAt.size() <= 40;
     }
 
@@ -979,7 +1041,7 @@ service cloud.firestore {
              data.keys().hasOnly([
                'roomId', 'name', 'description', 'visibility', 'category',
                'creatorProfileId', 'creatorName', 'creatorHandle', 'creatorAvatarTone',
-               'ownerUid', 'memberHandles', 'memberCount', 'inviteCode',
+               'ownerUid', 'memberHandles', 'memberUids', 'memberCount', 'inviteCode',
                'lastMessagePreview', 'lastMessageAt', 'createdAt'
              ]) &&
              isValidId(data.roomId) &&
@@ -1001,10 +1063,41 @@ service cloud.firestore {
              data.memberCount is int &&
              data.memberCount >= 1 &&
              data.memberCount <= 500 &&
+             (!('memberUids' in data) || (
+               data.memberUids is list &&
+               data.memberUids.size() >= 1 &&
+               data.memberUids.size() <= 50 &&
+               data.memberUids[0] is string &&
+               data.memberUids[0].size() > 0 &&
+               data.memberUids[0].size() <= 128
+             )) &&
+             // Invite codes are a private-room secret; never on a public room.
+             (data.visibility == 'private' || !('inviteCode' in data)) &&
              (!('inviteCode' in data) || (data.inviteCode is string && data.inviteCode.size() >= 4 && data.inviteCode.size() <= 16 && data.inviteCode.matches('^[A-Z0-9]+$'))) &&
              (!('lastMessagePreview' in data) || (data.lastMessagePreview is string && data.lastMessagePreview.size() <= 140)) &&
              data.lastMessageAt is string && data.lastMessageAt.size() > 0 && data.lastMessageAt.size() <= 40 &&
              data.createdAt is string && data.createdAt.size() > 0 && data.createdAt.size() <= 40;
+    }
+
+    function groupMemberUids(data) {
+      return data.get('memberUids', []);
+    }
+
+    // Private rooms (and their invite codes / messages) are readable only by
+    // the owner and uid-bound members. Handles alone prove nothing.
+    function canReadGroup(data) {
+      return data.visibility == 'public' || isAdmin() || isStrictOwner(data) ||
+             (hasAnyAuth() && request.auth.uid in groupMemberUids(data));
+    }
+
+    function isGroupMember(data) {
+      return isAdmin() || isStrictOwner(data) ||
+             (hasAnyAuth() && request.auth.uid in groupMemberUids(data));
+    }
+
+    function canAccessGroupRoom(roomId) {
+      return exists(/databases/$(database)/documents/creator_group_chats/$(roomId)) &&
+             canReadGroup(get(/databases/$(database)/documents/creator_group_chats/$(roomId)).data);
     }
 
     // Entity Validation: UgcBooking (Platform-mediated UGC marketplace booking — zero PII)
@@ -1052,6 +1145,21 @@ service cloud.firestore {
              data.createdAt is string && data.createdAt.size() > 0 && data.createdAt.size() <= 40 &&
              data.updatedAt is string && data.updatedAt.size() > 0 && data.updatedAt.size() <= 40 &&
              (!('completedAt' in data) || (data.completedAt is string && data.completedAt.size() > 0 && data.completedAt.size() <= 40));
+    }
+
+    // Fee math must match computeUgcBookingFees (src/utils/coreMetrics.ts):
+    // gross is firmPrice (firm) or the split amount (percentage_split);
+    // platform 8% (0% VIP), agency 5%, creator net is the remainder.
+    function ugcBookingMathOk(data) {
+      let gross = data.estimatedValueUsd;
+      let platformRate = data.isVipBrand ? 0 : 0.08;
+      return gross > 0 &&
+             (data.pricingModel == 'firm'
+               ? (data.firmPriceUsd == gross && data.splitPercentage == 0)
+               : (data.firmPriceUsd == 0 && data.splitPercentage >= 1)) &&
+             math.abs(data.platformFeeUsd - gross * platformRate) <= 0.011 &&
+             math.abs(data.agencyFeeUsd - gross * 0.05) <= 0.011 &&
+             math.abs(data.creatorNetUsd - (gross - data.platformFeeUsd - data.agencyFeeUsd)) <= 0.011;
     }
 
     // Enforce creator's locked preferred split when booking on a percentage_split model
@@ -1125,6 +1233,16 @@ service cloud.firestore {
              data.createdAt is string && data.createdAt.size() > 0 && data.createdAt.size() <= 40 &&
              data.updatedAt is string && data.updatedAt.size() > 0 && data.updatedAt.size() <= 40 &&
              (!('paidOutAt' in data) || (data.paidOutAt is string && data.paidOutAt.size() > 0 && data.paidOutAt.size() <= 40));
+    }
+
+    // Offer economics must match computeOfferEconomics
+    // (src/services/ugcAdExchange.ts): fee 5% VIP / 10% standard,
+    // creator net = bid - fee, CPM = bid / expectedViews * 1000.
+    function ugcOfferMathOk(data) {
+      return data.platformFeeUsd >= data.offerBidUsd * 0.05 - 0.011 &&
+             data.platformFeeUsd <= data.offerBidUsd * 0.10 + 0.011 &&
+             math.abs(data.creatorNetUsd - (data.offerBidUsd - data.platformFeeUsd)) <= 0.011 &&
+             math.abs(data.impliedCpmUsd - (data.offerBidUsd / data.expectedViews) * 1000) <= 0.011;
     }
 
     // Entity Validation: UgcCreatorRateCard (Creator verified channel metrics & CPM pricing — zero PII)
@@ -1409,15 +1527,50 @@ service cloud.firestore {
     // Public Listener Profiles, Wrapped Stats, Wins, Streaks, Tasks, Trivia, Reviews, Achievements & Multi-Category Leaderboard
     match /listener_profiles/{profileId} {
       allow read: if true;
+      // New profiles start near zero (250 starter pts); a first sync cannot
+      // mint a balance, lifetime total, or XP beyond the counter formula.
       allow create: if isValidId(profileId) &&
                     stampsOwnUid() &&
                     incoming().profileId == profileId &&
-                    isValidListenerProfile(incoming());
+                    isValidListenerProfile(incoming()) &&
+                    incoming().get('clubPoints', 0) <= 2500 &&
+                    incoming().get('pointsSpent', 0) <= 2500 &&
+                    incoming().get('clubPoints', 0) + incoming().get('pointsSpent', 0) <= 5000 &&
+                    incoming().winsCount <= 25 &&
+                    incoming().xpScore <= listenerXpCeiling(incoming());
+      // Strict owner only (legacy ownerless profiles are not claimable).
+      // Counters/points move only in bounded, monotonic steps matching the
+      // legit grants in src/App.tsx; see validClubPointsTransition.
       allow update: if isValidId(profileId) &&
-                    ownsExisting() && stampsOwnUid() &&
+                    isStrictOwner(existing()) && stampsOwnUid() &&
                     isValidListenerProfile(incoming()) &&
                     incoming().profileId == existing().profileId &&
                     incoming().createdAt == existing().createdAt &&
+                    incoming().xpScore <= listenerXpCeiling(incoming()) &&
+                    validClubPointsTransition() &&
+                    boundedCounterDelta('totalListenSeconds', 43200) &&
+                    boundedCounterDelta('tracksPlayed', 1000) &&
+                    boundedCounterDelta('winsCount', 5) &&
+                    boundedCounterDelta('quizPoints', 500) &&
+                    boundedCounterDelta('reviewsCount', 5) &&
+                    boundedCounterDelta('suggestionsCount', 5) &&
+                    boundedCounterDelta('wheelSpins', 5) &&
+                    boundedCounterDelta('battlesVoted', 5) &&
+                    boundedCounterDelta('top10SharedCount', 5) &&
+                    boundedCounterDelta('completedBookingsCount', 5) &&
+                    boundedCounterDelta('referralCount', 1) &&
+                    boundedCounterDelta('marketplaceValueGenerated', 1000000) &&
+                    (incoming().streakDays == 1 ||
+                     incoming().streakDays <= existing().streakDays + 1) &&
+                    listOnlyGrows('completedTaskIds', 2) &&
+                    listOnlyGrows('completedQuestIds', 1) &&
+                    listOnlyGrows('unlockedAchievementIds', 6) &&
+                    incoming().get('redeemedRewardIds', []).size() <=
+                      existing().get('redeemedRewardIds', []).size() + 1 &&
+                    (existing().get('referredBy', '') == '' ||
+                     incoming().get('referredBy', '') == existing().get('referredBy', '')) &&
+                    (!existing().get('profileCouponClaimed', false) ||
+                     incoming().get('profileCouponClaimed', false)) &&
                     incoming().diff(existing()).affectedKeys().hasOnly([
                       'handle', 'displayName', 'avatarTone', 'avatarDataUrl', 'tagline',
                       'city', 'socialHandle',
@@ -1429,6 +1582,7 @@ service cloud.firestore {
                       'dailyActivityMap',
                       'talentHeadline', 'primaryTalent', 'secondaryTalent', 'skills', 'availableForHire', 'rateLabel', 'preferredSplitPct', 'socialLinks',
                       'completedBookingsCount', 'marketplaceValueGenerated', 'referralCode', 'referredBy', 'referralCount', 'profileCouponClaimed',
+                      'fitcheckGpa', 'fitcheckStreak', 'fitcheckTotalDays', 'fitcheckLastDate', 'dailyFitcheckLog',
                       'xpScore', 'updatedAt', 'ownerUid'
                     ]);
       allow delete: if isValidId(profileId) && isAdmin();
@@ -1592,16 +1746,33 @@ service cloud.firestore {
                     isValidActivePresence(incoming()) &&
                     incoming().sessionId == sessionId;
       allow update: if isValidId(sessionId) &&
-                    ownsExisting() && stampsOwnUid() &&
+                    isStrictOwner(existing()) && stampsOwnUid() &&
                     isValidActivePresence(incoming()) &&
                     incoming().sessionId == sessionId;
-      allow delete: if isValidId(sessionId) && (ownsExisting() || isAdmin());
+      allow delete: if isValidId(sessionId) && (isStrictOwner(existing()) || isAdmin());
     }
 
-    // Cashed-in Club Point Reward Vouchers
+    // Cashed-in Club Point Reward Vouchers. Voucher codes are secrets:
+    // only the holder (or admin) can read them. Creation must match the
+    // catalog exactly and the holder's profile must already show the
+    // redemption (redeemedRewardIds + pointsSpent) from the points debit.
+    // One-time rewards use a deterministic id, so a second claim is an
+    // update and is denied (no update rule).
     match /reward_redemptions/{redemptionId} {
-      allow read: if true;
-      allow create: if isValidId(redemptionId) && isValidRewardRedemption(incoming());
+      allow get: if isAdmin() || isStrictOwner(existing());
+      // Direct field form so the holder's ownerUid query is provable.
+      allow list: if isAdmin() ||
+                     (hasAnyAuth() && resource.data.ownerUid == request.auth.uid);
+      allow create: if isValidId(redemptionId) &&
+                    stampsOwnUid() &&
+                    isValidRewardRedemption(incoming()) &&
+                    isCatalogReward(incoming()) &&
+                    profileOwnedByCaller(incoming().profileId) &&
+                    incoming().rewardId in
+                      get(/databases/$(database)/documents/listener_profiles/$(incoming().profileId)).data.get('redeemedRewardIds', []) &&
+                    get(/databases/$(database)/documents/listener_profiles/$(incoming().profileId)).data.get('pointsSpent', 0) >= incoming().pointsCost &&
+                    (!(incoming().rewardId in ['unreleased_stems_key', 'vip_guestlist_pass']) ||
+                     redemptionId == 'red_' + incoming().profileId + '_' + incoming().rewardId);
       allow delete: if isValidId(redemptionId) && isAdmin();
     }
 
@@ -1656,16 +1827,18 @@ service cloud.firestore {
 
     // Tour Tickets & Event Bookings (PII protected)
     match /event_bookings/{bookingId} {
-      allow create: if isValidId(bookingId) && isValidEventBooking(incoming());
+      allow create: if hasAnyAuth() && isValidId(bookingId) && isValidEventBooking(incoming());
       allow read, delete: if isAdmin();
     }
 
 
     // Paid advertising requests (PII: create-only for fans, admin read/delete only)
     match /ad_requests/{requestId} {
-      allow create: if isValidId(requestId) &&
+      allow create: if hasAnyAuth() && isValidId(requestId) &&
                     incoming().requestId == requestId &&
-                    isValidAdRequest(incoming());
+                    isValidAdRequest(incoming()) &&
+                    incoming().startsAtMs >= request.time.toMillis() - 86400000 &&
+                    incoming().startsAtMs <= request.time.toMillis() + 63072000000;
       allow read, delete: if isAdmin();
     }
 
@@ -1681,7 +1854,7 @@ service cloud.firestore {
     // Fan Tour City & Song Requests (when no tour dates are live)
     match /tour_city_requests/{requestId} {
       allow read: if true;
-      allow create: if isValidId(requestId) &&
+      allow create: if hasAnyAuth() && isValidId(requestId) &&
                     incoming().requestId == requestId &&
                     isValidTourCityRequest(incoming());
       allow delete: if isValidId(requestId) && isAdmin();
@@ -1690,7 +1863,7 @@ service cloud.firestore {
     // Private contacts left with a tour city vote (PII: create-only for fans, admin read/delete only).
     // Kept out of the public tour_city_requests docs so the public feed never exposes contact details.
     match /tour_city_contacts/{contactId} {
-      allow create: if isValidId(contactId) &&
+      allow create: if hasAnyAuth() && isValidId(contactId) &&
                     incoming().contactId == contactId &&
                     isValidTourCityContact(incoming());
       allow read, delete: if isAdmin();
@@ -1749,7 +1922,7 @@ service cloud.firestore {
                     incoming().participantId == participantId &&
                     isValidVoiceRoomParticipant(incoming());
       allow update: if isValidId(participantId) &&
-                    ((ownsExisting() && stampsOwnUid()) ||
+                    ((isStrictOwner(existing()) && stampsOwnUid()) ||
                      (isAdmin() && incoming().get('ownerUid', null) == existing().get('ownerUid', null)) ||
                      // A speaker bringing a raised hand up to the stage (muted)
                      (hasAnyAuth() &&
@@ -1768,7 +1941,7 @@ service cloud.firestore {
                       'speakingUpdatedAtMs', 'handRaised', 'handRaisedAtMs',
                       'reaction', 'reactionAtMs', 'joinedAt', 'lastSeenMs', 'ownerUid'
                     ]);
-      allow delete: if isValidId(participantId) && (ownsExisting() || isAdmin());
+      allow delete: if isValidId(participantId) && (isStrictOwner(existing()) || isAdmin());
     }
 
     // Paid Radio On-Air Ad Slots (Hourly, Daily, Weekly — Public display, zero PII)
@@ -1798,6 +1971,10 @@ service cloud.firestore {
     }
 
     // Real-Time Booking Availability Calendar Slots (Public display, zero PII; private bookings stay in event_bookings)
+    // Non-admin writes must ride in the same atomic write as a brand-new
+    // event_bookings doc for that date (lastBookingId proof), inside a
+    // near-term date window, with a capped request count — so the public
+    // calendar cannot be marked pending / inflated without a booking.
     match /booking_availability/{dateKey} {
       allow read: if true;
       allow create: if isValidDateKey(dateKey) &&
@@ -1806,9 +1983,18 @@ service cloud.firestore {
                     (
                       isAdmin() ||
                       (
+                        hasAnyAuth() &&
+                        dateKey.matches('^20(26|27|28)-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$') &&
                         incoming().status == 'pending' &&
                         incoming().requestCount == 1 &&
-                        !('publicNote' in incoming())
+                        !('publicNote' in incoming()) &&
+                        'lastBookingId' in incoming() &&
+                        !exists(/databases/$(database)/documents/event_bookings/$(incoming().lastBookingId)) &&
+                        existsAfter(/databases/$(database)/documents/event_bookings/$(incoming().lastBookingId)) &&
+                        getAfter(/databases/$(database)/documents/event_bookings/$(incoming().lastBookingId)).data.tourId in
+                          ['avail-' + dateKey, 'book-me-' + dateKey] &&
+                        (!('cityLabel' in incoming()) ||
+                         incoming().cityLabel == getAfter(/databases/$(database)/documents/event_bookings/$(incoming().lastBookingId)).data.get('city', ''))
                       )
                     );
       allow update: if isValidDateKey(dateKey) &&
@@ -1817,10 +2003,22 @@ service cloud.firestore {
                     (
                       isAdmin() ||
                       (
+                        hasAnyAuth() &&
+                        dateKey.matches('^20(26|27|28)-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$') &&
                         existing().status in ['open', 'pending'] &&
                         incoming().status == 'pending' &&
                         incoming().requestCount == existing().requestCount + 1 &&
-                        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'requestCount', 'cityLabel', 'updatedAt'])
+                        incoming().requestCount <= 50 &&
+                        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'requestCount', 'cityLabel', 'lastBookingId', 'updatedAt']) &&
+                        // City label is set once, never overwritten by a later request.
+                        (!('cityLabel' in existing()) ||
+                         incoming().get('cityLabel', '') == existing().cityLabel) &&
+                        'lastBookingId' in incoming() &&
+                        incoming().lastBookingId != existing().get('lastBookingId', '') &&
+                        !exists(/databases/$(database)/documents/event_bookings/$(incoming().lastBookingId)) &&
+                        existsAfter(/databases/$(database)/documents/event_bookings/$(incoming().lastBookingId)) &&
+                        getAfter(/databases/$(database)/documents/event_bookings/$(incoming().lastBookingId)).data.tourId in
+                          ['avail-' + dateKey, 'book-me-' + dateKey]
                       )
                     );
       allow delete: if isValidDateKey(dateKey) && isAdmin();
@@ -1873,44 +2071,73 @@ service cloud.firestore {
       allow delete: if isValidId(reviewId) && isAdmin();
     }
 
-    // Creator Public & Private Group Chats (Live Chat Modal — zero PII)
+    // Creator Public & Private Group Chats. Public rooms are public;
+    // private rooms, their invite codes and messages are readable only by
+    // the owner and uid-bound members (memberUids). Joining a public room
+    // adds exactly yourself; inviting others requires membership, and a
+    // private room can never be self-joined.
     match /creator_group_chats/{roomId} {
-      allow read: if true;
+      allow get: if canReadGroup(existing());
+      // Direct field forms so each client subscription query (public /
+      // memberUids array-contains / ownerUid) is provable; rules are not
+      // filters, so a list-all query is denied.
+      allow list: if resource.data.visibility == 'public';
+      allow list: if hasAnyAuth() && request.auth.uid in resource.data.memberUids;
+      allow list: if hasAnyAuth() && resource.data.ownerUid == request.auth.uid;
+      allow list: if isAdmin();
       allow create: if isValidId(roomId) &&
+                    stampsOwnUid() &&
                     incoming().roomId == roomId &&
                     isValidCreatorGroupChat(incoming()) &&
-                    incoming().memberCount == incoming().memberHandles.size();
+                    profileOwnedByCaller(incoming().creatorProfileId) &&
+                    incoming().memberCount == incoming().memberHandles.size() &&
+                    'memberUids' in incoming() &&
+                    request.auth.uid in incoming().memberUids &&
+                    (incoming().visibility != 'private' || 'inviteCode' in incoming());
       allow update: if isValidId(roomId) &&
                     isValidCreatorGroupChat(incoming()) &&
                     incoming().roomId == existing().roomId &&
                     incoming().creatorProfileId == existing().creatorProfileId &&
                     incoming().creatorHandle == existing().creatorHandle &&
                     incoming().createdAt == existing().createdAt &&
+                    incoming().memberCount == incoming().memberHandles.size() &&
                     (
                       isAdmin() ||
-                      // Action: Creator managing room details or member roster
-                      (ownsExisting() &&
+                      // Owner manages room details / roster
+                      (isStrictOwner(existing()) &&
+                       incoming().get('ownerUid', '') == existing().ownerUid &&
+                       request.auth.uid in groupMemberUids(incoming()) &&
                        incoming().diff(existing()).affectedKeys().hasOnly([
                          'name', 'description', 'visibility', 'category',
-                         'memberHandles', 'memberCount', 'inviteCode',
+                         'memberHandles', 'memberUids', 'memberCount', 'inviteCode',
                          'lastMessagePreview', 'lastMessageAt'
                        ])) ||
-                      // Action: Member joining room or creator inviting handles
-                      (incoming().diff(existing()).affectedKeys().hasOnly(['memberHandles', 'memberCount']) &&
+                      // Member adds handles/uids (invites), or a visitor joins
+                      // a public room by adding themselves. Rosters only grow.
+                      (hasAnyAuth() &&
+                       (existing().visibility == 'public' || isGroupMember(existing())) &&
+                       (isGroupMember(existing()) ||
+                        request.auth.uid in groupMemberUids(incoming())) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['memberHandles', 'memberUids', 'memberCount']) &&
+                       incoming().memberHandles.hasAll(existing().memberHandles) &&
                        incoming().memberHandles.size() >= existing().memberHandles.size() &&
                        incoming().memberHandles.size() <= existing().memberHandles.size() + 10 &&
-                       incoming().memberCount == incoming().memberHandles.size()) ||
-                      // Action: Updating latest message preview on message post
-                      incoming().diff(existing()).affectedKeys().hasOnly(['lastMessagePreview', 'lastMessageAt'])
+                       groupMemberUids(incoming()).hasAll(groupMemberUids(existing())) &&
+                       groupMemberUids(incoming()).size() >= groupMemberUids(existing()).size() &&
+                       groupMemberUids(incoming()).size() <= groupMemberUids(existing()).size() + 10) ||
+                      // Member updates latest message preview on message post
+                      (isGroupMember(existing()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['lastMessagePreview', 'lastMessageAt']))
                     );
-      allow delete: if isValidId(roomId) && (isAdmin() || ownsExisting());
+      allow delete: if isValidId(roomId) && (isAdmin() || isStrictOwner(existing()));
 
       match /messages/{messageId} {
-        allow read: if true;
+        allow read: if isValidId(roomId) && canAccessGroupRoom(roomId);
         allow create: if isValidId(roomId) &&
                       isValidId(messageId) &&
-                      exists(/databases/$(database)/documents/creator_group_chats/$(roomId)) &&
-                      isValidCommunityChatMessage(incoming());
+                      canAccessGroupRoom(roomId) &&
+                      isValidCommunityChatMessage(incoming()) &&
+                      profileOwnedByCaller(incoming().profileId);
         allow delete: if isValidId(roomId) && isValidId(messageId) && isAdmin();
       }
     }
@@ -1991,6 +2218,8 @@ service cloud.firestore {
     }
 
     // Platform-Mediated UGC Marketplace Bookings & Post-Booking Project Dashboard (zero PII)
+    // Money fields must satisfy the fee math; only the booking owner, the
+    // booked creator, or admin may change status.
     match /ugc_bookings/{bookingId} {
       allow read: if true;
       allow create: if isValidId(bookingId) &&
@@ -1998,73 +2227,88 @@ service cloud.firestore {
                     incoming().bookingId == bookingId &&
                     incoming().status == 'in_the_works' &&
                     isValidUgcBooking(incoming()) &&
+                    ugcBookingMathOk(incoming()) &&
                     matchesCreatorPreferredSplit(incoming());
       allow update: if isValidId(bookingId) &&
                     isValidUgcBooking(incoming()) &&
+                    ugcBookingMathOk(incoming()) &&
                     incoming().bookingId == existing().bookingId &&
                     incoming().creatorProfileId == existing().creatorProfileId &&
                     incoming().createdAt == existing().createdAt &&
                     (
                       isAdmin() ||
-                      (ownsExisting() &&
-                       incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt', 'completedAt'])) ||
-                      (hasAnyAuth() &&
-                       incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt', 'completedAt']) &&
-                       incoming().status in ['in_the_works', 'completed'])
+                      ((isStrictOwner(existing()) ||
+                        profileOwnedByCaller(existing().creatorProfileId)) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt', 'completedAt']))
                     );
       allow delete: if isValidId(bookingId) && isAdmin();
     }
 
     // Agentio-Style UGC Creator Ad Exchange Offers & Brief Pipeline (zero PII)
+    // No client can mint escrow/payout state: offers start escrow_pending,
+    // payoutStatus never changes in client transitions, and paid_out /
+    // auto_released are admin-only (real payment confirmed out of band).
     match /ugc_ad_offers/{offerId} {
       allow read: if true;
       allow create: if isValidId(offerId) &&
                     stampsOwnUid() &&
                     incoming().offerId == offerId &&
                     incoming().status == 'offer_sent' &&
-                    incoming().payoutStatus in ['escrow_pending', 'escrow_funded'] &&
-                    isValidUgcAdOffer(incoming());
+                    incoming().payoutStatus == 'escrow_pending' &&
+                    incoming().checkedTalkingPoints.size() == 0 &&
+                    isValidUgcAdOffer(incoming()) &&
+                    ugcOfferMathOk(incoming());
       allow update: if isValidId(offerId) &&
                     isValidUgcAdOffer(incoming()) &&
+                    ugcOfferMathOk(incoming()) &&
                     incoming().offerId == existing().offerId &&
                     incoming().creatorProfileId == existing().creatorProfileId &&
                     incoming().createdAt == existing().createdAt &&
                     (
                       isAdmin() ||
                       (
-                        existing().status != 'paid_out' && (
-                          // Action 1: Creator accepts, counters, or declines a sent/countered offer
+                        existing().status != 'paid_out' &&
+                        existing().status != 'declined' &&
+                        incoming().payoutStatus == existing().payoutStatus &&
+                        (
+                          // Creator/open-board response: accept, counter, decline.
+                          // Money fields cannot move here.
                           (hasAnyAuth() &&
                            existing().status in ['offer_sent', 'countered'] &&
                            incoming().status in ['accepted', 'countered', 'declined'] &&
-                           incoming().diff(existing()).affectedKeys().hasOnly(['status', 'counterBidUsd', 'counterNote', 'payoutStatus', 'updatedAt'])) ||
-                          // Action 2: Brand accepts counter bid or updates bid terms
-                          (hasAnyAuth() &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['status', 'counterBidUsd', 'counterNote', 'updatedAt']) &&
+                           (incoming().status != 'countered' || 'counterBidUsd' in incoming())) ||
+                          // Brand accepts the exact counter bid on the table.
+                          (isStrictOwner(existing()) &&
                            existing().status == 'countered' &&
-                           incoming().status in ['accepted', 'offer_sent', 'declined'] &&
-                           incoming().diff(existing()).affectedKeys().hasOnly(['status', 'offerBidUsd', 'impliedCpmUsd', 'platformFeeUsd', 'creatorNetUsd', 'payoutStatus', 'updatedAt'])) ||
-                          // Action 3: Creator submits draft URL + brief talking-point checklist
-                          (hasAnyAuth() &&
+                           incoming().status == 'accepted' &&
+                           'counterBidUsd' in existing() &&
+                           incoming().offerBidUsd == existing().counterBidUsd &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['status', 'offerBidUsd', 'impliedCpmUsd', 'platformFeeUsd', 'creatorNetUsd', 'updatedAt'])) ||
+                          // Brand declines a counter.
+                          (isStrictOwner(existing()) &&
+                           existing().status == 'countered' &&
+                           incoming().status == 'declined' &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])) ||
+                          // Booked creator submits draft.
+                          (profileOwnedByCaller(existing().creatorProfileId) &&
                            existing().status in ['accepted', 'revision_requested'] &&
                            incoming().status == 'draft_submitted' &&
                            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'draftUrl', 'draftNote', 'checkedTalkingPoints', 'updatedAt'])) ||
-                          // Action 4: Brand requests revision, approves live, or releases automated payout
-                          (hasAnyAuth() &&
+                          // Brand reviews: revision or approve-live (never payout).
+                          (isStrictOwner(existing()) &&
                            existing().status in ['draft_submitted', 'approved_live'] &&
-                           incoming().status in ['revision_requested', 'approved_live', 'paid_out'] &&
-                           incoming().diff(existing()).affectedKeys().hasOnly([
-                             'status', 'revisionNote', 'livePostUrl', 'actualViews',
-                             'attributedConversions', 'attributedRevenueUsd',
-                             'payoutStatus', 'paidOutAt', 'updatedAt'
-                           ])) ||
-                          // Action 5: Log live attribution metrics while campaign is live
-                          (hasAnyAuth() &&
+                           incoming().status in ['revision_requested', 'approved_live'] &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['status', 'revisionNote', 'livePostUrl', 'updatedAt'])) ||
+                          // Attribution metrics only move up, logged by a party.
+                          ((isStrictOwner(existing()) ||
+                            profileOwnedByCaller(existing().creatorProfileId)) &&
                            existing().status == 'approved_live' &&
                            incoming().status == 'approved_live' &&
-                           incoming().diff(existing()).affectedKeys().hasOnly([
-                             'livePostUrl', 'actualViews', 'attributedConversions',
-                             'attributedRevenueUsd', 'updatedAt'
-                           ]))
+                           incoming().diff(existing()).affectedKeys().hasOnly(['livePostUrl', 'actualViews', 'attributedConversions', 'attributedRevenueUsd', 'updatedAt']) &&
+                           incoming().get('actualViews', 0) >= existing().get('actualViews', 0) &&
+                           incoming().get('attributedConversions', 0) >= existing().get('attributedConversions', 0) &&
+                           incoming().get('attributedRevenueUsd', 0) >= existing().get('attributedRevenueUsd', 0))
                         )
                       )
                     );
@@ -2083,16 +2327,18 @@ service cloud.firestore {
                     incoming().profileId == existing().profileId &&
                     (
                       isAdmin() ||
-                      (ownsExisting() &&
+                      ((isStrictOwner(existing()) ||
+                        (!('ownerUid' in existing()) && profileOwnedByCaller(profileId))) &&
+                       incoming().get('ownerUid', '') == request.auth.uid &&
                        incoming().diff(existing()).affectedKeys().hasOnly([
                          'creatorName', 'creatorHandle', 'primaryChannel',
                          'avgViewsPerPost', 'engagementRatePct', 'baseRateUsd',
                          'targetCpmUsd', 'whitelistingAddOnUsd', 'turnaroundHours',
                          'categories', 'verifiedChannelUrl', 'autoAcceptFloorUsd',
-                         'openForOffers', 'updatedAt'
+                         'openForOffers', 'ownerUid', 'updatedAt'
                        ]))
                     );
-      allow delete: if isValidId(profileId) && (isAdmin() || ownsExisting());
+      allow delete: if isValidId(profileId) && (isAdmin() || isStrictOwner(existing()));
     }
 
     // User-Built Layered Fashion Avatars & Live Rankings (Public display, zero PII; signed-in writes only)
@@ -2371,7 +2617,10 @@ service cloud.firestore {
              (!('settledAt' in data) || (data.settledAt is string && data.settledAt.size() <= 40));
     }
 
-    // UGC Marketplace Cash App-Style Pay & Request Transfers (zero PII, terminal state locked)
+    // UGC Marketplace Cash App-Style Pay & Request Transfers (zero PII)
+    // A transfer is a pledge/request only: it always starts pending, and
+    // only the recipient (owner of toProfileId) or admin can mark it
+    // completed/declined after real payment. The sender can only cancel.
     match /ugc_transfers/{transferId} {
       allow read: if true;
       allow create: if hasAnyAuth() &&
@@ -2379,10 +2628,8 @@ service cloud.firestore {
                     stampsOwnUid() &&
                     incoming().transferId == transferId &&
                     isValidUgcTransfer(incoming()) &&
-                    (
-                      (incoming().transferType == 'pay' && incoming().status in ['pending', 'completed']) ||
-                      (incoming().transferType == 'request' && incoming().status == 'pending')
-                    );
+                    incoming().status == 'pending' &&
+                    !('settledAt' in incoming());
       allow update: if hasAnyAuth() &&
                     isValidId(transferId) &&
                     isValidUgcTransfer(incoming()) &&
@@ -2399,10 +2646,10 @@ service cloud.firestore {
                         existing().status == 'pending' &&
                         incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt', 'settledAt']) &&
                         (
-                          // Action 1: Requester cancels their own pending request
-                          (existing().ownerUid == request.auth.uid && incoming().status == 'cancelled') ||
-                          // Action 2: Recipient pays or declines a pending request
-                          (existing().ownerUid != request.auth.uid && incoming().status in ['completed', 'declined'])
+                          (isStrictOwner(existing()) && incoming().status == 'cancelled' &&
+                           !('settledAt' in incoming())) ||
+                          (profileOwnedByCaller(existing().toProfileId) &&
+                           incoming().status in ['completed', 'declined'])
                         )
                       )
                     );
@@ -2498,6 +2745,16 @@ service cloud.firestore {
              data.updatedAt is string && data.updatedAt.size() >= 1 && data.updatedAt.size() <= 40;
     }
 
+    // Known ticket events and their real capacities (mirrors
+    // WCLUB_TICKET_EVENTS in src/utils/ticketSalesCounter.ts). A first
+    // reserver cannot invent an event or shrink capacity to force sold-out.
+    function knownTicketCapacity(eventId) {
+      return eventId == 'tour-nyc-bowery-2027' ? 575 :
+             eventId == 'evt-nashville-session' ? 120 :
+             eventId == 'evt-atl-popup' ? 250 :
+             eventId == 'evt-vip-summit' ? 200 : -1;
+    }
+
     // Live Tour & Event Ticket Sales Counters (zero PII; atomic booking proof on fan reserve, full edit for admin)
     match /ticket_counters/{eventId} {
       allow get: if isValidId(eventId);
@@ -2508,6 +2765,9 @@ service cloud.firestore {
                     (
                       isAdmin() ||
                       (
+                        hasAnyAuth() &&
+                        incoming().capacity == knownTicketCapacity(eventId) &&
+                        incoming().lastOrderQty <= 10 &&
                         'lastBookingId' in incoming() &&
                         incoming().externalSoldCount == 0 &&
                         incoming().lastOrderQty >= 1 &&
@@ -2525,6 +2785,9 @@ service cloud.firestore {
                     (
                       isAdmin() ||
                       (
+                        hasAnyAuth() &&
+                        knownTicketCapacity(eventId) > 0 &&
+                        incoming().lastOrderQty <= 10 &&
                         'lastBookingId' in incoming() &&
                         incoming().diff(existing()).affectedKeys().hasOnly(['soldCount', 'lastOrderQty', 'lastBookingId', 'updatedAt']) &&
                         incoming().lastOrderQty >= 1 &&

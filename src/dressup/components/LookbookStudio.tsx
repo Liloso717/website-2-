@@ -196,7 +196,6 @@ export const LookbookStudio: React.FC<LookbookStudioProps> = ({
   onAddItemsToLocker,
   onClearLocker,
   onTryLockerItem,
-  onEquipLockerBag,
   onCheckoutLockerBag,
   onSaveLockerAsOutfit,
   onOpenFitCheck,

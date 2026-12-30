@@ -1,4 +1,4 @@
-import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion, MotionConfig, useDragControls } from 'motion/react';
 import {
@@ -19,8 +19,6 @@ import {
   Trophy,
   Undo2,
   Users,
-  Volume2,
-  VolumeX,
   X,
 } from 'lucide-react';
 import {
@@ -80,7 +78,6 @@ import {
   AvatarModelBaseId,
   MODEL_TURNTABLE_ANGLES,
 } from './utils/modelBaseExtractor';
-import { isMobileOrLowMemDevice } from './utils/mobilePerf';
 import { getBiggs3DPicture } from './utils/figureSnapshot';
 import {
   computeAvailableWs,
@@ -234,9 +231,7 @@ export function DressUpStudio({
   onFullscreenChange,
   onAdvertiseBrand,
   onOpenSocialApp,
-  currentUser,
   memberDisplayName,
-  memberEmail,
   memberHandle,
   profileWinsCount = 0,
 }: DressUpStudioProps = {}) {

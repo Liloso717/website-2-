@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Camera, Download, Share2, X } from 'lucide-react';
 import { playIpodSound } from '../../utils/ipodSounds';
 

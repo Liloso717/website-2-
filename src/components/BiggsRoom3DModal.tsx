@@ -6,6 +6,7 @@
 import React, { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowDown,
+  ArrowUpRight,
   BookOpen,
   CalendarDays,
   CupSoda,
@@ -83,7 +84,7 @@ import { BookingFolderHud } from './room/BookingFolderHud';
 import { StudioCamera } from './room/StudioCamera';
 import type { VillaSocialDevice } from './room/BiggsSocialDeviceOverlay';
 import { GlassStarLoader } from './GlassStarLoader';
-import type { BookMeGroupId, BookMePresetItem, TourModalProps } from './tour/types';
+import type { BookMeGroupId, TourModalProps } from './tour/types';
 import { ShopCheckoutButton } from '../dressup/components/ShopCheckoutButton';
 import {
   addWardrobeItemToStorefrontBag,
@@ -294,22 +295,6 @@ export interface BiggsRoom3DModalProps {
   adSiteSponsors?: SiteSponsor[];
   adRadioSlots?: RadioAdSlot[];
 }
-
-const ACTIVITY_ITEMS: { id: BiggsActivityMode; label: string; shortLabel: string; floorHint?: string }[] = [
-  { id: 'auto', label: 'Auto', shortLabel: 'Auto' },
-  { id: 'window', label: 'Window', shortLabel: 'Window', floorHint: '2F' },
-  { id: 'work', label: 'Work', shortLabel: 'Work', floorHint: '2F' },
-  { id: 'lounge', label: 'Rest', shortLabel: 'Rest', floorHint: '2F' },
-  { id: 'showroom', label: 'Showroom', shortLabel: '1F Shop', floorHint: '1F' },
-  { id: 'walk', label: 'Roam', shortLabel: 'Roam' },
-  { id: 'sleep', label: 'Sleep', shortLabel: 'Sleep', floorHint: '2F' },
-];
-
-const OUTFIT_ITEMS: { id: BiggsOutfitId; label: string; dot: string }[] = [
-  { id: 'teal-tank', label: 'Teal Fit', dot: '#1ea99f' },
-  { id: 'cream-denim', label: 'Cream Fit', dot: '#e9d8bc' },
-  { id: 'biggs-717', label: '717 Set', dot: '#d92838' },
-];
 
 /** Each page keeps the look it has elsewhere on the site */
 const PAGES: Record<VillaPage, { title: string; className: string }> = {
@@ -575,6 +560,8 @@ export function BiggsRoom3DModal({
   const [booking, setBooking] = useState<{ folderId: BookMeGroupId; sponsorPlacement?: string } | null>(null);
   /** The billboard or sign that was tapped, and the sponsors' ads that are up */
   const [adSpace, setAdSpace] = useState<VillaAdSpaceId | null>(null);
+  /** A bio-wall social plaque that was tapped: shown inside the house first, so leaving is its own explicit tap */
+  const [socialLink, setSocialLink] = useState<{ href: string; label: string } | null>(null);
   const [villaAds, setVillaAds] = useState<VillaAd[]>([]);
   const [bitcoinOpen, setBitcoinOpen] = useState(false);
   /** The menu on the rooftop bar */
@@ -807,14 +794,14 @@ export function BiggsRoom3DModal({
     onTriggerHaptic?.(6);
     setSquadBattleOpen(false);
   }, [onTriggerHaptic]);
-  const isPanelOpen = studioPhotoOpen || closet !== null || showtime !== null || isDressUpOpen || booking !== null || socialOpen || page !== null || activeExhibit !== null || dayNote !== null || adSpace !== null || bitcoinOpen || houseMenuOpen || libraryAt !== null || globeAt !== null || cityAt !== null || squadBattleOpen || ironMeridianOpen;
+  const isPanelOpen = studioPhotoOpen || closet !== null || showtime !== null || isDressUpOpen || booking !== null || socialOpen || page !== null || activeExhibit !== null || dayNote !== null || adSpace !== null || socialLink !== null || bitcoinOpen || houseMenuOpen || libraryAt !== null || globeAt !== null || cityAt !== null || squadBattleOpen || ironMeridianOpen;
   const panelOpenRef = useRef(isPanelOpen);
   panelOpenRef.current = isPanelOpen;
   const shopTvOpen = activeExhibit?.kind === 'video' && activeExhibit.source === 'shop-tv';
   // Keep the 3D Villa LIVE behind Biggs's in-hand Phone, 2F Studio PC, and in-room Museum Viewer,
   // while pausing WebGL when full-screen overlays (Dress-Up, Book Me, Lookbook, Full TV Remote, Pages) cover the viewport!
   // The site's music bar would sit on top of their last buttons
-  const fullPanelOpen = closet !== null || showtime !== null || isDressUpOpen || booking !== null || quickBooking || page !== null || dayNote !== null || adSpace !== null || bitcoinOpen || houseMenuOpen || libraryAt !== null || globeAt !== null || cityAt !== null || lookbookOpen || squadBattleOpen || ironMeridianOpen;
+  const fullPanelOpen = closet !== null || showtime !== null || isDressUpOpen || booking !== null || quickBooking || page !== null || dayNote !== null || adSpace !== null || socialLink !== null || bitcoinOpen || houseMenuOpen || libraryAt !== null || globeAt !== null || cityAt !== null || lookbookOpen || squadBattleOpen || ironMeridianOpen;
   useEffect(() => {
     onFullPanelChange?.(fullPanelOpen);
     return () => onFullPanelChange?.(false);
@@ -832,7 +819,7 @@ export function BiggsRoom3DModal({
   lockerJerseySpecsRef.current = lockerJerseySpecs;
 
   const [activityMode, setActivityMode] = useState<BiggsActivityMode>('showroom');
-  const [outfit, setOutfit] = useState<BiggsOutfitId>('teal-tank');
+  const [outfit] = useState<BiggsOutfitId>('teal-tank');
   const [cutaway, setCutaway] = useState(false);
   const [shopTvState, setShopTvState] = useState<ShopTvVisualState>(DEFAULT_SHOP_TV_STATE);
   const shopTvProjectedElRef = useRef<HTMLDivElement | null>(null);
@@ -1519,9 +1506,23 @@ export function BiggsRoom3DModal({
         setCameraPreset('bitcoin');
         setBitcoinOpen(true);
       },
-      onOpenLink: (href) => {
+      onOpenLink: (href, label) => {
         onTriggerHaptic?.(10);
-        window.open(href, '_blank', 'noopener,noreferrer');
+        // Everything opens inside the house first. A plaque tap only
+        // raises this sheet; the link out is a second, labelled tap.
+        let url: URL;
+        try {
+          url = new URL(href);
+        } catch {
+          return;
+        }
+        if (url.protocol !== 'https:') return;
+        setBagDrawerOpen(false);
+        setCareerTab(null);
+        setLookbookOpen(false);
+        setPlacesOpen(false);
+        setActiveAudioDevice(null);
+        setSocialLink({ href: url.href, label });
       },
       onCardPinned: (part) =>
         pushToast(part === 'calendar' ? 'Your card is on the Live Calendar.' : 'And on the tour map. Tap it to see your request.'),
@@ -1810,31 +1811,6 @@ export function BiggsRoom3DModal({
     }
   };
 
-  const handleSelectActivity = (mode: BiggsActivityMode) => {
-    onTriggerHaptic?.(8);
-    setActivityMode(mode);
-    setBagDrawerOpen(false);
-    if (mode === 'showroom') {
-      setCameraPreset('showroom');
-      controllerRef.current?.enterShowroomShop(0);
-      return;
-    }
-    setClothingHudActive(false);
-    controllerRef.current?.setActivityMode(mode);
-    if (mode === 'window' || mode === 'work' || mode === 'lounge' || mode === 'sleep') {
-      setCameraPreset('upstairs');
-      controllerRef.current?.setCameraPreset('upstairs');
-    }
-  };
-
-  const handleSelectOutfit = (id: BiggsOutfitId) => {
-    onTriggerHaptic?.(8);
-    setOutfit(id);
-    controllerRef.current?.setOutfit(id);
-    const label = OUTFIT_ITEMS.find((o) => o.id === id)?.label ?? id;
-    pushToast(`Switched outfit to ${label}`);
-  };
-
   const handleToggleCutaway = () => {
     onTriggerHaptic?.(8);
     const next = !cutaway;
@@ -2089,6 +2065,7 @@ export function BiggsRoom3DModal({
         else if (page) closePage();
         else if (socialOpen) closeSocial();
         else if (booking) closeBooking();
+        else if (socialLink) setSocialLink(null);
         else if (adSpace) setAdSpace(null);
         else if (bitcoinOpen) setBitcoinOpen(false);
         else if (houseMenuOpen) setHouseMenuOpen(false);
@@ -3427,6 +3404,56 @@ export function BiggsRoom3DModal({
         />
       )}
 
+      {/* BIO-WALL SOCIALS — the plaque opens this inside the house; leaving takes the labelled tap below */}
+      {socialLink && !booking && (
+        <section
+          role="dialog"
+          aria-label={`${socialLink.label} on the bio wall`}
+          className="fixed inset-x-0 bottom-0 z-40 mx-auto w-full max-w-lg rounded-t-2xl sm:rounded-2xl sm:bottom-4 border-2 border-[#E5C158] bg-[#0C3A3D] text-white shadow-[0_-12px_40px_rgba(0,0,0,0.35)] p-4 pb-[max(1rem,env(safe-area-inset-bottom))]"
+        >
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <h2 className="text-lg font-extrabold leading-tight break-words">{socialLink.label}</h2>
+              <p className="mt-0.5 text-sm text-white/80 break-all">{socialLink.href.replace(/^https:\/\/(www\.)?/, '')}</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                onTriggerHaptic?.(6);
+                setSocialLink(null);
+              }}
+              aria-label="Stay in the house"
+              className="w-11 h-11 -mt-1 -mr-1 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center shrink-0 active:scale-95 transition-transform cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+          <div className="mt-3 flex flex-col sm:flex-row gap-2">
+            <a
+              href={socialLink.href}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={() => onTriggerHaptic?.(10)}
+              className="flex-1 min-h-[48px] px-4 rounded-xl bg-[#F4D482] hover:bg-[#FFE3A0] text-[#0C3A3D] text-sm font-extrabold flex items-center justify-center gap-2"
+            >
+              <span>Open {socialLink.label} — leaves the house</span>
+              <ArrowUpRight className="w-4 h-4 shrink-0" />
+            </a>
+            <button
+              type="button"
+              onClick={() => {
+                onTriggerHaptic?.(8);
+                setSocialLink(null);
+                if (renderPage) setPage({ id: 'bio' });
+              }}
+              className="flex-1 min-h-[48px] px-4 rounded-xl border-2 border-white/40 hover:bg-white/10 text-sm font-bold cursor-pointer"
+            >
+              {renderPage ? 'Read his bio in the house' : 'Stay in the house'}
+            </button>
+          </div>
+        </section>
+      )}
+
       {/* AD SPACES — who's on the billboard or sign, and how to rent it */}
       {adSpace && !booking && (
         <VillaAdSheet
@@ -3439,7 +3466,20 @@ export function BiggsRoom3DModal({
           }}
           onVisit={(href) => {
             onTriggerHaptic?.(10);
-            window.open(href, '_blank', 'noopener,noreferrer');
+            // The sheet's button names the destination; only a real web
+            // address may leave the house, never a script or app scheme
+            let url: URL;
+            try {
+              url = new URL(href);
+            } catch {
+              pushToast("That sponsor's website link isn't right.");
+              return;
+            }
+            if (url.protocol !== 'https:' && url.protocol !== 'http:') {
+              pushToast("That sponsor's website link isn't right.");
+              return;
+            }
+            window.open(url.href, '_blank', 'noopener,noreferrer');
           }}
           onBook={
             renderBooking

@@ -48,7 +48,9 @@ export const BiggsLiveBanner: React.FC = () => {
       role="status"
       aria-live="polite"
       aria-label={title ? `Biggs is live now: ${title}` : 'Biggs is live now'}
-      className="fixed left-1/2 -translate-x-1/2 top-[calc(max(0.45rem,env(safe-area-inset-top))+54px)] sm:top-[68px] z-40 w-[min(94vw,580px)]"
+      // Below the header, sponsor frame and hero Specs pill so it never
+      // covers the sponsor slot (paid) or those controls on a 390px phone.
+      className="fixed left-1/2 -translate-x-1/2 top-[calc(max(0.45rem,env(safe-area-inset-top))+158px)] sm:top-[156px] z-40 w-[min(94vw,580px)]"
     >
       <div className="flex items-center gap-2.5 rounded-2xl border border-red-400/40 bg-[#1A0505]/95 px-3.5 py-2.5 text-[#FAF7F0] shadow-[0_16px_38px_rgba(0,0,0,0.55)] backdrop-blur-md">
         <span className="relative flex h-2.5 w-2.5 shrink-0" aria-hidden="true">

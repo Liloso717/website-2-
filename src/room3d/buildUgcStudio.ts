@@ -167,7 +167,7 @@ export const IRON_MERIDIAN = 'Iron Meridian';
  * The UGC studio under the museum: a room of oversized props to shoot content with. A pool, a bowl of
  * cereal deep enough to dive into off a high board, a mirror gym, a donut, and a man cave.
  */
-export function buildUgcStudio(mats: StudioMaterials, reel: VideoReelHandle): UgcStudioHandle {
+export function buildUgcStudio(mats: StudioMaterials, _reel: VideoReelHandle): UgcStudioHandle {
   const group = new THREE.Group();
   const walls = new THREE.Group();
   group.add(walls);

@@ -108,7 +108,7 @@ export const CareerSheet: React.FC<CareerSheetProps> = ({
   hasSocialProfile,
   onOpenSocialApp,
 }) => {
-  const { level, intoLevel, needed } = levelFromXp(career.xp);
+  const { level } = levelFromXp(career.xp);
   const tier = tierForLevel(level);
   const myTierIdx = tierIndex(tier.id);
   const nextTier = LADDER[myTierIdx + 1] ?? null;

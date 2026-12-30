@@ -68,7 +68,6 @@ interface PublicProfileCardModalProps {
   onShowToast?: (title: string, subtitle?: string) => void;
 }
 
-
 export const PublicProfileCardModal: React.FC<PublicProfileCardModalProps> = ({
   targetProfile,
   loading = false,
@@ -76,7 +75,6 @@ export const PublicProfileCardModal: React.FC<PublicProfileCardModalProps> = ({
   currentProfile,
   profileReviews,
   ugcBookings = [],
-  isVipMember = false,
   onClose,
   onRequestCreateProfile,
   onTriggerHaptic,
@@ -830,7 +828,6 @@ export const PublicProfileCardModal: React.FC<PublicProfileCardModalProps> = ({
                 onTriggerHaptic={onTriggerHaptic}
                 onShowToast={onShowToast}
               />
-
 
               {/* Profile Reviews directly on the Branded Profile Card */}
               <ProfileReviewsSection

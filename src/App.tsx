@@ -9,18 +9,15 @@ import {
   Check,
   Crown,
   X,
-  Gamepad2,
-  Mail,
   Map as MapIcon,
   Menu,
-  Search,
   Shirt,
   ShoppingBag,
   ArrowLeft,
   Link2,
-  MessageCircle,
 } from 'lucide-react';
 import { playIpodSound } from './utils/ipodSounds';
+import { useModalA11y } from './utils/useModalA11y';
 import {
   getUnifiedBagCount,
   STOREFRONT_BAG_UPDATED_EVENT,
@@ -93,6 +90,7 @@ import {
   subscribeAdminBookings,
   subscribeAdminInquiries,
   subscribeCommunitySuggestions,
+  fetchLeaderboardTotalCount,
   subscribeLeaderboard,
   subscribeMentionNotifications,
   fetchListenerProfileByHandle,
@@ -485,6 +483,31 @@ export default function App() {
     return parsed === 'profile' ? 'club' : parsed;
   });
   const [shopFullscreen, setShopFullscreen] = useState(false);
+  // Focus in on open, Tab stays inside, focus back to the opener on close
+  const modalSurfaceRef = useModalA11y<HTMLDivElement>(Boolean(activeModal));
+  const modalAriaLabel =
+    activeModal === 'room'
+      ? 'Biggs 3D House'
+      : activeModal === 'games'
+        ? 'Games & Quests'
+        : activeModal === 'club'
+          ? 'WClub Social'
+          : activeModal === 'shop'
+            ? 'Merch & Dress-Up'
+            : activeModal === 'music'
+              ? 'Stream Music'
+              : activeModal === 'calendar'
+                ? 'Live Calendar'
+                : activeModal === 'Lookbook'
+                  ? 'Photo & Visuals'
+                  : activeModal === 'tour' ||
+                      activeModal === 'ad-slots' ||
+                      activeModal === 'sponsorships' ||
+                      activeModal === 'brand collabs'
+                    ? 'Book Me — Ads, Sponsors & Collabs'
+                    : activeModal
+                      ? `${activeModal} page`
+                      : undefined;
   const [bookingInitialSubView, setBookingInitialSubView] = useState<
     | 'menu'
     | 'book-me'
@@ -1267,6 +1290,8 @@ export default function App() {
 
   const [leaderboard, setLeaderboard] = useState<ListenerProfile[]>([]);
   const [leaderboardLoading, setLeaderboardLoading] = useState<boolean>(true);
+  // True ranked total (the list is top-40 only, so its length undercounts)
+  const [leaderboardTotalCount, setLeaderboardTotalCount] = useState<number | null>(null);
   const [ugcBookings, setUgcBookings] = useState<UgcBooking[]>([]);
   const trackListenMapRef = useRef(loadTrackListenMap());
   const [liveListenSeconds, setLiveListenSeconds] = useState<number>(() => {
@@ -1284,7 +1309,7 @@ export default function App() {
   const [songRatings, setSongRatings] = useState<SongRatingMap>(() => loadSongRatings());
   const [votedBattleIds, setVotedBattleIds] = useState<string[]>(() => loadVotedBattleIds());
   const [likedTop10Ids, setLikedTop10Ids] = useState<string[]>(() => loadLikedTop10Ids());
-  const [musicBattles, setMusicBattles] = useState<MusicBattle[]>([]);
+  const [musicBattles] = useState<MusicBattle[]>([]);
   const [recentTop10Lists, setRecentTop10Lists] = useState<Top10Ranking[]>([]);
   const [featuredSharedList, setFeaturedSharedList] = useState<Top10Ranking | null>(null);
   const [talentPortfolioItems, setTalentPortfolioItems] = useState<TalentPortfolioItem[]>([]);
@@ -1351,6 +1376,10 @@ export default function App() {
 
   useEffect(() => {
     if (!needsCommunityLiveSync) return;
+    let gone = false;
+    fetchLeaderboardTotalCount().then((count) => {
+      if (!gone && count !== null) setLeaderboardTotalCount(count);
+    });
     const unsub = subscribeLeaderboard(
       (list) => {
         setLeaderboard(list);
@@ -1360,7 +1389,10 @@ export default function App() {
         setLeaderboardLoading(false);
       }
     );
-    return () => unsub();
+    return () => {
+      gone = true;
+      unsub();
+    };
   }, [needsCommunityLiveSync]);
 
   useEffect(() => {
@@ -2284,7 +2316,11 @@ export default function App() {
 
       const nowIso = new Date().toISOString();
       const voucherCode = generateVoucherCode(reward.voucherPrefix);
-      const redemptionId = `red_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+      // One-time rewards get a deterministic id: rules deny a second claim
+      // (it would be an update, and reward_redemptions has no update rule).
+      const redemptionId = reward.repeatable
+        ? `red_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`
+        : `red_${current.profileId}_${reward.id}`;
       const record: LoyaltyRedemptionRecord = {
         redemptionId,
         profileId: current.profileId,
@@ -2686,6 +2722,12 @@ export default function App() {
   const scWidgetReadyRef = useRef<boolean>(false);
   const scBgIframeRef = useRef<HTMLIFrameElement | null>(null);
   const scLoadedTrackUrlRef = useRef<string>('');
+  // Where the SoundCloud track was when its iframe was put away after sitting
+  // idle, so pressing play again picks up there instead of restarting
+  const scResumeRef = useRef<{ url: string; positionMs: number } | null>(null);
+  // The iPod expand/bring-up counters that already warmed the iframe once;
+  // without this the warm-up effect would instantly re-warm after an unload
+  const scWarmedSeqRef = useRef<{ expand: number; bringUp: number }>({ expand: 0, bringUp: 0 });
   const scPlaybackCheckTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const scErrorFallbackTriedRef = useRef<Set<string>>(new Set());
   const [scPlaybackBlocked, setScPlaybackBlocked] = useState<boolean>(false);
@@ -2777,21 +2819,48 @@ export default function App() {
   // so initial site load never downloads ~1MB of third-party SoundCloud iframe assets unprompted.
   useEffect(() => {
     if (scIframeSrc) return;
+    const ipodAsked =
+      ipodExpandSeq > scWarmedSeqRef.current.expand ||
+      ipodBringUpSeq > scWarmedSeqRef.current.bringUp;
     if (
       activeModal !== 'music' &&
       !isPlaying &&
-      ipodExpandSeq === 0 &&
-      ipodBringUpSeq === 0 &&
-      !initialTrackState.current.fromShareLink
+      !ipodAsked &&
+      !(initialTrackState.current.fromShareLink && !scResumeRef.current)
     ) {
       return;
     }
+    scWarmedSeqRef.current = { expand: ipodExpandSeq, bringUp: ipodBringUpSeq };
     void ensureSoundCloudWidgetApi();
     const targetTrack =
       catalogTracksRef.current[currentTrackIndexRef.current] || initialTrackObj;
     scLoadedTrackUrlRef.current = getSoundCloudTrackApiUrl(targetTrack);
     setScIframeSrc(getSoundCloudEmbedPlayerUrl(targetTrack, false));
   }, [scIframeSrc, activeModal, isPlaying, ipodExpandSeq, ipodBringUpSeq, initialTrackObj]);
+
+  // The warmed SoundCloud iframe (~1MB of third-party page) used to stay
+  // resident for the whole visit once it had loaded, paused or not. After a
+  // minute paused with the music screen closed, put it away and remember
+  // where the track was; play / the music screen / the iPod warm it again
+  // and the READY handler seeks back. Nothing autoplays: re-warming only
+  // ever follows the same taps that warmed it the first time.
+  useEffect(() => {
+    if (!scIframeSrc || isPlaying || activeModal === 'music') return;
+    const positionMs = playbackProgress.currentMs;
+    const timer = window.setTimeout(() => {
+      const track = catalogTracksRef.current[currentTrackIndexRef.current];
+      if (track && !track.audioPreviewUrl) {
+        scResumeRef.current = { url: getSoundCloudTrackApiUrl(track), positionMs };
+      }
+      scWidgetReadyRef.current = false;
+      scWidgetRef.current = null;
+      scLoadedTrackUrlRef.current = '';
+      setScIframeSrc(undefined);
+    }, 60000);
+    return () => window.clearTimeout(timer);
+    // playbackProgress is read as of the pause/close that armed this timer
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scIframeSrc, isPlaying, activeModal]);
 
   const getSongShareUrl = useCallback(
     (trackIdx: number = currentTrackIndex) => {
@@ -3093,6 +3162,12 @@ export default function App() {
         }
         const desiredUrl = getSoundCloudTrackApiUrl(activeTrack);
         const shouldStartNow = userTappedPlayRef.current && !userPausedMusicRef.current;
+        // Pick up where an idle-unloaded iframe left this track
+        const resumeAt =
+          scResumeRef.current?.url === desiredUrl && scResumeRef.current.positionMs > 1000
+            ? scResumeRef.current.positionMs
+            : 0;
+        if (resumeAt) scResumeRef.current = null;
 
         if (scLoadedTrackUrlRef.current && scLoadedTrackUrlRef.current !== desiredUrl) {
           scLoadedTrackUrlRef.current = desiredUrl;
@@ -3108,12 +3183,13 @@ export default function App() {
               show_teaser: false,
               color: '#ff5500',
               callback: () => {
-                if (shouldStartNow) {
-                  try {
+                try {
+                  if (resumeAt) widget.seekTo(resumeAt);
+                  if (shouldStartNow) {
                     widget.setVolume(isMutedRef.current ? 0 : playerVolumeRef.current);
                     widget.play();
-                  } catch {}
-                }
+                  }
+                } catch {}
               },
             });
           } catch {}
@@ -3122,6 +3198,7 @@ export default function App() {
 
         try {
           widget.setVolume(isMutedRef.current ? 0 : playerVolumeRef.current);
+          if (resumeAt) widget.seekTo(resumeAt);
           widget.getDuration((dur: number) => {
             if (dur && dur > 0) {
               scDurationMsRef.current = dur;
@@ -4323,6 +4400,7 @@ export default function App() {
       profile={listenerProfile}
       leaderboard={leaderboard}
       leaderboardLoading={leaderboardLoading}
+      leaderboardTotalCount={leaderboardTotalCount}
       liveListenSeconds={liveListenSeconds}
       liveTracksPlayed={tracksPlayedCount}
       savedTrackCount={savedTrackIds.length}
@@ -4761,7 +4839,7 @@ export default function App() {
       />
       <HeroZoomPill
         visible={!activeModal && !pendingBooking && !mobileMenuOpen && !siteSearchOpen}
-        topOffset={isLowBandwidthMode || forcePosterMode !== null ? '136px' : '106px'}
+        topOffset={isLowBandwidthMode || forcePosterMode !== null ? '118px' : '106px'}
         heroZoom={heroZoom}
         isHeroInViewport={isHeroInViewport}
         focusHeroSpecsZoom={focusHeroSpecsZoom}
@@ -4802,6 +4880,7 @@ export default function App() {
             key="editorial-modal-backdrop"
             role="dialog"
             aria-modal="true"
+            aria-label={modalAriaLabel}
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
@@ -4819,6 +4898,8 @@ export default function App() {
             }}
           >
             <motion.div
+              ref={modalSurfaceRef}
+              tabIndex={-1}
               key="editorial-modal-surface"
               initial={
                 prefersReducedMotion
@@ -4845,7 +4926,7 @@ export default function App() {
                   ? { duration: 0.1 }
                   : { type: 'spring', stiffness: 390, damping: 32 }
               }
-              className={`origin-bottom sm:origin-center relative w-full ${
+              className={`origin-bottom sm:origin-center relative w-full focus:outline-none ${
                 (activeModal === 'shop' && shopFullscreen) || activeModal === 'room'
                   ? 'max-w-none h-[100dvh] max-h-[100dvh] rounded-none border-0 p-0 overflow-hidden'
                   : `${
@@ -4954,7 +5035,7 @@ export default function App() {
                     onClick={handleModalBack}
                     aria-label="Go back"
                     title="Back"
-                    className="w-9 h-9 sm:w-auto sm:px-3 sm:min-h-[40px] rounded-[10px] bg-[#FFFDF7] hover:bg-[#FFD23F] text-[#1B1815] border-[1.5px] sm:border-2 border-[#1E1B18] shadow-[1px_1px_0_#1E1B18] sm:shadow-[2px_2px_0_#1E1B18] text-xs font-extrabold whitespace-nowrap cursor-pointer inline-flex items-center justify-center gap-1.5 shrink-0 active:translate-y-[1px] transition-all"
+                    className="min-w-[44px] min-h-[44px] sm:w-auto sm:px-3 rounded-[10px] bg-[#FFFDF7] hover:bg-[#FFD23F] text-[#1B1815] border-[1.5px] sm:border-2 border-[#1E1B18] shadow-[1px_1px_0_#1E1B18] sm:shadow-[2px_2px_0_#1E1B18] text-xs font-extrabold whitespace-nowrap cursor-pointer inline-flex items-center justify-center gap-1.5 shrink-0 active:translate-y-[1px] transition-all"
                   >
                     <ArrowLeft className="w-4 h-4 sm:w-3.5 sm:h-3.5 shrink-0" strokeWidth={2.6} />
                     <span className="hidden sm:inline">Back</span>
@@ -4969,7 +5050,7 @@ export default function App() {
                       setMobileMenuOpen(true);
                       triggerHaptic(8);
                     }}
-                    className="w-9 h-9 sm:w-auto sm:px-3 sm:min-h-[40px] rounded-[10px] bg-[#FFD23F] hover:bg-[#FFC61A] text-[#1B1815] border-[1.5px] sm:border-2 border-[#1E1B18] shadow-[1px_1px_0_#1E1B18] sm:shadow-[2px_2px_0_#1E1B18] text-xs font-extrabold whitespace-nowrap cursor-pointer inline-flex items-center justify-center gap-1.5 shrink-0 active:translate-y-[1px] transition-all"
+                    className="min-w-[44px] min-h-[44px] sm:w-auto sm:px-3 rounded-[10px] bg-[#FFD23F] hover:bg-[#FFC61A] text-[#1B1815] border-[1.5px] sm:border-2 border-[#1E1B18] shadow-[1px_1px_0_#1E1B18] sm:shadow-[2px_2px_0_#1E1B18] text-xs font-extrabold whitespace-nowrap cursor-pointer inline-flex items-center justify-center gap-1.5 shrink-0 active:translate-y-[1px] transition-all"
                   >
                     <Menu className="w-4 h-4 sm:w-3.5 sm:h-3.5 shrink-0" strokeWidth={2.5} />
                     <span className="hidden sm:inline">Menu</span>
@@ -5002,7 +5083,7 @@ export default function App() {
                             setShopFullscreen(false);
                             openModalView('club');
                           }}
-                          className={`min-h-[34px] px-3 rounded-[8px] text-xs font-extrabold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-all border-2 ${
+                          className={`min-h-[44px] px-3 rounded-[8px] text-xs font-extrabold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-all border-2 ${
                             activeModal === 'club'
                               ? 'bg-[#FFD23F] text-[#1B1815] border-[#1E1B18] shadow-[1px_1px_0_#1E1B18]'
                               : 'border-transparent text-white/80 hover:text-white hover:bg-white/10'
@@ -5020,7 +5101,7 @@ export default function App() {
                             if (activeModal === 'shop') return;
                             openModalView('shop');
                           }}
-                          className={`min-h-[34px] px-3 rounded-[8px] text-xs font-extrabold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-all border-2 ${
+                          className={`min-h-[44px] px-3 rounded-[8px] text-xs font-extrabold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-all border-2 ${
                             activeModal === 'shop'
                               ? 'bg-[#34C786] text-[#151916] border-[#1E1B18] shadow-[1px_1px_0_#1E1B18]'
                               : 'border-transparent text-[#5C5346] hover:text-[#1B1815] hover:bg-[#FAF3E1]'
@@ -5096,7 +5177,7 @@ export default function App() {
                       setSiteIndexOpen(true);
                       triggerHaptic(8);
                     }}
-                    className="w-9 h-9 sm:w-auto sm:px-3 sm:min-h-[40px] rounded-[10px] bg-[#5EA2FF] hover:bg-[#428FFF] text-[#14171F] border-[1.5px] sm:border-2 border-[#1E1B18] shadow-[1px_1px_0_#1E1B18] sm:shadow-[2px_2px_0_#1E1B18] text-xs font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer shrink-0 active:translate-y-[1px] transition-all whitespace-nowrap"
+                    className="min-w-[44px] min-h-[44px] sm:w-auto sm:px-3 rounded-[10px] bg-[#5EA2FF] hover:bg-[#428FFF] text-[#14171F] border-[1.5px] sm:border-2 border-[#1E1B18] shadow-[1px_1px_0_#1E1B18] sm:shadow-[2px_2px_0_#1E1B18] text-xs font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer shrink-0 active:translate-y-[1px] transition-all whitespace-nowrap"
                     aria-label="Open Site Map"
                     title="Site Map"
                   >
@@ -5112,7 +5193,7 @@ export default function App() {
                       setActiveModal('shop');
                       triggerHaptic(8);
                     }}
-                    className="relative w-9 h-9 sm:w-auto sm:px-3 sm:min-h-[40px] rounded-[10px] bg-[#FFFDF7] hover:bg-[#FAF3E1] text-[#1B1815] border-[1.5px] sm:border-2 border-[#1E1B18] shadow-[1px_1px_0_#1E1B18] sm:shadow-[2px_2px_0_#1E1B18] text-xs font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer shrink-0 active:translate-y-[1px] transition-all whitespace-nowrap"
+                    className="relative min-w-[44px] min-h-[44px] sm:w-auto sm:px-3 rounded-[10px] bg-[#FFFDF7] hover:bg-[#FAF3E1] text-[#1B1815] border-[1.5px] sm:border-2 border-[#1E1B18] shadow-[1px_1px_0_#1E1B18] sm:shadow-[2px_2px_0_#1E1B18] text-xs font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer shrink-0 active:translate-y-[1px] transition-all whitespace-nowrap"
                     aria-label={
                       unifiedBagCount > 0
                         ? `Open Bag (${unifiedBagCount} item${unifiedBagCount === 1 ? '' : 's'})`
@@ -5137,7 +5218,7 @@ export default function App() {
                       triggerHaptic(8);
                       showMusicToast('Direct Link Copied', shareUrl);
                     }}
-                    className="hidden sm:flex w-10 h-10 rounded-[10px] bg-[#34C786] hover:bg-[#23B574] text-[#151916] border-2 border-[#1E1B18] shadow-[2px_2px_0_#1E1B18] items-center justify-center cursor-pointer active:translate-y-[1px] transition-all"
+                    className="hidden sm:flex w-11 h-11 rounded-[10px] bg-[#34C786] hover:bg-[#23B574] text-[#151916] border-2 border-[#1E1B18] shadow-[2px_2px_0_#1E1B18] items-center justify-center cursor-pointer active:translate-y-[1px] transition-all"
                     aria-label="Copy shareable link to this view"
                     title="Copy direct link"
                   >
@@ -5154,7 +5235,7 @@ export default function App() {
                       setActiveModal(null);
                       triggerHaptic(8);
                     }}
-                    className="w-9 h-9 sm:w-auto sm:min-h-[40px] sm:px-3.5 rounded-[10px] bg-[#FFFDF7] hover:bg-[#FFD23F] text-[#1B1815] border-[1.5px] sm:border-2 border-[#1E1B18] shadow-[1px_1px_0_#1E1B18] sm:shadow-[2px_2px_0_#1E1B18] font-extrabold text-xs tracking-wide inline-flex items-center justify-center gap-1 cursor-pointer shrink-0 active:translate-y-[1px] transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E1B18]"
+                    className="min-w-[44px] min-h-[44px] sm:w-auto sm:px-3.5 rounded-[10px] bg-[#FFFDF7] hover:bg-[#FFD23F] text-[#1B1815] border-[1.5px] sm:border-2 border-[#1E1B18] shadow-[1px_1px_0_#1E1B18] sm:shadow-[2px_2px_0_#1E1B18] font-extrabold text-xs tracking-wide inline-flex items-center justify-center gap-1 cursor-pointer shrink-0 active:translate-y-[1px] transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1E1B18]"
                     aria-label="Close page and go back"
                     title="Close (Esc)"
                   >
@@ -5184,7 +5265,7 @@ export default function App() {
                       setShopFullscreen(false);
                       openModalView('club');
                     }}
-                    className={`min-h-[34px] px-2.5 rounded-[7px] text-xs font-extrabold inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer transition-all border ${
+                    className={`min-h-[44px] px-2.5 rounded-[7px] text-xs font-extrabold inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer transition-all border ${
                       activeModal === 'club'
                         ? 'bg-[#FFD23F] text-[#1B1815] border-[#1E1B18]'
                         : 'border-transparent text-white/80 hover:text-white'
@@ -5202,7 +5283,7 @@ export default function App() {
                       if (activeModal === 'shop') return;
                       openModalView('shop');
                     }}
-                    className={`min-h-[34px] px-2.5 rounded-[7px] text-xs font-extrabold inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer transition-all border ${
+                    className={`min-h-[44px] px-2.5 rounded-[7px] text-xs font-extrabold inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer transition-all border ${
                       activeModal === 'shop'
                         ? 'bg-[#34C786] text-[#151916] border-[#1E1B18]'
                         : 'border-transparent text-[#5C5346] hover:text-[#1B1815]'

@@ -326,6 +326,7 @@ export const UgcBookingModal: React.FC<UgcBookingModalProps> = ({
       );
       const tx = await createUgcTransfer({
         transferType,
+        pledge: true,
         amountUsd: parsedAmount,
         note: payMemo.trim() || `UGC Booking: ${lockedBooking.campaignTitle}`,
         fromProfileId: senderId,
@@ -338,8 +339,8 @@ export const UgcBookingModal: React.FC<UgcBookingModalProps> = ({
       setCompletedTransfer(tx);
       onTriggerHaptic([12, 24, 16]);
       onShowToast?.(
-        transferType === 'pay' ? 'Booking Payment Sent' : 'Payment Request Sent',
-        `${transferType === 'pay' ? 'Paid' : 'Requested'} ${formatUsd(tx.amountUsd)} ${
+        transferType === 'pay' ? 'Pledge Logged — Not Paid Yet' : 'Payment Request Sent',
+        `${transferType === 'pay' ? 'Pledged' : 'Requested'} ${formatUsd(tx.amountUsd)} ${
           transferType === 'pay' ? 'to' : 'from'
         } ${creator.displayName}.`
       );
@@ -878,7 +879,7 @@ export const UgcBookingModal: React.FC<UgcBookingModalProps> = ({
               </div>
               <div className="text-sm font-extrabold text-[#151916]">
                 {completedTransfer.transferType === 'pay'
-                  ? `Paid ${creator.displayName} (${creator.handle})`
+                  ? `Pledge logged for ${creator.displayName} (${creator.handle}) — not paid yet`
                   : `Requested from ${creator.displayName} (${creator.handle})`}
               </div>
               {completedTransfer.note && (
@@ -1060,6 +1061,7 @@ export const UgcProjectDashboard: React.FC<UgcProjectDashboardProps> = ({
       );
       const tx = await createUgcTransfer({
         transferType,
+        pledge: true,
         amountUsd: parsed,
         note: sheetMemo.trim() || `UGC Booking: ${paySheetBooking.campaignTitle}`,
         fromProfileId: senderId,
@@ -1072,7 +1074,7 @@ export const UgcProjectDashboard: React.FC<UgcProjectDashboardProps> = ({
       setSheetDone(tx);
       onTriggerHaptic([12, 24, 16]);
       onShowToast?.(
-        transferType === 'pay' ? 'Booking Payment Sent' : 'Payment Request Sent',
+        transferType === 'pay' ? 'Pledge Logged — Not Paid Yet' : 'Payment Request Sent',
         `${formatUsd(tx.amountUsd)} · ${paySheetBooking.campaignTitle}`
       );
     } catch (err) {
@@ -1402,7 +1404,7 @@ export const UgcProjectDashboard: React.FC<UgcProjectDashboardProps> = ({
                   {formatUsd(sheetDone.amountUsd)}
                 </div>
                 <div className="text-xs font-extrabold text-[#151916]">
-                  {sheetDone.transferType === 'pay' ? 'Paid' : 'Requested'} · {paySheetBooking.creatorName}
+                  {sheetDone.transferType === 'pay' ? 'Pledge logged — not paid yet' : 'Requested'} · {paySheetBooking.creatorName}
                 </div>
                 <button
                   type="button"

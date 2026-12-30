@@ -1381,6 +1381,15 @@ button, a, [role="button"], input[type="range"] {
   backdrop-filter: blur(10px);
 }
 
+/* iOS Safari zooms into any focused field under 16px, at any width
+   (iPads included) — not just phones. Coarse pointers only, so desktop
+   styling is untouched. No maximum-scale: pinch zoom stays available. */
+@media (hover: none) and (pointer: coarse) {
+  input, textarea, select, [contenteditable="true"] {
+    font-size: 16px !important;
+  }
+}
+
 @media (max-width: 767px) {
   input, textarea, select {
     font-size: 16px !important;

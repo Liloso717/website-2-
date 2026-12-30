@@ -6,8 +6,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ChevronDown,
-  ChevronLeft,
-  ChevronRight,
   ChevronUp,
   ExternalLink,
   Info,
@@ -346,7 +344,6 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
   const irTimerRef = useRef<number | null>(null);
   const fallbackTimerRef = useRef<number | null>(null);
   const powerFlashTimerRef = useRef<number | null>(null);
-
 
   // Whether he's live — only looked up once somebody interacts with a TV.
   // Before that the TVs sit on Advertise Here and nothing YouTube boots, loads or decodes.
@@ -1335,7 +1332,6 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
     }
     if (!nextMuted) setNeedsSoundTap(false);
   }, []);
-
 
   /** Back in the house and he tapped for it: the show carries on from here */
   const resumeTv = useCallback(() => {

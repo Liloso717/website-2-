@@ -133,6 +133,7 @@ export async function startOfferGroupNegotiation(params: {
     visibility: 'private',
     category: 'Collabs',
     invitedHandles: [params.offer.authorHandle, ...(params.extraHandles || [])],
+    invitedUids: params.offer.ownerUid ? [params.offer.ownerUid] : [],
   });
 }
 

@@ -7,21 +7,26 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowUpRight,
   Briefcase,
+  Building2,
   Calendar,
   Crown,
   Dumbbell,
   Film,
+  Gamepad2,
+  Megaphone,
   Music2,
   Play,
   Search,
   ShoppingBag,
   Sparkles,
+  Swords,
   Users,
   X,
 } from 'lucide-react';
 import { ListenerProfile, ModalType, ProfileReview, UgcBooking } from '../types';
 import { SoundCloudTrackItem } from '../data/soundcloudPlaylist';
 import { WhoToFollowList } from './WhoToFollowList';
+import { useModalA11y } from '../utils/useModalA11y';
 
 export interface SiteSearchModalProps {
   open: boolean;
@@ -60,6 +65,7 @@ export function SiteSearchModal({
 }: SiteSearchModalProps) {
   const [query, setQuery] = useState('');
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const surfaceRef = useModalA11y<HTMLDivElement>(open);
 
   useEffect(() => {
     if (!open) return;
@@ -81,6 +87,30 @@ export function SiteSearchModal({
 
   const staticEntries = useMemo<SearchEntry[]>(
     () => [
+      {
+        id: 'page-house',
+        category: 'Pages',
+        title: 'Biggs 3D House & Nashville',
+        subtitle: 'Walk the house, drive Nashville, garage, man cave TV & museum',
+        keywords: 'house 3d room villa nashville drive car garage man cave museum home tour',
+        icon: <Building2 className="w-4 h-4 text-[#0D9488]" />,
+        action: () => {
+          onClose();
+          onNavigateModal('room');
+        },
+      },
+      {
+        id: 'page-games',
+        category: 'Pages',
+        title: 'Games & Quests — Star Struck, Iron Meridian, Trivia',
+        subtitle: 'Play Star Struck and Iron Meridian, tasks, quests, trivia & Top 10',
+        keywords: 'games quests play star struck iron meridian trivia tasks points dress up game',
+        icon: <Gamepad2 className="w-4 h-4 text-[#B45309]" />,
+        action: () => {
+          onClose();
+          onNavigateModal('games');
+        },
+      },
       {
         id: 'page-music',
         category: 'Pages',
@@ -163,6 +193,30 @@ export function SiteSearchModal({
         action: () => {
           onClose();
           onNavigateModal('club');
+        },
+      },
+      {
+        id: 'page-iron-meridian',
+        category: 'Pages',
+        title: 'Iron Meridian',
+        subtitle: 'Play in Games & Quests — starts muted, tap Sound to turn it on',
+        keywords: 'iron meridian game play shooter',
+        icon: <Swords className="w-4 h-4 text-[#6D28D9]" />,
+        action: () => {
+          onClose();
+          onNavigateModal('games');
+        },
+      },
+      {
+        id: 'page-advertise',
+        category: 'Booking',
+        title: 'Advertise with Biggs — Ads, Sponsors & Billboards',
+        subtitle: 'Site sponsor frame, radio ads, billboards & promo pricing in Book Me',
+        keywords: 'advertise advertising ad ads sponsor sponsorship billboard promo promote brand radio ad slot',
+        icon: <Megaphone className="w-4 h-4 text-[#D97706]" />,
+        action: () => {
+          onClose();
+          onOpenBookingPreset('Promo / Advertising');
         },
       },
       {
@@ -317,7 +371,9 @@ export function SiteSearchModal({
       aria-label="Website Search"
     >
       <div
-        className="w-full max-w-[660px] rounded-2xl bg-[#FAF3E1] text-[#1B1815] border-2 border-[#1E1B18] shadow-[6px_6px_0_#1E1B18] overflow-hidden flex flex-col max-h-[78vh]"
+        ref={surfaceRef}
+        tabIndex={-1}
+        className="w-full max-w-[660px] rounded-2xl bg-[#FAF3E1] text-[#1B1815] border-2 border-[#1E1B18] shadow-[6px_6px_0_#1E1B18] overflow-hidden flex flex-col max-h-[78vh] focus:outline-none"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Search Bar */}
@@ -325,17 +381,19 @@ export function SiteSearchModal({
           <Search className="w-5 h-5 text-[#1B1815] shrink-0" />
           <input
             ref={inputRef}
+            data-autofocus
+            aria-label="Search the site"
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search @handles, songs, Book Me, Live Calendar, Photo & Visuals, Merch..."
-            className="flex-1 bg-transparent text-[15px] font-bold text-[#1B1815] placeholder:text-[#5D564E] focus:outline-none"
+            placeholder="Search house, games, advertise, @handles, songs, Book Me, Merch..."
+            className="flex-1 min-w-0 min-h-[44px] bg-transparent text-base font-bold text-[#1B1815] placeholder:text-[#5D564E] focus:outline-none"
           />
           {query && (
             <button
               type="button"
               onClick={() => setQuery('')}
-              className="text-[12px] font-extrabold text-[#1B1815] px-2.5 py-1 rounded-[10px] bg-[#FFD23F] hover:bg-[#FFC61A] border-2 border-[#1E1B18] shadow-[2px_2px_0_#1E1B18] cursor-pointer active:translate-y-[1px] transition-all"
+              className="min-h-[44px] text-[12px] font-extrabold text-[#1B1815] px-3 py-1 rounded-[10px] bg-[#FFD23F] hover:bg-[#FFC61A] border-2 border-[#1E1B18] shadow-[2px_2px_0_#1E1B18] cursor-pointer active:translate-y-[1px] transition-all"
             >
               Clear
             </button>
@@ -344,7 +402,7 @@ export function SiteSearchModal({
             type="button"
             onClick={onClose}
             aria-label="Close website search"
-            className="h-9 px-3 rounded-[10px] bg-[#FFFDF7] hover:bg-[#FFD23F] text-[#1B1815] border-2 border-[#1E1B18] shadow-[2px_2px_0_#1E1B18] font-extrabold text-xs inline-flex items-center justify-center gap-1 cursor-pointer shrink-0 active:translate-y-[1px] transition-all"
+            className="min-h-[44px] min-w-[44px] px-3 rounded-[10px] bg-[#FFFDF7] hover:bg-[#FFD23F] text-[#1B1815] border-2 border-[#1E1B18] shadow-[2px_2px_0_#1E1B18] font-extrabold text-xs inline-flex items-center justify-center gap-1 cursor-pointer shrink-0 active:translate-y-[1px] transition-all"
           >
             <X className="w-3.5 h-3.5" strokeWidth={3} />
             <span>Close</span>
@@ -361,6 +419,9 @@ export function SiteSearchModal({
             { label: 'Photo & Visuals', value: 'Photo & Visuals' },
             { label: 'Book Me', value: 'Book Me' },
             { label: 'Merch', value: 'Merch' },
+            { label: '3D House', value: '3D House' },
+            { label: 'Games', value: 'Games' },
+            { label: 'Advertise', value: 'Advertise' },
             { label: 'Member', value: 'Member' },
           ].map((chip, idx) => {
             const hoverBg =
@@ -381,7 +442,7 @@ export function SiteSearchModal({
                 key={chip.label}
                 type="button"
                 onClick={() => setQuery(chip.value)}
-                className={`shrink-0 px-2.5 py-1 rounded-[10px] border-2 border-[#1E1B18] shadow-[2px_2px_0_#1E1B18] text-[12px] font-extrabold cursor-pointer active:translate-y-[1px] transition-all whitespace-nowrap ${
+                className={`shrink-0 min-h-[44px] px-3 py-1 rounded-[10px] border-2 border-[#1E1B18] shadow-[2px_2px_0_#1E1B18] text-[12px] font-extrabold cursor-pointer active:translate-y-[1px] transition-all whitespace-nowrap ${
                   isSelected ? activeBg : `bg-[#FAF3E1] text-[#1B1815] ${hoverBg}`
                 }`}
               >
@@ -435,7 +496,7 @@ export function SiteSearchModal({
                       key={entry.id}
                       type="button"
                       onClick={entry.action}
-                      className="w-full text-left flex items-center gap-3 px-3 py-2.5 rounded-xl bg-[#FAF3E1] hover:bg-[#FFD23F]/45 border-2 border-[#1E1B18]/20 hover:border-[#1E1B18] transition-all cursor-pointer text-[#1B1815] group"
+                      className="w-full min-h-[44px] text-left flex items-center gap-3 px-3 py-2.5 rounded-xl bg-[#FAF3E1] hover:bg-[#FFD23F]/45 border-2 border-[#1E1B18]/20 hover:border-[#1E1B18] transition-all cursor-pointer text-[#1B1815] group"
                     >
                       <div className="w-9 h-9 rounded-[10px] bg-[#FFFDF7] border-2 border-[#1E1B18] shadow-[2px_2px_0_#1E1B18] flex items-center justify-center shrink-0">
                         {entry.icon}
@@ -474,7 +535,7 @@ export function SiteSearchModal({
                       onClose();
                       onPlayTrackAndOpenIpod(idx);
                     }}
-                    className="w-full text-left flex items-center gap-2.5 px-3 py-2 rounded-xl bg-[#FAF3E1] text-[#1B1815] hover:bg-[#5EA2FF] border-2 border-[#1E1B18] shadow-[2px_2px_0_#1E1B18] active:translate-y-[1px] transition-all cursor-pointer group"
+                    className="w-full min-h-[44px] text-left flex items-center gap-2.5 px-3 py-2 rounded-xl bg-[#FAF3E1] text-[#1B1815] hover:bg-[#5EA2FF] border-2 border-[#1E1B18] shadow-[2px_2px_0_#1E1B18] active:translate-y-[1px] transition-all cursor-pointer group"
                   >
                     <span className="w-7 h-7 rounded-lg bg-[#34C786] border border-[#1E1B18] text-[#151916] flex items-center justify-center shrink-0">
                       <Play className="w-3.5 h-3.5 fill-current ml-0.5" />
@@ -497,7 +558,7 @@ export function SiteSearchModal({
                 No results for &ldquo;{query}&rdquo;
               </p>
               <p className="text-[12px] font-semibold text-[#5D564E] mt-1">
-                Try searching an @handle, song title, &ldquo;Book Me&rdquo;, &ldquo;Photo &amp; Visuals&rdquo;, &ldquo;Events&rdquo;, &ldquo;Member&rdquo;, or &ldquo;Merch&rdquo;.
+                Try searching an @handle, song title, &ldquo;3D House&rdquo;, &ldquo;Games&rdquo;, &ldquo;Advertise&rdquo;, &ldquo;Book Me&rdquo;, or &ldquo;Merch&rdquo;.
               </p>
             </div>
           )}

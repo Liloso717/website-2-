@@ -64,7 +64,6 @@ export function RadioAdsView({
   activeRadioAds,
   clampedRadioUnits,
   currentUser,
-  onOpenMusicPlayer,
   onRadioAdPublished,
   parsedRadioBudget,
   radioAccent,

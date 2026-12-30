@@ -24,6 +24,13 @@ const SquadBattleGame = lazyWithRetry(() =>
   import('./room/SquadBattleGame').then((m) => ({ default: m.SquadBattleGame }))
 );
 
+// Same player as the man cave TV. Lazy and only mounted on tap, so the game
+// never loads or runs in the background from the Games hub.
+const IronMeridianTv = lazyWithRetry(() =>
+  import('./room/IronMeridianTv').then((m) => ({ default: m.IronMeridianTv }))
+);
+const IRON_MERIDIAN_URL = 'https://liloso717.github.io/Liloso717-diff/';
+
 export type GamesStudioSection = 'tasks' | 'race' | 'trivia' | 'top10';
 
 interface GamesHubStudioProps {
@@ -49,6 +56,7 @@ export function GamesHubStudio({
   onTriggerHaptic,
 }: GamesHubStudioProps) {
   const [starStruckOpen, setStarStruckOpen] = useState(false);
+  const [ironMeridianOpen, setIronMeridianOpen] = useState(false);
   const tasksFill = Math.min(
     100,
     Math.round((completedTaskCount / Math.max(1, LISTENER_TASKS.length)) * 100)
@@ -181,6 +189,39 @@ export function GamesHubStudio({
               Play Now
             </span>
             <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-violet-700 transition-colors shrink-0" />
+          </div>
+        </button>
+
+        {/* Iron Meridian: tap to play, starts muted, nothing loads until then */}
+        <button
+          type="button"
+          onClick={() => {
+            onTriggerHaptic(8);
+            setIronMeridianOpen(true);
+          }}
+          className="group sm:col-span-2 rounded-[22px] bg-white hover:bg-slate-50/70 border border-slate-200/80 p-4 text-left shadow-[0_8px_24px_rgba(15,23,42,0.05)] cursor-pointer transition-all hover:-translate-y-0.5 flex items-center justify-between gap-3"
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <span
+              className="w-11 h-11 rounded-2xl flex items-center justify-center text-white shrink-0 shadow-sm"
+              style={{ background: 'linear-gradient(145deg, #334155 0%, #0F172A 100%)' }}
+            >
+              <Swords className="w-5 h-5" strokeWidth={2.4} />
+            </span>
+            <div className="min-w-0">
+              <h3 className="text-sm sm:text-base font-extrabold text-slate-900 truncate">
+                Iron Meridian
+              </h3>
+              <p className="text-xs text-slate-500 truncate">
+                Tap to play · starts muted, turn sound on inside
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <span className="hidden min-[400px]:inline text-[13px] font-bold text-slate-700">
+              Play Now
+            </span>
+            <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-slate-700 transition-colors shrink-0" />
           </div>
         </button>
 
@@ -346,6 +387,23 @@ export function GamesHubStudio({
           </div>
         </button>
       </div>
+
+      {/* Iron Meridian fills the screen too; closing unmounts it fully */}
+      {ironMeridianOpen &&
+        createPortal(
+          <div className="fixed inset-0 z-[200]" onClick={(e) => e.stopPropagation()}>
+            <Suspense fallback={<div className="w-full h-full bg-black" />}>
+              <IronMeridianTv
+                url={IRON_MERIDIAN_URL}
+                onClose={() => {
+                  onTriggerHaptic(6);
+                  setIronMeridianOpen(false);
+                }}
+              />
+            </Suspense>
+          </div>,
+          document.body
+        )}
 
       {/* Fills the screen, over the club window and the music bar */}
       {starStruckOpen &&

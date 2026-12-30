@@ -7,6 +7,7 @@ import {
   collection,
   deleteDoc,
   doc,
+  getCountFromServer,
   getDoc,
   getDocs,
   increment,
@@ -14,7 +15,9 @@ import {
   onSnapshot,
   orderBy,
   query,
+  runTransaction,
   setDoc,
+  startAfter,
   updateDoc,
   where,
   writeBatch,
@@ -62,7 +65,6 @@ import {
   ForumCategory,
   ForumReply,
   ForumThread,
-  GuessSongChallenge,
   ListenerProfile,
   ListenerReview,
   ListenerTaskDefinition,
@@ -1073,6 +1075,21 @@ export function subscribeLeaderboard(
   );
 }
 
+/**
+ * True number of ranked profiles. The leaderboard list itself stays capped
+ * (top 40 by XP for display), so counting that list undercounts everyone
+ * below the cap — ask Firestore for the aggregate instead. Null on failure
+ * so callers can fall back to the list length.
+ */
+export async function fetchLeaderboardTotalCount(): Promise<number | null> {
+  try {
+    const snap = await getCountFromServer(collection(db, 'listener_profiles'));
+    return snap.data().count;
+  } catch {
+    return null;
+  }
+}
+
 export function subscribeCommunityChat(
   onData: (messages: CommunityChatMessage[]) => void,
   onError?: (err: unknown) => void
@@ -1144,31 +1161,103 @@ function generateGroupInviteCode(): string {
   return out;
 }
 
+/**
+ * Resolve invited @handles to account uids via their public listener
+ * profiles, so private-room membership is uid-bound (handles prove nothing).
+ * Unresolvable handles stay listed but cannot read a private room until the
+ * owner re-invites them once their profile exists.
+ */
+async function resolveHandleUids(handles: string[]): Promise<string[]> {
+  const variants: string[] = [];
+  for (const h of handles.slice(0, 20)) {
+    const bare = h.replace(/^@+/, '');
+    variants.push(`@${bare}`, bare);
+  }
+  const uids = new Set<string>();
+  for (let i = 0; i < variants.length; i += 20) {
+    try {
+      const snap = await getDocs(
+        query(
+          collection(db, 'listener_profiles'),
+          where('handle', 'in', variants.slice(i, i + 20)),
+          limit(20)
+        )
+      );
+      snap.docs.forEach((d) => {
+        const uid = (d.data() as { ownerUid?: string }).ownerUid;
+        if (uid) uids.add(uid);
+      });
+    } catch {
+      // Best effort: unresolved invitees simply get no uid membership yet.
+    }
+  }
+  return Array.from(uids);
+}
+
 export function subscribeCreatorGroupChats(
   onData: (rooms: CreatorGroupChat[]) => void,
   onError?: (err: unknown) => void
 ) {
-  const q = query(
-    collection(db, 'creator_group_chats'),
-    orderBy('lastMessageAt', 'desc'),
-    limit(50)
-  );
-  return onSnapshot(
-    q,
-    (snapshot) => {
-      const list: CreatorGroupChat[] = snapshot.docs.map((d) => ({
-        roomId: d.id,
-        ...(d.data() as Omit<CreatorGroupChat, 'roomId'>),
-      }));
-      onData(list);
-    },
-    (error) => {
-      if (onError) onError(error);
-      try {
-        handleFirestoreError(error, OperationType.LIST, 'creator_group_chats');
-      } catch {}
+  // Rules are not filters: a single list-all query would be denied once any
+  // private room exists. Subscribe to public rooms, rooms I'm a uid-member
+  // of, and rooms I own, then merge.
+  const buckets: Record<string, CreatorGroupChat[]> = { pub: [], mine: [], owned: [] };
+  const unsubs: Array<() => void> = [];
+  let cancelled = false;
+  const emit = () => {
+    const byId = new Map<string, CreatorGroupChat>();
+    for (const list of Object.values(buckets)) {
+      for (const room of list) byId.set(room.roomId, room);
     }
+    onData(
+      Array.from(byId.values())
+        .sort((x, y) => (y.lastMessageAt || '').localeCompare(x.lastMessageAt || ''))
+        .slice(0, 50)
+    );
+  };
+  const attach = (key: string, q: ReturnType<typeof query>) => {
+    unsubs.push(
+      onSnapshot(
+        q,
+        (snapshot) => {
+          buckets[key] = snapshot.docs.map((d) => ({
+            roomId: d.id,
+            ...(d.data() as Omit<CreatorGroupChat, 'roomId'>),
+          }));
+          emit();
+        },
+        (error) => {
+          if (onError) onError(error);
+          try {
+            handleFirestoreError(error, OperationType.LIST, 'creator_group_chats');
+          } catch {}
+        }
+      )
+    );
+  };
+  attach(
+    'pub',
+    query(collection(db, 'creator_group_chats'), where('visibility', '==', 'public'), limit(50))
   );
+  ensureGuestAuth().then((uid) => {
+    if (cancelled || !uid) return;
+    attach(
+      'mine',
+      query(
+        collection(db, 'creator_group_chats'),
+        where('memberUids', 'array-contains', uid),
+        limit(50)
+      )
+    );
+    attach(
+      'owned',
+      query(collection(db, 'creator_group_chats'), where('ownerUid', '==', uid), limit(50))
+    );
+  });
+  return () => {
+    cancelled = true;
+    unsubs.forEach((u) => u());
+  };
 }
 
 export async function createCreatorGroupChat(params: {
@@ -1178,6 +1267,7 @@ export async function createCreatorGroupChat(params: {
   visibility: GroupChatVisibility;
   category: GroupChatCategory;
   invitedHandles?: string[];
+  invitedUids?: string[];
 }): Promise<CreatorGroupChat> {
   const roomId = `grp_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
   const nowIso = new Date().toISOString().slice(0, 40);
@@ -1195,7 +1285,16 @@ export async function createCreatorGroupChat(params: {
   const memberHandles = Array.from(memberSet);
 
   const ownerUid = await ensureGuestAuth();
+  if (!ownerUid) {
+    throw new Error('Sign-in unavailable — group chats need an account.');
+  }
   const inviteCode = params.visibility === 'private' ? generateGroupInviteCode() : undefined;
+  const invitedUids = await resolveHandleUids(
+    memberHandles.filter((h) => h !== creatorHandle)
+  );
+  const memberUids = Array.from(
+    new Set([ownerUid, ...(params.invitedUids || []), ...invitedUids])
+  ).slice(0, 50);
 
   const payload: Record<string, unknown> = {
     roomId,
@@ -1206,7 +1305,9 @@ export async function createCreatorGroupChat(params: {
     creatorName: params.profile.displayName.slice(0, 50),
     creatorHandle,
     creatorAvatarTone: params.profile.avatarTone,
+    ownerUid,
     memberHandles,
+    memberUids,
     memberCount: memberHandles.length,
     lastMessageAt: nowIso,
     createdAt: nowIso,
@@ -1216,9 +1317,6 @@ export async function createCreatorGroupChat(params: {
   }
   if (inviteCode) {
     payload.inviteCode = inviteCode;
-  }
-  if (ownerUid) {
-    payload.ownerUid = ownerUid;
   }
 
   try {
@@ -1234,6 +1332,8 @@ export async function addMembersToCreatorGroupChat(
   room: CreatorGroupChat,
   handlesToAdd: string[]
 ): Promise<string[]> {
+  const uid = await ensureGuestAuth();
+  if (!uid) throw new Error('Sign-in unavailable — group chats need an account.');
   const existing = (room.memberHandles || []).map(normalizeGroupHandle).filter(Boolean);
   const set = new Set<string>(existing);
   let added = 0;
@@ -1245,11 +1345,19 @@ export async function addMembersToCreatorGroupChat(
     }
   }
   const nextHandles = Array.from(set);
-  if (nextHandles.length === existing.length) return nextHandles;
+  const resolved = await resolveHandleUids(handlesToAdd.map(normalizeGroupHandle).filter(Boolean));
+  const nextUids = Array.from(
+    new Set([...(room.memberUids || []), uid, ...resolved])
+  ).slice(0, 50);
+  const uidsChanged =
+    nextUids.length !== (room.memberUids || []).length ||
+    nextUids.some((u) => !(room.memberUids || []).includes(u));
+  if (nextHandles.length === existing.length && !uidsChanged) return nextHandles;
 
   try {
     await updateDoc(doc(db, 'creator_group_chats', room.roomId), {
       memberHandles: nextHandles,
+      memberUids: nextUids,
       memberCount: nextHandles.length,
     });
   } catch (error) {
@@ -1298,6 +1406,7 @@ export async function postGroupChatMessage(params: {
   content: string;
   replyToName?: string;
 }): Promise<void> {
+  await ensureGuestAuth();
   const msgId = `gmsg_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
   const nowIso = new Date().toISOString().slice(0, 40);
   const cleanContent = params.content.trim().slice(0, 500);
@@ -2374,6 +2483,8 @@ export async function likeTop10List(listId: string): Promise<void> {
 }
 
 export async function submitEventTicketBooking(payload: EventTicketRequest): Promise<string> {
+  const uid = await ensureGuestAuth();
+  if (!uid) throw new Error('Sign-in unavailable — booking needs an account.');
   const bookingId = `tkt_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
   const nowIso = new Date().toISOString().slice(0, 40);
   const record: Record<string, unknown> = {
@@ -2394,16 +2505,54 @@ export async function submitEventTicketBooking(payload: EventTicketRequest): Pro
   if (payload.notes && payload.notes.trim()) {
     record.notes = payload.notes.trim().slice(0, 500);
   }
+  const dateMatch = payload.tourId.match(/^(?:book-me|avail)-(\d{4}-\d{2}-\d{2})$/);
+  const bookingRef = doc(db, 'event_bookings', bookingId);
   try {
-    await setDoc(doc(db, 'event_bookings', bookingId), record);
-    const dateMatch = payload.tourId.match(/^(?:book-me|avail)-(\d{4}-\d{2}-\d{2})$/);
-    if (dateMatch && dateMatch[1]) {
-      try {
-        await syncDateAvailabilityForBooking(dateMatch[1], payload.city);
-      } catch (syncErr) {
-        console.warn('Availability calendar sync notice:', syncErr);
-      }
+    if (!dateMatch) {
+      await setDoc(bookingRef, record);
+      return bookingId;
     }
+    // Booking + public calendar slot move together: firestore.rules only
+    // accepts the availability write with this brand-new booking as proof
+    // (lastBookingId), so the calendar cannot be inflated on its own.
+    const dateKey = dateMatch[1];
+    // Rules only accept public calendar writes inside the near-term window;
+    // outside it, land the booking alone rather than failing the whole write.
+    if (!/^20(26|27|28)-/.test(dateKey)) {
+      await setDoc(bookingRef, record);
+      return bookingId;
+    }
+    const availRef = doc(db, 'booking_availability', dateKey);
+    const cleanCity = payload.city ? payload.city.trim().slice(0, 80) : '';
+    await runTransaction(db, async (tx) => {
+      const snap = await tx.get(availRef);
+      tx.set(bookingRef, record);
+      if (!snap.exists()) {
+        const slot: Record<string, unknown> = {
+          dateKey,
+          status: 'pending',
+          requestCount: 1,
+          lastBookingId: bookingId,
+          updatedAt: nowIso,
+        };
+        if (cleanCity) slot.cityLabel = cleanCity;
+        tx.set(availRef, slot);
+        return;
+      }
+      const existing = snap.data() as BookingAvailabilitySlot;
+      if (existing.status === 'booked' || existing.status === 'blocked') return;
+      const nextCount = Math.max(0, Number(existing.requestCount || 0)) + 1;
+      if (nextCount > 50) return; // rules cap; booking above still lands
+      const update: Record<string, unknown> = {
+        status: 'pending',
+        requestCount: nextCount,
+        lastBookingId: bookingId,
+        updatedAt: nowIso,
+      };
+      // City label is set once; rules reject overwriting an existing one.
+      if (cleanCity && !existing.cityLabel) update.cityLabel = cleanCity;
+      tx.update(availRef, update);
+    });
     return bookingId;
   } catch (error) {
     handleFirestoreError(error, OperationType.CREATE, `event_bookings/${bookingId}`);
@@ -2442,51 +2591,6 @@ export function subscribeBookingAvailability(
       } catch {}
     }
   );
-}
-
-export async function syncDateAvailabilityForBooking(
-  dateKey: string,
-  cityLabel?: string
-): Promise<void> {
-  if (!DATE_KEY_PATTERN.test(dateKey)) return;
-  const ref = doc(db, 'booking_availability', dateKey);
-  const nowIso = new Date().toISOString().slice(0, 40);
-  const cleanCity = cityLabel ? cityLabel.trim().slice(0, 80) : '';
-
-  try {
-    const snap = await getDoc(ref);
-    if (!snap.exists()) {
-      const record: Record<string, unknown> = {
-        dateKey,
-        status: 'pending',
-        requestCount: 1,
-        updatedAt: nowIso,
-      };
-      if (cleanCity) {
-        record.cityLabel = cleanCity;
-      }
-      await setDoc(ref, record);
-      return;
-    }
-
-    const existing = snap.data() as BookingAvailabilitySlot;
-    if (existing.status === 'booked' || existing.status === 'blocked') {
-      return;
-    }
-
-    const nextCount = Math.min(1000, Math.max(0, Number(existing.requestCount || 0)) + 1);
-    const updatePayload: Record<string, unknown> = {
-      status: 'pending',
-      requestCount: nextCount,
-      updatedAt: nowIso,
-    };
-    if (cleanCity) {
-      updatePayload.cityLabel = cleanCity;
-    }
-    await updateDoc(ref, updatePayload);
-  } catch (error) {
-    handleFirestoreError(error, OperationType.WRITE, `booking_availability/${dateKey}`);
-  }
 }
 
 export async function setOwnerBookingAvailability(params: {
@@ -2541,6 +2645,8 @@ export async function submitTourCityRequest(params: {
   fanName?: string;
   fanHandle?: string;
 }): Promise<TourCityRequest> {
+  const uid = await ensureGuestAuth();
+  if (!uid) throw new Error('Sign-in unavailable — city votes need an account.');
   const requestId = `req_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
   const nowIso = new Date().toISOString().slice(0, 40);
   const record: Record<string, unknown> = {
@@ -2587,6 +2693,8 @@ export async function submitTourCityContact(params: {
   stateOrCountry?: string;
   contact: string;
 }): Promise<TourCityContact> {
+  const uid = await ensureGuestAuth();
+  if (!uid) throw new Error('Sign-in unavailable — city votes need an account.');
   const contact = params.contact.trim().slice(0, 160);
   if (!contact) {
     throw new Error('No contact provided');
@@ -2633,6 +2741,50 @@ export function subscribeTourCityRequests(
       if (onError) onError(error);
     }
   );
+}
+
+/**
+ * Every city vote, for the City Demand Leaderboard. The live subscription
+ * above only carries the newest 100, so ranking from it silently drops
+ * older votes once the board passes 100. Page through the whole collection
+ * once (newest first) instead. `complete` is false if the safety cap was
+ * hit, so the UI can say "N+" rather than a wrong exact total.
+ */
+/** True city-vote total; the live list is capped at the newest 100. */
+export async function fetchTourCityRequestTotalCount(): Promise<number | null> {
+  try {
+    const snap = await getCountFromServer(collection(db, 'tour_city_requests'));
+    return snap.data().count;
+  } catch {
+    return null;
+  }
+}
+
+export async function fetchAllTourCityRequests(): Promise<{
+  requests: TourCityRequest[];
+  complete: boolean;
+}> {
+  const PAGE = 500;
+  const MAX = 10000;
+  const requests: TourCityRequest[] = [];
+  let cursor: Parameters<typeof startAfter>[0] | null = null;
+  for (;;) {
+    const q = cursor
+      ? query(
+          collection(db, 'tour_city_requests'),
+          orderBy('createdAt', 'desc'),
+          startAfter(cursor),
+          limit(PAGE)
+        )
+      : query(collection(db, 'tour_city_requests'), orderBy('createdAt', 'desc'), limit(PAGE));
+    const snapshot = await getDocs(q);
+    for (const d of snapshot.docs) {
+      requests.push({ ...(d.data() as TourCityRequest), requestId: d.id });
+    }
+    if (snapshot.docs.length < PAGE) return { requests, complete: true };
+    if (requests.length >= MAX) return { requests, complete: false };
+    cursor = snapshot.docs[snapshot.docs.length - 1];
+  }
 }
 
 // =============================================================================
@@ -3669,6 +3821,28 @@ export async function submitContactInquiry(params: {
   }
 }
 
+export function subscribeAdminTourCityContacts(
+  onData: (contacts: TourCityContact[]) => void,
+  onError?: (err: unknown) => void
+) {
+  const q = query(collection(db, 'tour_city_contacts'), orderBy('createdAt', 'desc'), limit(100));
+  return onSnapshot(
+    q,
+    (snapshot) => {
+      onData(
+        snapshot.docs.map((d) => ({
+          ...(d.data() as Omit<TourCityContact, 'contactId'>),
+          contactId: d.id,
+        }))
+      );
+    },
+    (error) => {
+      console.warn('Admin tour contacts listener notice:', error);
+      if (onError) onError(error);
+    }
+  );
+}
+
 export type AdminDeletableCollection =
   | 'event_bookings'
   | 'inquiries'
@@ -3676,7 +3850,9 @@ export type AdminDeletableCollection =
   | 'radio_ad_slots'
   | 'site_sponsors'
   | 'artist_tips'
-  | 'tour_city_requests';
+  | 'tour_city_requests'
+  | 'tour_city_contacts'
+  | 'ad_requests';
 
 export async function deleteAdminRecord(
   collectionName: AdminDeletableCollection,
@@ -3695,8 +3871,4 @@ export async function deleteAdminRecord(
     handleFirestoreError(error, OperationType.DELETE, `${collectionName}/${docId}`);
   }
 }
-
-
-
-
 

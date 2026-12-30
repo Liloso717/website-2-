@@ -1,7 +1,11 @@
-import { useMemo, useState, type Dispatch, type SetStateAction } from 'react';
+import { useEffect, useMemo, useState, type Dispatch, type SetStateAction } from 'react';
 import type { User as FirebaseUser } from 'firebase/auth';
 import { MapPin, Music2, Send, Trophy } from 'lucide-react';
-import { submitTourCityContact, submitTourCityRequest } from '../../services/community';
+import {
+  fetchAllTourCityRequests,
+  submitTourCityContact,
+  submitTourCityRequest,
+} from '../../services/community';
 import type { TourCityRequest } from '../../types';
 import { playIpodSound } from '../../utils/ipodSounds';
 import { CrumpleReceipt, type CrumpleReceiptData } from '../CrumpleReceipt';
@@ -136,10 +140,43 @@ export function TicketsView({
     loadPendingContact()
   );
 
+  // The live list only carries the newest 100 votes, which undercounts the
+  // leaderboard past that. Pull every vote once for the ranking, then merge
+  // the live list over it so a vote cast right now shows up immediately.
+  const [allCityRequests, setAllCityRequests] = useState<TourCityRequest[] | null>(null);
+  const [allVotesComplete, setAllVotesComplete] = useState(false);
+  useEffect(() => {
+    if (ticketSectionTab !== 'city-request' || allCityRequests) return;
+    let gone = false;
+    fetchAllTourCityRequests()
+      .then(({ requests, complete }) => {
+        if (gone) return;
+        setAllCityRequests(requests);
+        setAllVotesComplete(complete);
+      })
+      .catch(() => {
+        // Keep ranking from the live list rather than showing nothing.
+      });
+    return () => {
+      gone = true;
+    };
+  }, [ticketSectionTab, allCityRequests]);
+  const rankedCityRequests = useMemo(() => {
+    if (!allCityRequests) return cityRequests;
+    const byId = new Map(allCityRequests.map((r) => [r.requestId, r]));
+    for (const req of cityRequests) byId.set(req.requestId, req);
+    return Array.from(byId.values()).sort((a, b) =>
+      (b.createdAt || '').localeCompare(a.createdAt || '')
+    );
+  }, [allCityRequests, cityRequests]);
+  const totalVotesLabel = `${rankedCityRequests.length.toLocaleString()}${
+    allCityRequests && !allVotesComplete ? '+' : ''
+  }`;
+
   // City demand leaderboard: every public city request, grouped and ranked.
   const cityDemand = useMemo<CityDemandRow[]>(() => {
     const byCity = new Map<string, { label: string; votes: number; songs: Map<string, number> }>();
-    for (const req of cityRequests) {
+    for (const req of rankedCityRequests) {
       const key = cityVoteKey(req.city, req.stateOrCountry);
       const row = byCity.get(key) || {
         label: req.stateOrCountry ? `${req.city}, ${req.stateOrCountry}` : req.city,
@@ -160,7 +197,7 @@ export function TicketsView({
         topSong: Array.from(row.songs.entries()).sort((a, b) => b[1] - a[1])[0]?.[0] || '',
       }))
       .sort((a, b) => b.votes - a.votes || a.label.localeCompare(b.label));
-  }, [cityRequests]);
+  }, [rankedCityRequests]);
   const topCityVotes = cityDemand[0]?.votes || 0;
 
   return (
@@ -493,7 +530,7 @@ export function TicketsView({
             <Trophy className="w-3.5 h-3.5 text-[#141311]" />
             <span>City Demand Leaderboard</span>
           </span>
-          <span className="shrink-0">{cityRequests.length} votes</span>
+          <span className="shrink-0">{totalVotesLabel} votes</span>
         </div>
         {cityDemand.length === 0 ? (
           <p className="text-xs text-[#57534E]">
@@ -539,16 +576,16 @@ export function TicketsView({
         <div className="flex items-center justify-between text-[13px] font-mono uppercase tracking-wider text-[#57534E]">
           <span className="inline-flex items-center gap-1.5 font-semibold">
             <Music2 className="w-3.5 h-3.5 text-[#141311]" />
-            <span>Fan City &amp; Song Requests ({cityRequests.length})</span>
+            <span>Fan City &amp; Song Requests ({totalVotesLabel})</span>
           </span>
         </div>
-        {cityRequests.length === 0 ? (
+        {rankedCityRequests.length === 0 ? (
           <p className="text-xs text-[#57534E]">
             Be the first to submit your city and favorite song above.
           </p>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-[240px] overflow-y-auto pr-1">
-            {cityRequests.slice(0, 14).map((req) => (
+            {rankedCityRequests.slice(0, 14).map((req) => (
               <div
                 key={req.requestId}
                 className="px-3.5 py-2.5 rounded-xl border border-black/8 bg-[#F5F4F0] flex items-center justify-between gap-2"

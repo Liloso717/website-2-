@@ -172,7 +172,10 @@ const LAYOUTS: Record<CarInteriorKind, InteriorLayout> = {
   },
   'Maybach Two-Tone': {
     driverEye: { x: 0.22, y: 0.88, z: -0.1 },
-    seat: { x: 0.22, y: 0.25, z: -0.13, scale: 0.55 },
+    // Head clearance: seated head top is seat.y + scale * 1.45 (see
+    // BIGGS_SEATED_HEAD_TOP) = 0.91, under the detailed roof at 1.04.
+    // At y 0.25 / scale 0.55 his hair sat at 1.05, through the roof.
+    seat: { x: 0.22, y: 0.16, z: -0.13, scale: 0.52 },
     driverX: 0.22,
     halfWidth: 0.4,
     floorY: 0.555,
@@ -233,7 +236,10 @@ const LAYOUTS: Record<CarInteriorKind, InteriorLayout> = {
   },
   'Turquoise Supercar': {
     driverEye: { x: 0.21, y: 0.70, z: -0.10 },
-    seat: { x: 0.21, y: -0.06, z: -0.08, scale: 0.76 },
+    // Head clearance: seat.y + scale * 1.45 = 0.78, under the detailed
+    // canopy top at 0.84. At y -0.06 / scale 0.76 his head sat at 1.04,
+    // ~20cm through the canopy in chase view.
+    seat: { x: 0.21, y: 0, z: -0.08, scale: 0.54 },
     driverX: 0.21,
     halfWidth: 0.385,
     floorY: 0.415,
@@ -293,6 +299,18 @@ const LAYOUTS: Record<CarInteriorKind, InteriorLayout> = {
     },
   },
 };
+
+/**
+ * Top of Biggs's hair in the seated 'work' driving pose, unscaled, above
+ * his root: pelvis 0.555 + torso/head offsets + hair cap ≈ 1.45. A car's
+ * seat must keep seat.y + seat.scale * this under its roof/canopy top.
+ */
+export const BIGGS_SEATED_HEAD_TOP = 1.45;
+
+/** The seat placement for a car kind, for headless clearance checks */
+export const carSeatFor = (kind: CarInteriorKind): { x: number; y: number; z: number; scale: number } => ({
+  ...LAYOUTS[kind].seat,
+});
 
 function prepPart(obj: THREE.Object3D) {
   if ((obj as THREE.Mesh).isMesh) {

@@ -49,7 +49,6 @@ export const HangTagRail: React.FC<HangTagRailProps> = ({
   lockstepOffsetPx,
   onRailScrollDelta,
   onEquipItem,
-  railLabel = 'LOOK RAIL',
   compact = false,
 }) => {
   const favoriteSet = useMemo(() => new Set(favoriteIds), [favoriteIds]);

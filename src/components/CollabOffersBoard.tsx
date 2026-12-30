@@ -4,7 +4,7 @@
  */
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, MessageCircle, Plus, Send, Users, X } from 'lucide-react';
+import { ArrowLeft, MessageCircle, Send, Users, X } from 'lucide-react';
 import type { ListenerProfile } from '../types';
 import { ensureGuestAuth } from '../firebase';
 import {
@@ -156,7 +156,6 @@ export const CollabOffersBoard: React.FC<CollabOffersBoardProps> = ({
           {notice}
         </div>
       )}
-
 
       <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Filter by deal status">
         {[{ id: 'all' as const, label: 'All' }, ...COLLAB_OFFER_STATUSES].map((s, idx) => {

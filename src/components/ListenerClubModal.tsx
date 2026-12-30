@@ -99,6 +99,8 @@ interface ListenerClubModalProps {
   profile: ListenerProfile | null;
   leaderboard: ListenerProfile[];
   leaderboardLoading: boolean;
+  /** True ranked total; the list above is capped at the top 40 for display. */
+  leaderboardTotalCount?: number | null;
   liveListenSeconds: number;
   liveTracksPlayed: number;
   savedTrackCount: number;
@@ -204,11 +206,11 @@ export function ListenerClubModal({
   profile,
   leaderboard,
   leaderboardLoading,
+  leaderboardTotalCount,
   liveListenSeconds,
   liveTracksPlayed,
   savedTrackCount,
   currentTrackTitle,
-  currentTrackArtist,
   copiedKey,
   onSaveProfile,
   onAddQuizPoints,
@@ -226,7 +228,6 @@ export function ListenerClubModal({
   onLikeTop10,
   onPlayTrackIndex,
   onCopyTop10Share,
-  dailyVisitHistory = [],
   totalSiteVisits = 1,
   activeHereNow = 1,
   onClaimQuest,
@@ -982,7 +983,7 @@ export function ListenerClubModal({
               totalSiteVisits={totalSiteVisits}
               activeHereNow={activeHereNow}
               topCityName={cityStandings[0]?.city || 'Nashville, TN'}
-              leaderboardCount={leaderboard.length}
+              leaderboardCount={Math.max(leaderboard.length, leaderboardTotalCount ?? 0)}
               userRank={userRank}
               recentTop10Lists={recentTop10Lists}
               unreadMentionCount={unreadMentionCount}
@@ -1120,7 +1121,7 @@ export function ListenerClubModal({
                 ),
                 analyticsSlot,
                 profileSlot: embeddedSocialProfileSlot,
-                leaderboardCount: leaderboard.length,
+                leaderboardCount: Math.max(leaderboard.length, leaderboardTotalCount ?? 0),
               })
             : socialWallSlot || (
                 <button
@@ -2660,8 +2661,6 @@ export function ListenerClubModal({
           </div>
         </section>
       )}
-
-
 
       </div>
     </div>

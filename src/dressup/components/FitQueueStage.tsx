@@ -247,7 +247,6 @@ export const FitQueueStage: React.FC<FitQueueStageProps> = ({
   onLoadPresetToStudio,
   onTickSound,
   isWardrobeOpen,
-  onCloseWardrobe,
   resetSignal = 0,
   onSharePiece,
   digitalTwin = null,

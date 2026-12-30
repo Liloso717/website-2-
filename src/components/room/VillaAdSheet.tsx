@@ -24,6 +24,13 @@ interface VillaAdSheetProps {
 export const VillaAdSheet: React.FC<VillaAdSheetProps> = ({ spaceId, ads, onSelect, onVisit, onBook, onSendArtwork, onClose }) => {
   const space = VILLA_AD_SPACES.find((s) => s.id === spaceId) ?? VILLA_AD_SPACES[0];
   const ad = ads.find((a) => a.spaceId === space.id);
+  // The one button that leaves the house names where it's going
+  let visitHost = '';
+  try {
+    visitHost = ad?.websiteUrl ? new URL(ad.websiteUrl).hostname.replace(/^www\./, '') : '';
+  } catch {
+    visitHost = '';
+  }
 
   return (
     <section
@@ -72,10 +79,14 @@ export const VillaAdSheet: React.FC<VillaAdSheetProps> = ({ spaceId, ads, onSele
           <button
             type="button"
             onClick={() => onVisit(ad.websiteUrl!)}
+            aria-label={visitHost ? `Visit ${visitHost}, leaves the house` : 'Visit website, leaves the house'}
             className="flex-1 min-h-[48px] px-4 rounded-xl bg-[#0C3A3D] hover:bg-[#114a4e] text-white text-sm font-bold flex items-center justify-center gap-2 cursor-pointer"
           >
-            <span>Visit website</span>
-            <ArrowUpRight className="w-4 h-4" />
+            <span className="min-w-0">
+              <span className="block truncate">{visitHost ? `Visit ${visitHost}` : 'Visit website'}</span>
+              <span className="block text-xs font-semibold text-white/75">Leaves the house</span>
+            </span>
+            <ArrowUpRight className="w-4 h-4 shrink-0" />
           </button>
         )}
         {onBook && (
