@@ -2554,7 +2554,7 @@ export function BiggsRoom3DModal({
             cutaway={cutaway}
             bagCount={bagCount}
             bagDrawerOpen={bagDrawerOpen}
-            hudHidden={hudHidden}
+            hudHidden={hudHidden || musicPhoneOpen || activeAudioDevice === 'ipod'}
             careerLevel={careerProgress.level}
             careerTierId={careerTier.id}
             careerXpPct={careerXpPct}
@@ -2707,6 +2707,7 @@ export function BiggsRoom3DModal({
             className={`pointer-events-auto flex items-center gap-1 sm:gap-1.5 border rounded-full pl-2.5 pr-1.5 py-1 shadow-[0_8px_24px_rgba(0,0,0,0.22)] max-w-[96vw] ${glassSurface}`}
           >
             <Music2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+            {activeAudioDevice !== 'ipod' && (
             <div className="min-w-0 max-w-[104px] sm:max-w-[155px] leading-tight pr-0.5">
               <div className="text-[11px] font-bold truncate">
                 {station?.name || audio?.trackTitle || (activeAudioDevice === 'radio' ? 'WCLUB 717 FM' : 'Classic iPod')}
@@ -2715,6 +2716,7 @@ export function BiggsRoom3DModal({
                 {activeAudioDevice === 'radio' ? 'Tuning Radio' : 'Holding iPod'}
               </div>
             </div>
+            )}
             {audio && activeAudioDevice === 'radio' && !station && (
               <div className="flex items-center gap-0.5 shrink-0">
                 <button
@@ -2766,6 +2768,7 @@ export function BiggsRoom3DModal({
                 </button>
               </div>
             )}
+            {activeAudioDevice !== 'ipod' && (
             <button
               type="button"
               onClick={() => {
@@ -2776,6 +2779,7 @@ export function BiggsRoom3DModal({
             >
               Full player
             </button>
+            )}
             <button
               type="button"
               onClick={() => {
@@ -3069,7 +3073,7 @@ export function BiggsRoom3DModal({
               controllerRef.current?.putAwayBookingFolder();
             }}
           />
-        ) : !hudHidden && activeAudioDevice !== 'ipod' && cityAt === null ? (
+        ) : !hudHidden && !musicPhoneOpen && activeAudioDevice !== 'ipod' && cityAt === null ? (
           /* Zone-Grouped Room Navigator + Clean Single-Row POV Dock */
           <>
             {snapshot.studioSet && !placesOpen && (

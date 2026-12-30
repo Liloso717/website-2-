@@ -22,6 +22,10 @@ const APPLE_MUSIC_EMBED = 'https://embed.music.apple.com/us/artist/agentmdg007/1
 
 type MusicApp = 'apple' | 'spotify' | 'youtube';
 
+/** The GTA radio playlists (Rockstar's own) get their own clean section on his phone */
+const GTA_STATIONS = CLUB_STATIONS.filter((s) => s.by === 'Rockstar Games');
+const MORE_STATIONS = CLUB_STATIONS.filter((s) => s.by !== 'Rockstar Games');
+
 const APPS: { id: MusicApp; label: string; bg: string; icon: React.ReactNode }[] = [
   { id: 'apple', label: 'Apple Music', bg: 'from-[#FA2C55] to-[#C81E3A]', icon: <Music2 className="w-6 h-6 text-white" /> },
   { id: 'spotify', label: 'Spotify', bg: 'from-[#1ED760] to-[#148A3C]', icon: <Radio className="w-6 h-6 text-white" /> },
@@ -75,15 +79,15 @@ export const BiggsMusicPhone: React.FC<BiggsMusicPhoneProps> = ({ wallVideos, on
   };
 
   return (
-    <div data-villa-panel="true" className="fixed inset-0 z-40 flex items-center justify-center px-4 py-4 pointer-events-none">
-      <div aria-hidden="true" onClick={onClose} className="absolute inset-0 bg-[#081216]/35 pointer-events-auto" />
+    <div data-villa-panel="true" className="fixed inset-0 z-40 flex items-center justify-end px-3 py-3 pointer-events-none">
+      <div aria-hidden="true" onClick={onClose} className="absolute inset-0 bg-[#081216]/10 pointer-events-auto" />
       <section
         role="dialog"
         aria-modal="true"
         aria-label="Biggs phone — Apple Music, Spotify and YouTube"
         onPointerDown={(e) => e.stopPropagation()}
         onWheel={(e) => e.stopPropagation()}
-        className="biggs-phone-rise relative z-10 pointer-events-auto w-[min(92vw,380px)] h-[min(86dvh,720px)] flex flex-col overflow-hidden rounded-[38px] bg-[#0D1116] border-[3px] border-[#2A3138] ring-1 ring-[#D8B15A]/60 shadow-[0_26px_70px_rgba(0,0,0,0.65)] text-white select-none"
+        className="biggs-phone-rise relative z-10 pointer-events-auto w-[min(80vw,340px)] h-[min(82dvh,660px)] flex flex-col overflow-hidden rounded-[38px] bg-[#0D1116] border-[3px] border-[#2A3138] ring-1 ring-[#D8B15A]/60 shadow-[0_26px_70px_rgba(0,0,0,0.65)] text-white select-none"
       >
         {/* Status bar with the notch */}
         <div className="relative shrink-0 px-5 pt-2.5 pb-1 flex items-center justify-between text-[12px] font-bold">
@@ -113,7 +117,7 @@ export const BiggsMusicPhone: React.FC<BiggsMusicPhoneProps> = ({ wallVideos, on
               role="tab"
               aria-selected={app === id}
               onClick={() => pickApp(id)}
-              className={`min-h-[64px] rounded-2xl flex flex-col items-center justify-center gap-1 cursor-pointer active:scale-95 transition-transform ${
+              className={`min-h-[56px] rounded-2xl flex flex-col items-center justify-center gap-1 cursor-pointer active:scale-95 transition-transform ${
                 app === id ? 'bg-white/16 ring-2 ring-[#D8B15A]' : 'bg-white/6 hover:bg-white/10'
               }`}
             >
@@ -147,39 +151,47 @@ export const BiggsMusicPhone: React.FC<BiggsMusicPhoneProps> = ({ wallVideos, on
               {!station && (
                 <p className="px-1 text-[12px] font-semibold text-white/75">Pick a station, then tap play on Spotify</p>
               )}
-              {CLUB_STATIONS.map((s) => {
-                const on = station?.id === s.id;
-                return (
-                  <button
-                    key={s.id}
-                    type="button"
-                    aria-pressed={on}
-                    onClick={() => {
-                      onTriggerHaptic?.(8);
-                      playStation(s.id, 'house');
-                    }}
-                    className={`min-h-[52px] w-full rounded-2xl px-3 flex items-center gap-3 text-left cursor-pointer active:scale-[0.98] transition-transform ${
-                      on ? 'bg-white/16 ring-2 ring-[#1ED760]' : 'bg-white/6 hover:bg-white/10'
-                    }`}
-                  >
-                    <span
-                      aria-hidden="true"
-                      className="w-9 h-9 shrink-0 rounded-[10px] flex items-center justify-center text-[15px] font-black text-white"
-                      style={{ background: s.color }}
+              {[
+                { label: 'GTA Radio', stations: GTA_STATIONS },
+                { label: 'More stations', stations: MORE_STATIONS },
+              ].map((group) => (
+                <div key={group.label} className="flex flex-col gap-2">
+                  <p className="px-1 pt-1 text-[11px] font-black uppercase tracking-widest text-white/55">{group.label}</p>
+                {group.stations.map((s) => {
+                  const on = station?.id === s.id;
+                  return (
+                    <button
+                      key={s.id}
+                      type="button"
+                      aria-pressed={on}
+                      onClick={() => {
+                        onTriggerHaptic?.(8);
+                        playStation(s.id, 'house');
+                      }}
+                      className={`min-h-[52px] w-full rounded-2xl px-3 flex items-center gap-3 text-left cursor-pointer active:scale-[0.98] transition-transform ${
+                        on ? 'bg-white/16 ring-2 ring-[#1ED760]' : 'bg-white/6 hover:bg-white/10'
+                      }`}
                     >
-                      {s.name.charAt(0)}
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[14px] font-extrabold leading-tight">{s.name}</span>
-                      <span className="block truncate text-[11.5px] font-semibold text-white/65">
-                        {s.note}
-                        {s.dial ? ` · ${s.dial}` : ''}
+                      <span
+                        aria-hidden="true"
+                        className="w-9 h-9 shrink-0 rounded-[10px] flex items-center justify-center text-[15px] font-black text-white"
+                        style={{ background: s.color }}
+                      >
+                        {s.name.charAt(0)}
                       </span>
-                    </span>
-                    {on && <span className="shrink-0 text-[11px] font-extrabold text-[#1ED760]">{playing ? 'Playing' : 'On'}</span>}
-                  </button>
-                );
-              })}
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-[14px] font-extrabold leading-tight">{s.name}</span>
+                        <span className="block truncate text-[11.5px] font-semibold text-white/65">
+                          {s.note}
+                          {s.dial ? ` · ${s.dial}` : ''}
+                        </span>
+                      </span>
+                      {on && <span className="shrink-0 text-[11px] font-extrabold text-[#1ED760]">{playing ? 'Playing' : 'On'}</span>}
+                    </button>
+                  );
+                })}
+                </div>
+              ))}
             </div>
           )}
 
