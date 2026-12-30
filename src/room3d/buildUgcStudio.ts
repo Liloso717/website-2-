@@ -16,7 +16,7 @@ import type { StudioSet } from './types';
 import type { VideoReelHandle } from './videoReel';
 import { BODY, drawnSurface, HEADING, loadPicture, siteFonts } from './wallPictures';
 import { isMobileOrLowMemDevice, releaseCanvas } from '../dressup/utils/mobilePerf';
-import { createEpoxyTigerWall, createSolidTigerEpoxyFloor } from './marble';
+import { createEpoxyTigerFloor, createEpoxyTigerWall } from './marble';
 
 interface StudioMaterials {
   concrete: THREE.Material;
@@ -79,8 +79,8 @@ export const DONUT = { x: GARAGE.x0 + 0.3, z: 5.9 };
 export const CAVE_SOFA = { x: -1.94, z: 0.49 };
 export const TREADMILL = { x: -3.55, z: -2.73, deck: 0.24 };
 
-/** The UGC studio gym wall mirror: single center pane */
-export const MIRRORS = { x0: -3.15, x1: -2.35, y0: 0.4, y1: 2.6, z: BACK_Z + 0.08 };
+/** The giant UGC studio wall mirror: what it spans */
+export const MIRRORS = { x0: -4.15, x1: -1.35, y0: 0.4, y1: 2.6, z: BACK_Z + 0.08 };
 
 /** A piece of cereal: how far round, and how fat */
 const LOOP_R = 0.105;
@@ -285,8 +285,9 @@ export function buildUgcStudio(mats: StudioMaterials, reel: VideoReelHandle): Ug
 
   // =========================================================
   // POOL — deck rim and coping in the see-through epoxy tiger, the pool floor
-  // solid tiger print epoxy (no see-through, strong print so it reads through
-  // the water); the water stays water
+  // in the museum floor's pattern: see-through tiger print epoxy (strong
+  // print so it reads through the water), over the studio floor backing;
+  // the water stays water
   // =========================================================
   const pool = setPiece('pool', 'Indoor pool');
   const pw = POOL.x1 - POOL.x0;
@@ -302,12 +303,13 @@ export function buildUgcStudio(mats: StudioMaterials, reel: VideoReelHandle): Ug
   box(T, rimH, pd, plaster, POOL.x1 - T / 2, wallY, pz, pool);
   soft(pw + 0.06, 0.05, T + 0.08, 0.02, plaster, px, POOL.rim, POOL.z1 - T / 2, pool);
   soft(T + 0.08, 0.05, pd, 0.02, plaster, POOL.x1 - T / 2, POOL.rim, pz, pool);
-  add(new THREE.PlaneGeometry(pw, pd), createSolidTigerEpoxyFloor(), px, 0.1, pz, pool).rotation.x = -Math.PI / 2;
+  add(new THREE.PlaneGeometry(pw, pd), createEpoxyTigerFloor(), px, 0.1, pz, pool).rotation.x = -Math.PI / 2;
 
   // Water: the light that dances on a pool, over the W Club seal at the bottom
   const poolSeal = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false });
   const sealOnFloor = add(new THREE.CircleGeometry(0.52, 40), poolSeal, px - 0.3, 0.11, pz + 0.1, pool);
   sealOnFloor.rotation.x = -Math.PI / 2;
+  sealOnFloor.renderOrder = 1;
   const shimmer = printed(256, 256, (ctx) => {
     ctx.clearRect(0, 0, 256, 256);
     ctx.strokeStyle = 'rgba(255,255,255,0.85)';
@@ -350,10 +352,10 @@ export function buildUgcStudio(mats: StudioMaterials, reel: VideoReelHandle): Ug
   surface.position.set(px, POOL.water, pz);
   pool.add(surface);
   moving.push(surface);
-  add(waterGeo, water, 0, 0, 0, surface).renderOrder = 1;
+  add(waterGeo, water, 0, 0, 0, surface).renderOrder = 2;
   const glint = new THREE.MeshBasicMaterial({ map: shimmer, transparent: true, opacity: 0.38, depthWrite: false });
   glint.addEventListener('dispose', () => shimmer.dispose());
-  add(waterGeo, glint, 0, 0.004, 0, surface).renderOrder = 2;
+  add(waterGeo, glint, 0, 0.004, 0, surface).renderOrder = 3;
   const glint2 = new THREE.MeshBasicMaterial({
     map: shimmer2,
     transparent: true,
@@ -362,7 +364,7 @@ export function buildUgcStudio(mats: StudioMaterials, reel: VideoReelHandle): Ug
     depthWrite: false,
   });
   glint2.addEventListener('dispose', () => shimmer2.dispose());
-  add(waterGeo, glint2, 0, 0.008, 0, surface).renderOrder = 3;
+  add(waterGeo, glint2, 0, 0.008, 0, surface).renderOrder = 4;
 
   // Handrails to climb in by
   [-4.95, -4.55].forEach((x) => {
@@ -584,7 +586,7 @@ export function buildUgcStudio(mats: StudioMaterials, reel: VideoReelHandle): Ug
   // =========================================================
   const mirrorMat = new THREE.MeshBasicMaterial({ color: 0xe9f1f5 });
   const panes: Quad[] = [];
-  [-2.75].forEach((x) => {
+  [-3.75, -2.75, -1.75].forEach((x) => {
     box(0.94, 2.34, 0.03, mats.glow, x, 1.5, BACK_Z + 0.03);
     standIn('studio', box(0.88, 2.28, 0.05, mats.gold, x, 1.5, BACK_Z + 0.04));
     panes.push({

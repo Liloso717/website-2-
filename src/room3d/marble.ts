@@ -4,7 +4,6 @@
  */
 
 import * as THREE from 'three';
-import { isMobileOrLowMemDevice } from '../dressup/utils/mobilePerf';
 
 /**
  * Mike's floor, from his reference photo: glossy teal epoxy resin with deep
@@ -16,7 +15,7 @@ import { isMobileOrLowMemDevice } from '../dressup/utils/mobilePerf';
  * room to room and pane to pane instead of tiling per slab. No mirror
  * render pass — the gloss is clearcoat and environment sheen only.
  */
-const getPourSize = () => (isMobileOrLowMemDevice() ? 256 : 512);
+const getPourSize = () => 512;
 /** How much floor one pour of the texture covers, in metres */
 const SPAN = 11;
 
@@ -101,13 +100,12 @@ const STOPS: [number, [number, number, number]][] = [
 ];
 
 function pourEpoxy(): THREE.CanvasTexture {
-  const mobile = isMobileOrLowMemDevice();
   const size = getPourSize();
   const scale = size / 512;
   const next = seeded(717);
   // Two warp fields bend the pour; the base and fine fields are the swirls
-  const warpX = fbm(size, next, 2, 5, mobile ? 4 : 5);
-  const warpY = fbm(size, next, 2, 5, mobile ? 4 : 5);
+  const warpX = fbm(size, next, 2, 5, 5);
+  const warpY = fbm(size, next, 2, 5, 5);
   const base = fbm(size, next, 2, 4, 4);
   const fine = fbm(size, next, 4, 9, 3);
 
@@ -147,7 +145,7 @@ function pourEpoxy(): THREE.CanvasTexture {
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
-  texture.anisotropy = mobile ? 2 : 8;
+  texture.anisotropy = 8;
   return texture;
 }
 
@@ -180,7 +178,7 @@ export function createMarbleFloors(): MarbleFloors {
           `
   {
     vec2 at = vFloor / ${SPAN.toFixed(2)};
-    vec4 poured = texture2D(epoxy, at);
+    vec4 poured = textureGrad(epoxy, at, dFdx(at), dFdy(at));
     diffuseColor.rgb *= poured.rgb;
   }`
         );
@@ -215,7 +213,7 @@ let sharedSeeThroughFloor: THREE.MeshPhysicalMaterial | undefined;
  * wall to wall instead of tiling per panel.
  *
  * The solid version is the same design fully opaque, for floors where the
- * see-through version glitched on Mike's phone (showroom, garage, pool floor): no
+ * see-through version glitched on Mike's phone (showroom, garage): no
  * transparency, so no sorting artifacts, just glossy tiger print epoxy.
  *
  * Floors get a stronger print than walls. The print's stripes are dark teal
@@ -223,8 +221,8 @@ let sharedSeeThroughFloor: THREE.MeshPhysicalMaterial | undefined;
  * the stripes camouflaged into the swirls and Mike reported the garage
  * print missing. On floors the stripes are printed near-black, the mask is
  * widened, and the repeat is tighter, so the tiger reads at a glance. The
- * see-through floor version (Biggs's room, closet and the museum glass
- * floor) keeps the wall design's tinted-glass field — over a solid backing
+ * see-through floor version (Biggs's room, closet, the museum glass
+ * floor, the pool floor and the lazy river bed) keeps the wall design's tinted-glass field — over a solid backing
  * in the room and closet, and see-through to the studio in the museum.
  */
 export function createEpoxyTigerWall(): THREE.MeshPhysicalMaterial {
@@ -260,7 +258,7 @@ function makeEpoxyTiger(solid: boolean, strongPrint: boolean): THREE.MeshPhysica
       }
       tex.colorSpace = THREE.SRGBColorSpace;
       tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-      tex.anisotropy = isMobileOrLowMemDevice() ? 2 : 8;
+      tex.anisotropy = 8;
       blankTex.dispose();
       stripes.value = tex;
     },
@@ -320,9 +318,9 @@ function makeEpoxyTiger(solid: boolean, strongPrint: boolean): THREE.MeshPhysica
     // flat surfaces (the pool deck, the patio) are poured in plan, like a floor
     float along = abs(facing.x) > abs(facing.z) ? -sign(facing.x) * vWallAt.z : sign(facing.z) * vWallAt.x;
     vec2 at = abs(facing.y) > 0.7 ? vWallAt.xz : vec2(along, vWallAt.y);
-    vec4 poured = texture2D(epoxy, at / ${SPAN.toFixed(2)});
+    vec4 poured = textureGrad(epoxy, at / ${SPAN.toFixed(2)}, dFdx(at / ${SPAN.toFixed(2)}), dFdy(at / ${SPAN.toFixed(2)}));
     vec2 printAt = vec2(at.x / ${(strongPrint ? 1.28 : STRIPE_REPEAT.wide).toFixed(3)}, at.y / ${(strongPrint ? 1.35 : STRIPE_REPEAT.high).toFixed(3)});
-    vec4 print = texture2D(stripes, printAt);
+    vec4 print = textureGrad(stripes, printAt, dFdx(printAt), dFdy(printAt));
     // The print is dark stripes on teal: the dark part is the tiger, kept in
     // its own colour and near-solid; the teal field gives way to the pour.
     // On floors the stripes go near-black with a wider mask (see above), or

@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import sealUrl from '../assets/images/villa_seal_512.webp';
 import { Joiner, place, seeded, tint, type Tint } from '../squads/shapes';
 import { loadPicture } from './wallPictures';
+import { createEpoxyTigerFloor, createMarbleFloors } from './marble';
 
 type Spot = [x: number, z: number];
 
@@ -135,23 +136,6 @@ function along(points: Spot[], step: number, each: (x: number, z: number, turn: 
   });
 }
 
-/** Pool tiles, the size of a square metre and a bit */
-function drawTiles(): HTMLCanvasElement {
-  const c = document.createElement('canvas');
-  c.width = c.height = 256;
-  const g = c.getContext('2d');
-  if (!g) return c;
-  const rand = seeded(5);
-  g.fillStyle = '#0d7f94';
-  g.fillRect(0, 0, 256, 256);
-  for (let y = 0; y < 256; y += 32)
-    for (let x = 0; x < 256; x += 32) {
-      g.fillStyle = `hsl(${184 + rand() * 9}, ${62 + rand() * 12}%, ${44 + rand() * 10}%)`;
-      g.fillRect(x + 1, y + 1, 30, 30);
-    }
-  return c;
-}
-
 /** The light that dances on water */
 function drawShimmer(): HTMLCanvasElement {
   const c = document.createElement('canvas');
@@ -184,7 +168,7 @@ export interface RiverHandle {
   update: (elapsed: number) => void;
 }
 
-/** The river's water, its tiled bed and stone edge, the bridge over it, and the tubes that drift round. */
+/** The river's water, its museum-pattern bed and stone edge, the bridge over it, and the tubes that drift round. */
 export function buildRiver(): RiverHandle {
   const group = new THREE.Group();
   const rand = seeded(212);
@@ -223,17 +207,20 @@ export function buildRiver(): RiverHandle {
     map.anisotropy = 4;
     return map;
   };
-  const tiles = textured(drawTiles());
-  tiles.repeat.set(0.75, 0.75);
-  const bedMat = new THREE.MeshStandardMaterial({ map: tiles, roughness: 0.4, emissive: 0x1aa3b5, emissiveIntensity: 0.16 });
-  bedMat.addEventListener('dispose', () => tiles.dispose());
-  const bed = new THREE.Mesh(sheet, bedMat);
+  // The bed wears the museum floor's pattern: see-through tiger print epoxy
+  // over a plain epoxy backing, so the whole channel matches without a hole
+  // showing through where the ground is cut away for the water
+  const backing = new THREE.Mesh(sheet, createMarbleFloors().white);
+  backing.position.y = RIVER.floor - 0.015;
+  backing.receiveShadow = true;
+  group.add(backing);
+  const bed = new THREE.Mesh(sheet, createEpoxyTigerFloor());
   bed.position.y = RIVER.floor;
   bed.receiveShadow = true;
   group.add(bed);
   const water = new THREE.Mesh(sheet, new THREE.MeshStandardMaterial({ color: 0x1fa9cc, transparent: true, opacity: 0.5, roughness: 0.06, metalness: 0.1, depthWrite: false }));
   water.position.y = RIVER.water;
-  water.renderOrder = 1;
+  water.renderOrder = 2;
   group.add(water);
 
   // The W Club seal on the bed, in front of the runway
@@ -254,6 +241,7 @@ export function buildRiver(): RiverHandle {
   });
   const seal = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.5).rotateX(-Math.PI / 2), sealMat);
   seal.position.set(-6.3, RIVER.floor + 0.01, -8.6);
+  seal.renderOrder = 1;
   group.add(seal);
 
   // Light on the water that runs with the current: a ribbon down the middle of it, and the lagoon's own
@@ -292,7 +280,7 @@ export function buildRiver(): RiverHandle {
     mat.addEventListener('dispose', () => map.dispose());
     const mesh = new THREE.Mesh(geo, mat);
     mesh.position.set(x, RIVER.water + order * 0.004, z);
-    mesh.renderOrder = order + 1;
+    mesh.renderOrder = order + 2;
     group.add(mesh);
     flows.push({ map, fast, pond: isPond });
   };

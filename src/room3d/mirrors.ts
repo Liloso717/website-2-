@@ -84,9 +84,9 @@ void main() {
  * is redrawn at a time, and only while it's in view and big enough to see something in.
  */
 export function createMirrors(specs: MirrorSpec[], { renderer, scene, isMobile, tidy }: MirrorsOptions): MirrorsHandle {
-  // Keep mobile mirror targets light (256px UnsignedByteType) so moving never spikes mobile VRAM or causes iOS WebGL jetsam
-  const tall = isMobile ? 256 : 640;
-  const floats = !isMobile && (renderer.extensions.has('EXT_color_buffer_half_float') || renderer.extensions.has('EXT_color_buffer_float'));
+  // Tall enough that a mirror filling a phone screen still looks like glass, not a thumbnail
+  const tall = isMobile ? 512 : 640;
+  const floats = renderer.extensions.has('EXT_color_buffer_half_float') || renderer.extensions.has('EXT_color_buffer_float');
   const view = new THREE.PerspectiveCamera();
   view.matrixAutoUpdate = false;
   const plane = new THREE.Plane();
@@ -112,7 +112,7 @@ export function createMirrors(specs: MirrorSpec[], { renderer, scene, isMobile, 
     return {
       mesh,
       uniforms,
-      wide: Math.max(isMobile ? 128 : 192, wide),
+      wide: Math.max(192, wide),
       middle: new THREE.Vector3((x0 + x1) / 2, (y0 + y1) / 2, z),
       corners: [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(([x, y]) => new THREE.Vector3(x, y, z).applyMatrix4(mesh.matrixWorld)),
       target: null as THREE.WebGLRenderTarget | null,

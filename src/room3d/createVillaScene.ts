@@ -1359,7 +1359,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     isSoftwareGpu
       ? [1, 0.85, 0.75]
       : isMobile
-      ? [1.0, 0.85, 0.72]
+      ? [1.2, 1.05, 0.9, 0.75]
       : [1.75, 1.4, 1.15, 1]
   ).map((q) => Math.min(screenRatio, q));
   let quality = loadQuality(RATIO_STEPS.length);
@@ -1561,7 +1561,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   const sunLight = new THREE.DirectionalLight(0xfff8ec, 2.1);
   sunLight.position.set(-9, 19, 14);
   sunLight.castShadow = true;
-  const shadowRes = isMobile ? 512 : 2048;
+  const shadowRes = isMobile ? 1024 : 2048;
   sunLight.shadow.mapSize.set(shadowRes, shadowRes);
   sunLight.shadow.camera.left = -12;
   sunLight.shadow.camera.right = 12;
@@ -6695,13 +6695,8 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     // that background draw was heating/crashing phones. It returns the moment
     // he's anywhere with a view out, driving, walking the city, or blending.
     const enclosedPov = isPerspectivePov() && (inStudio() || inCloset()) && !onRoof();
-    // On mobile, only load/render the 4.4km Nashville city when actually going to the city or up on the roof —
-    // never spike VRAM by building downtown skyscrapers when walking indoors
-    const cityActive =
-      driving !== null || cityWalk || cityVisit !== null || elevator.phase !== 'idle' || elevator.y < -1 || camBlend !== null;
-    const needSkyline = isMobile
-      ? cityActive || onRoof()
-      : (isPerspectivePov() && !enclosedPov) || cityActive;
+    const needSkyline =
+      (isPerspectivePov() && !enclosedPov) || driving !== null || cityWalk || elevator.phase !== 'idle' || elevator.y < -1 || camBlend !== null;
     if (needSkyline) {
       const s = ensureSkyline();
       if (s) {
