@@ -12,9 +12,8 @@ import * as THREE from 'three';
  *
  * The swirls are poured once into a canvas (seeded, so the same floor every
  * visit) and sampled in house metres, so the flow runs continuously from
- * room to room and pane to pane instead of tiling per slab. The museum gets
- * the same pour as tinted see-through glass. No mirror render pass — the
- * gloss is clearcoat and environment sheen only.
+ * room to room and pane to pane instead of tiling per slab. No mirror
+ * render pass — the gloss is clearcoat and environment sheen only.
  */
 const SIZE = 512;
 /** How much floor one pour of the texture covers, in metres */
@@ -25,8 +24,6 @@ export interface MarbleFloors {
   white: THREE.Material;
   /** The same epoxy (the entry hall used to be checked marble) */
   checked: THREE.Material;
-  /** The same pour as see-through tinted glass, for the museum floor */
-  glass: THREE.Material;
 }
 
 /** Seeded so the pour is identical on every load */
@@ -137,8 +134,8 @@ function pourEpoxy(): THREE.CanvasTexture {
         const poured = (from[c] * (1 - f) + until[c] * f) * shade;
         data[o + c] = poured * (1 - wisp * 0.45) + [210, 240, 234][c] * wisp * 0.45;
       }
-      // For the museum glass: the dark veins hold more tint, the pale crests
-      // let more of the studio below show through
+      // For the see-through walls and floors: the dark veins hold more tint,
+      // the pale crests let more of what's behind show through
       data[o + 3] = 150 + vein * 85 - wisp * 40;
     }
   }
@@ -158,19 +155,16 @@ const pour = () => (sharedPour ??= pourEpoxy());
 export function createMarbleFloors(): MarbleFloors {
   const picture = { value: pour() };
 
-  const lay = (glass: boolean) => {
+  const lay = () => {
     const mat = new THREE.MeshPhysicalMaterial({
       color: 0xffffff,
-      roughness: glass ? 0.05 : 0.08,
+      roughness: 0.08,
       metalness: 0,
       clearcoat: 1,
       clearcoatRoughness: 0.06,
       envMapIntensity: 1.35,
-      ...(glass
-        ? { transparent: true, opacity: 1, depthWrite: false, side: THREE.DoubleSide }
-        : {}),
     });
-    mat.customProgramCacheKey = () => `epoxy-${glass}`;
+    mat.customProgramCacheKey = () => 'epoxy-floor';
     mat.onBeforeCompile = (shader: any) => {
       shader.uniforms.epoxy = picture;
       shader.vertexShader = shader.vertexShader
@@ -185,16 +179,15 @@ export function createMarbleFloors(): MarbleFloors {
     vec2 at = vFloor / ${SPAN.toFixed(2)};
     vec4 poured = textureGrad(epoxy, at, dFdx(at), dFdy(at));
     diffuseColor.rgb *= poured.rgb;
-    ${glass ? 'diffuseColor.a *= poured.a;' : ''}
   }`
         );
     };
     return mat;
   };
 
-  const white = lay(false);
+  const white = lay();
   white.addEventListener('dispose', () => picture.value.dispose());
-  return { white, checked: white, glass: lay(true) };
+  return { white, checked: white };
 }
 
 /** The W Club tiger stripe. It repeats without a seam; bump ?v= if it's ever redrawn */
@@ -224,8 +217,9 @@ let sharedSeeThroughFloor: THREE.MeshPhysicalMaterial | undefined;
  * the stripes camouflaged into the swirls and Mike reported the garage
  * print missing. On floors the stripes are printed near-black, the mask is
  * widened, and the repeat is tighter, so the tiger reads at a glance. The
- * see-through floor version (Biggs's room and closet) keeps the wall
- * design's tinted-glass field over its solid backing.
+ * see-through floor version (Biggs's room, closet and the museum glass
+ * floor) keeps the wall design's tinted-glass field — over a solid backing
+ * in the room and closet, and see-through to the studio in the museum.
  */
 export function createEpoxyTigerWall(): THREE.MeshPhysicalMaterial {
   return (sharedWall ??= makeEpoxyTiger(false, false));

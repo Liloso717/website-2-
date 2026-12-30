@@ -1160,7 +1160,6 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
       oak: marble.white,
       walnut: walnutMat,
       glass: glassMat,
-      epoxyGlass: marble.glass,
     },
     videoCovers,
     videoReel
