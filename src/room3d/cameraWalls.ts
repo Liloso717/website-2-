@@ -39,6 +39,9 @@ const UPSTAIRS: Box[] = [
   [0.57, 1.78, -1.01, 4.01], // the one widened staircase fish tank, beside the rooftop steps
   [0.26, 0.76, 3.51, 4.02], // tank ceiling riser at the stair foot
   [5.24, 5.66, 1.66, 5.66], // tank frame carved round the live calendar and tour map on the right wall
+  [-0.84, -0.52, 0.88, 3.06], // tank wall left of the roof stairs
+  [-0.56, 0.62, 0.88, 3.06], // tank under the roof staircase
+  [-3.72, -3.26, 4.64, 5.92], // museum wall aquarium
   [LIBRARY.x - LIBRARY.deep / 2, LIBRARY.x + LIBRARY.deep / 2, LIBRARY.z - LIBRARY.wide / 2, LIBRARY.z + LIBRARY.wide / 2],
   [CLOSET.x0 - 0.22, CLOSET.x0 + 0.22, CLOSET.z0, CLOSET.door.z0], // closet wall + tank frame beside its doorway
   [CLOSET.x0 - 0.22, CLOSET.x0 + 0.22, CLOSET.door.z1, CLOSET.z1],

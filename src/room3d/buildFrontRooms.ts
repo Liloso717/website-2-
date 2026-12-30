@@ -117,7 +117,11 @@ export function buildFrontRooms(): FrontRoomsHandle {
   // =========================================================
   const U = 3.6;
   const tableX = 2.5;
-  const tableZ = 4.0;
+  // Pulled north (z 4.0 -> 3.4, Mike: "Pool table blocking walkway"): at
+  // z 4.0 its south end (5.25) nearly touched the closet wall (5.32),
+  // sealing the museum-doorway -> calendar/closet walkway. Now the south
+  // gap is 0.67m and the east side is a clear corridor; lamp moves with it.
+  const tableZ = 3.4;
   piece((box, join) => {
     [-0.95, 0.95].forEach((dz) => [-0.48, 0.48].forEach((dx) => box(0.16, 0.62, 0.16, tableX + dx, U + 0.31, tableZ + dz, ink, 0.02)));
     box(1.36, 0.2, 2.5, tableX, U + 0.7, tableZ, walnut, 0.04);

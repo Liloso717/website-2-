@@ -8,7 +8,7 @@ import { Joiner, place, seeded, tint } from '../squads/shapes';
 import { createEpoxyFloorBacking, createEpoxyTigerWall } from './marble';
 
 /**
- * The ONE fish tank in the house, built into the wall and floor at the
+ * The fish tank in the house, built into the wall and floor at the
  * staircase up to the roof (Mike: "Tank only at the staircase", "build in
  * the wall and floor", "fish can swim in the whole rectangle").
  *
@@ -131,7 +131,33 @@ export const TANK_RUNS: TankBox[] = [
   // floor section at its foot, and into the frame's bottom rail.
   { name: 'tank under the floor at the stair foot', x0: 0.7, x1: 1.85, y0: 3.16, y1: 3.9, z0: 3.0, z1: 3.9 },
   { name: 'tank in the floor across Biggs room', x0: 1.6, x1: 5.62, y0: 3.16, y1: 3.55, z0: 2.6, z1: 4.4 },
+  // Aquarium on the museum wall (Mike): big flat frameless tank built into
+  // the museum's glass wall south of the library (library z ..4.55, slide
+  // opening z 5.95..), clear of every exhibit, screen and the dive doorway.
+  // Same look, lining, reef and fish as the staircase tank; its own school
+  // swims it (no water channel crosses the loft to the staircase volume).
+  { name: 'museum wall aquarium', x0: -3.68, x1: -3.3, y0: 3.72, y1: 6.42, z0: 4.68, z1: 5.88 },
 ];
+/**
+ * Tank walls flanking BOTH sides of the roof staircase as Biggs goes up
+ * (Mike: "Going up stairs Biggs right and left", "make a wall on right
+ * staircase where instead fishtank staircase look"), plus the tank filling
+ * UNDER the staircase. Each side wall is a sloped glass water wall following
+ * the stair slope from below the treads to balustrade height, replacing the
+ * old stringer/handrail look; the under-stair volume fills beneath the
+ * slope. All three overlap each other and the main tank (right wall) with
+ * shared water, no gaps: fish swim left wall, under the stairs, right wall
+ * and on into the main tank. Stair width between the inner faces
+ * (x -0.56..0.56) is unchanged, so Biggs and the camera still pass.
+ */
+export const roofStairY = (z: number) => 3.6 + ((3.0 - z) / (3.0 - 0.95)) * (7.18 - 3.6);
+export const STAIR_TANK_WALLS = [
+  { name: 'tank wall left of the stairs', x0: -0.8, x1: -0.56 },
+  { name: 'tank wall right of the stairs', x0: 0.56, x1: 0.82 },
+];
+export const UNDER_STAIRS = { x0: -0.68, x1: 0.7, z0: 0.92, z1: 3.02, y0: 3.6 };
+const stairWallBottom = (z: number) => roofStairY(z) - 0.35;
+const stairWallTop = (z: number) => Math.min(roofStairY(z) + 1.02, 7.08);
 /** The sloped ceiling slab over the climb, following the stair slope
  * overhead: bottom edge on the straw canopy top (stair + 2.12), 0.38
  * thick, over the lower/mid climb where it stays under the roof. */
@@ -145,6 +171,15 @@ export function insideTank(x: number, y: number, z: number, margin = 0): boolean
   for (const b of TANK_RUNS) {
     if (x >= b.x0 + margin && x <= b.x1 - margin && y >= b.y0 + margin && y <= b.y1 - margin && z >= b.z0 + margin && z <= b.z1 - margin) return true;
   }
+  for (const w of STAIR_TANK_WALLS) {
+    if (x >= w.x0 + margin && x <= w.x1 - margin && z >= 0.92 + margin && z <= 3.02 - margin) {
+      if (y >= stairWallBottom(z) + margin && y <= stairWallTop(z) - margin) return true;
+    }
+  }
+  const u = UNDER_STAIRS;
+  if (x >= u.x0 + margin && x <= u.x1 - margin && z >= u.z0 + margin && z <= u.z1 - margin) {
+    if (y >= u.y0 + margin && y <= roofStairY(z) - 0.08 - margin) return true;
+  }
   const c = STAIR_CEILING;
   if (x >= c.x0 + margin && x <= c.x1 - margin && z >= c.z0 + margin && z <= c.z1 - margin) {
     const bottom = stairCeilingBottom(z);
@@ -153,8 +188,8 @@ export function insideTank(x: number, y: number, z: number, margin = 0): boolean
   return false;
 }
 
-const FISH = 44;
-const BUBBLES = 48;
+const FISH = 58; // 44 round the staircase tank + 14 in the museum wall aquarium
+const BUBBLES = 60;
 const FLAKES = 30;
 /** How long a pinch of food lasts, in seconds */
 const MEAL = 9;
@@ -525,11 +560,98 @@ export function buildAquarium(): THREE.Group {
   runReefMesh.name = 'tank ceiling, right-wall and doorway reef and coral';
   group.add(runReefMesh);
 
+  // ---------- tank walls both sides of the stairs + under the stairs ----------
+  // Sloped water prisms: shape in the z-y plane extruded across x, single
+  // glass sheets on both faces (never a transparent box), polished
+  // frameless edges, pour lining along the bottom, reef inside. No gold,
+  // no steel, no tiger print inside — same finish as the rest of the tank.
+  const prism = (outline: [number, number][], x0: number, x1: number, name: string) => {
+    const shape = new THREE.Shape(outline.map(([z, y]) => new THREE.Vector2(z, y)));
+    const volGeo = new THREE.ExtrudeGeometry(shape, { depth: x1 - x0 - 0.02, bevelEnabled: false });
+    volGeo.rotateY(-Math.PI / 2);
+    volGeo.translate(x1 - 0.01, 0, 0);
+    const vol = new THREE.Mesh(volGeo, waterMat);
+    vol.name = `${name}, one tank water`;
+    vol.renderOrder = 4;
+    vol.raycast = () => {};
+    group.add(vol);
+    [x0 + 0.004, x1 - 0.004].forEach((x) => {
+      const paneGeo = new THREE.ShapeGeometry(shape);
+      paneGeo.rotateY(-Math.PI / 2);
+      paneGeo.translate(x, 0, 0);
+      const pane = new THREE.Mesh(paneGeo, glassMat);
+      pane.name = `${name} glass`;
+      pane.renderOrder = 7;
+      pane.raycast = () => {};
+      group.add(pane);
+    });
+    outline.forEach(([az, ay], i) => {
+      const [bz, by] = outline[(i + 1) % outline.length];
+      [x0, x1].forEach((x) => {
+        const e = bar(new THREE.Vector3(x, ay, az), new THREE.Vector3(x, by, bz), 0.02);
+        e.name = `${name} polished frameless glass edge`;
+        e.renderOrder = 7;
+        e.castShadow = false;
+      });
+    });
+    const glow = bar(
+      new THREE.Vector3((x0 + x1) / 2, outline[1][1], outline[1][0]),
+      new THREE.Vector3((x0 + x1) / 2, outline[2][1], outline[2][0]),
+      0.012,
+      glowMatRun
+    );
+    glow.name = `${name} soft blue glow edge, frameless`;
+    glow.castShadow = false;
+  };
+  const wallOutline: [number, number][] = [
+    [3.02, stairWallBottom(3.02)],
+    [3.02, stairWallTop(3.02)],
+    [1.55, stairWallTop(1.55)],
+    [0.92, 7.08],
+  ];
+  STAIR_TANK_WALLS.forEach((w) => prism(wallOutline, w.x0, w.x1, w.name));
+  prism(
+    [
+      [UNDER_STAIRS.z1, UNDER_STAIRS.y0],
+      [UNDER_STAIRS.z1, roofStairY(UNDER_STAIRS.z1) - 0.08],
+      [UNDER_STAIRS.z0, roofStairY(UNDER_STAIRS.z0) - 0.08],
+      [UNDER_STAIRS.z0, UNDER_STAIRS.y0],
+    ],
+    UNDER_STAIRS.x0,
+    UNDER_STAIRS.x1,
+    'tank under the staircase'
+  );
+  // Pour lining on the loft floor under the stairs, teal swirl, no tiger
+  const underLining = box(UNDER_STAIRS.x1 - UNDER_STAIRS.x0 - 0.03, 0.035, UNDER_STAIRS.z1 - UNDER_STAIRS.z0 - 0.03, pour, (UNDER_STAIRS.x0 + UNDER_STAIRS.x1) / 2, UNDER_STAIRS.y0 + 0.02, (UNDER_STAIRS.z0 + UNDER_STAIRS.z1) / 2);
+  underLining.name = 'tank under the staircase lining, teal epoxy swirl, no tiger print';
+  underLining.castShadow = false;
+  // Reef in the side walls and under the stairs, same coral as the tank
+  const stairReef = new Joiner();
+  for (let i = 0; i < 70; i++) {
+    const z = 1.05 + rand() * 1.85;
+    const under = i % 2 === 0;
+    const y = under
+      ? UNDER_STAIRS.y0 + 0.08 + rand() * Math.max(0.05, roofStairY(z) - UNDER_STAIRS.y0 - 0.35)
+      : stairWallBottom(z) + 0.1 + rand() * Math.max(0.05, stairWallTop(z) - stairWallBottom(z) - 0.25);
+    const x = under
+      ? UNDER_STAIRS.x0 + 0.1 + rand() * (UNDER_STAIRS.x1 - UNDER_STAIRS.x0 - 0.2)
+      : STAIR_TANK_WALLS[i % 2].x0 + 0.07 + rand() * 0.12;
+    const rock = new THREE.IcosahedronGeometry(0.04 + rand() * 0.06, 0);
+    rock.scale(0.7, 0.85, 1);
+    stairReef.add(place(rock, x, y, z), tint(coralTints[i % coralTints.length], 0.85 + rand() * 0.4));
+  }
+  const stairReefMesh = new THREE.Mesh(
+    stairReef.build(),
+    new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, side: THREE.DoubleSide, emissive: 0x0d2f47, emissiveIntensity: 0.72 })
+  );
+  stairReefMesh.name = 'tank stair walls and under-stair reef and coral';
+  group.add(stairReefMesh);
+
   // ---------- the dry glass straw over the climb ----------
   // Thin flat frameless glass sides and top following the slope, polished
   // glow edges at foot and head. Dry: no water, no fish — the one tank beside
   // it is the only water. Inner width clears both handrails.
-  const TUN = { xWest: -0.52, xEast: 0.6, h: 2.0, zFoot: 3.18, zHead: 1.85 };
+  const TUN = { xWest: -0.52, xEast: 0.54, h: 2.0, zFoot: 3.18, zHead: 1.85 };
   const stairY = (z: number) => 3.6 + ((3.0 - z) / (3.0 - 0.95)) * (7.18 - 3.6);
   const topY = (z: number) => Math.max(stairY(z), 3.6) + 0.12 + TUN.h;
   const botY = (z: number) => Math.max(3.58, stairY(z) - 0.18);
@@ -637,14 +759,30 @@ export function buildAquarium(): THREE.Group {
     [1.8, 2.45, 6.52, 6.82, 1.0, 3.4], // ceiling arm back
     [0.78, 1.57, 6.0, 6.72, -0.75, 1.45], // top segment again
     [0.78, 1.57, 3.85, 4.75, 2.55, 3.75], // low segment at the stair foot
+    [0.62, 0.76, 3.95, 4.4, 2.55, 2.95], // right tank wall, low
+    [0.62, 0.76, 5.15, 5.85, 1.95, 2.3], // right tank wall, mid climb
+    [-0.35, 0.45, 5.5, 6.5, 1.08, 1.45], // under the stairs, head end
+    [-0.4, 0.45, 3.95, 4.65, 2.05, 2.4], // under the stairs, mid
+    [-0.74, -0.62, 5.15, 5.85, 1.95, 2.3], // left tank wall, mid climb
+    [-0.74, -0.62, 3.95, 4.4, 2.55, 2.95], // left tank wall, low
+    [-0.35, 0.45, 3.78, 4.15, 2.35, 2.75], // under the stairs, back toward the foot
+    [0.62, 0.76, 3.95, 4.4, 2.55, 2.95], // right tank wall again
+    [0.78, 1.57, 3.85, 4.75, 2.55, 3.75], // back into the low segment
     [0.38, 0.7, 5.9, 6.3, 3.62, 3.9], // riser into the stair ceiling
     [-0.35, 0.5, 5.85, 6.02, 2.95, 3.3], // ceiling slab over the climb
     [0.38, 0.7, 5.9, 6.3, 3.62, 3.9], // back down the riser
     [0.78, 1.57, 3.85, 4.75, 2.55, 3.75], // low segment again
     [0.78, 1.57, 4.6, 6.05, 1.15, 2.45], // diagonal up again
   ];
-  const waypoint = (zone: number) => {
-    const [zx0, zx1, zy0, zy1, zz0, zz1] = ZONES[zone % ZONES.length];
+  // The museum wall aquarium's own school cycles its whole rectangle
+  const MUSEUM_ZONES: [number, number, number, number, number, number][] = [
+    [-3.58, -3.4, 5.6, 6.25, 4.85, 5.7],
+    [-3.58, -3.4, 4.6, 5.5, 5.15, 5.75],
+    [-3.58, -3.4, 3.9, 4.6, 4.85, 5.7],
+    [-3.58, -3.4, 4.6, 5.5, 4.8, 5.35],
+  ];
+  const waypoint = (zone: number, zones: [number, number, number, number, number, number][] = ZONES) => {
+    const [zx0, zx1, zy0, zy1, zz0, zz1] = zones[zone % zones.length];
     for (let tries = 0; tries < 40; tries++) {
       const p = new THREE.Vector3(
         zx0 + rand() * (zx1 - zx0),
@@ -659,26 +797,29 @@ export function buildAquarium(): THREE.Group {
           const p = new THREE.Vector3(zx0 + ((zx1 - zx0) * a) / 4, zy0 + ((zy1 - zy0) * b) / 4, zz0 + ((zz1 - zz0) * c) / 4);
           if (insideTank(p.x, p.y, p.z, 0.05)) return p;
         }
-    return new THREE.Vector3(cx, 4.3, 2.9);
+    return zones === MUSEUM_ZONES ? new THREE.Vector3(-3.49, 5.05, 5.28) : new THREE.Vector3(cx, 4.3, 2.9);
   };
   interface Fish {
     pos: THREE.Vector3;
     vel: THREE.Vector3;
     target: THREE.Vector3;
     zone: number;
+    zones: [number, number, number, number, number, number][];
     phase: number;
     size: number;
     speed: number;
   }
   const fish: Fish[] = Array.from({ length: FISH }, (_, i) => {
     fishMesh.setColorAt(i, new THREE.Color(fishTints[i % fishTints.length]));
-    const zone = i % ZONES.length;
-    const start = waypoint(zone);
+    const zones = i < 44 ? ZONES : MUSEUM_ZONES;
+    const zone = i % zones.length;
+    const start = waypoint(zone, zones);
     return {
       pos: start,
       vel: new THREE.Vector3(0, 0, i % 2 ? 0.12 : -0.12),
-      target: waypoint(zone + 1),
+      target: waypoint(zone + 1, zones),
       zone: zone + 1,
+      zones,
       phase: rand() * Math.PI * 2,
       size: 0.75 + rand() * 0.9,
       speed: 0.22 + rand() * 0.2,
@@ -718,9 +859,17 @@ export function buildAquarium(): THREE.Group {
   const bubbleHome = () => {
     // Half in the main staircase volume, half spread through the carved
     // ceiling / right-wall / doorway runs
-    if (rand() < 0.5) {
+    if (rand() < 0.4) {
       const { z, y } = insidePoint(0.14);
       return { x: cx + (rand() - 0.5) * (x1 - x0 - 0.2), z, y };
+    }
+    if (rand() < 0.35) {
+      const z = 1.1 + rand() * 1.8;
+      return {
+        x: UNDER_STAIRS.x0 + 0.1 + rand() * (UNDER_STAIRS.x1 - UNDER_STAIRS.x0 - 0.2),
+        z,
+        y: UNDER_STAIRS.y0 + 0.1 + rand() * Math.max(0.05, roofStairY(z) - UNDER_STAIRS.y0 - 0.4),
+      };
     }
     const b = TANK_RUNS[Math.floor(rand() * TANK_RUNS.length)];
     return {
@@ -762,13 +911,13 @@ export function buildAquarium(): THREE.Group {
     });
     flakeMesh.instanceMatrix.needsUpdate = true;
     fish.forEach((f, i) => {
-      const food = eating ? flakes[i % FLAKES] : undefined;
+      const food = eating && f.zones === ZONES ? flakes[i % FLAKES] : undefined;
       const goal = food?.live ? food.pos : f.target;
       steer.copy(goal).sub(f.pos);
       const dist = steer.length();
       if (!food?.live && dist < 0.22) {
-        f.zone = (f.zone + 1) % ZONES.length;
-        f.target = waypoint(f.zone);
+        f.zone = (f.zone + 1) % f.zones.length;
+        f.target = waypoint(f.zone, f.zones);
       }
       if (food?.live && dist < 0.09) food.live = false;
       // Steer toward the goal across the whole volume; the tank outline is
@@ -789,7 +938,7 @@ export function buildAquarium(): THREE.Group {
         if (!slid) {
           // Retarget the same zone: skipping ahead would strand a fish
           // on the wrong side of a connector run
-          f.target = waypoint(f.zone);
+          f.target = waypoint(f.zone, f.zones);
           f.vel.multiplyScalar(-0.4);
         }
       }
