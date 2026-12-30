@@ -23,6 +23,8 @@ interface MuseumMaterials {
   oak: THREE.Material;
   walnut: THREE.Material;
   glass: THREE.Material;
+  /** The house epoxy pour as see-through tinted glass, for the floor */
+  epoxyGlass: THREE.Material;
 }
 
 export interface MuseumExhibitEntry {
@@ -123,12 +125,14 @@ export function buildMuseum(mats: MuseumMaterials, covers: VideoCoversHandle, re
   box(0.05, 0.7, LANDING_DOORWAY.z1 - LANDING_DOORWAY.z0, green, -0.825, 6.22, (LANDING_DOORWAY.z0 + LANDING_DOORWAY.z1) / 2, walls);
   box(0.05, 0.84, 3.62 + LANDING_WAY.z1, green, -0.825, 6.15, (LANDING_WAY.z1 - 3.62) / 2, walls);
   box(0.1, 2.98, 0.75, plaster, -3.45, 5.08, -3.3, walls);
-  // See-through glass floor: the UGC studio below shows through. Steel frame
-  // beams under the panes read as structure and keep the edges safe. Same top
-  // height as the old oak (3.6), so walking height and nav are unchanged.
-  // Plain transparent glass, not a mirror — no extra render pass.
+  // See-through epoxy glass floor, Mike's teal swirl pour: the UGC studio
+  // below shows through the tint. One continuous seamless sheet — no square
+  // tiles or pane divisions, the swirls flow uninterrupted; only a clean
+  // steel perimeter edge. Same top height as the old oak (3.6), so walking
+  // height and nav are unchanged. Tinted glass, not a mirror — no extra
+  // render pass.
   const glassFloor = (w: number, d: number, x: number, z: number) => {
-    const paneMesh = box(w, 0.05, d, mats.glass, x, 3.575, z);
+    const paneMesh = box(w, 0.05, d, mats.epoxyGlass, x, 3.575, z);
     paneMesh.castShadow = false;
     paneMesh.receiveShadow = false;
     paneMesh.renderOrder = 2;
@@ -141,9 +145,6 @@ export function buildMuseum(mats: MuseumMaterials, covers: VideoCoversHandle, re
     beam(w, 0.09, x, z + d / 2 - 0.045);
     beam(0.09, d, x - w / 2 + 0.045, z);
     beam(0.09, d, x + w / 2 - 0.045, z);
-    // Cross beams about every 1.1m
-    for (let bx = x - w / 2 + 1.1; bx < x + w / 2 - 0.2; bx += 1.1) beam(0.07, d, bx, z);
-    for (let bz = z - d / 2 + 1.1; bz < z + d / 2 - 0.2; bz += 1.1) beam(w, 0.07, x, bz);
   };
   glassFloor(3.3, 4.65, -5.12, -1.35);
   glassFloor(2.75, 3.35 + DEEPER, -2.14, -2.0 + DEEPER / 2);

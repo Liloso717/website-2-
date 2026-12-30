@@ -25,6 +25,8 @@ interface StudioMaterials {
   walnut: THREE.Material;
   glass: THREE.Material;
   glow: THREE.Material;
+  /** Mike's teal epoxy house floor */
+  floor: THREE.Material;
 }
 
 export interface UgcStudioHandle {
@@ -211,16 +213,7 @@ export function buildUgcStudio(mats: StudioMaterials, reel: VideoReelHandle): Ug
   // =========================================================
   // SHELL
   // =========================================================
-  const floorMap = printed(256, 256, (ctx) => {
-    ctx.fillStyle = '#f1ece1';
-    ctx.fillRect(0, 0, 256, 256);
-    ctx.fillStyle = '#cfe4df';
-    ctx.fillRect(0, 0, 128, 128);
-    ctx.fillRect(128, 128, 128, 128);
-  });
-  floorMap.wrapS = floorMap.wrapT = THREE.RepeatWrapping;
-  floorMap.repeat.set(5, 4.2);
-  const floor = add(new THREE.PlaneGeometry(5.9, 4.95), withMap(floorMap, { roughness: 0.35 }), -3.7, FLOOR, -1.15);
+  const floor = add(new THREE.PlaneGeometry(5.9, 4.95), mats.floor, -3.7, FLOOR, -1.15);
   floor.rotation.x = -Math.PI / 2;
   floor.receiveShadow = true;
   box(0.62, 0.03, 0.75, mats.walnut, -0.6, FLOOR - 0.013, -3.27); // threshold
@@ -242,8 +235,8 @@ export function buildUgcStudio(mats: StudioMaterials, reel: VideoReelHandle): Ug
     mesh.receiveShadow = true;
   };
   const OLD_FRONT = 1.325;
-  lay(-6.62, -3.2, OLD_FRONT, TALL_HALL.z1, concreteFloor);
-  lay(-3.2, RIGHT_X, OLD_FRONT, HALL.z0 - 0.05, concreteFloor);
+  lay(-6.62, -3.2, OLD_FRONT, TALL_HALL.z1, mats.floor);
+  lay(-3.2, RIGHT_X, OLD_FRONT, HALL.z0 - 0.05, mats.floor);
   box(2.5, 3.1, 0.06, plaster, -2.03, 1.6, HALL.z0 - 0.07, walls);
 
   // The wall it shares with the entry hall, with a doorway across from the shop's

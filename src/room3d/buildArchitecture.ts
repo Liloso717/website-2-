@@ -263,13 +263,6 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
     roughness: 0.9,
     metalness: 0.0,
   });
-  const oakFloorMat = new THREE.MeshStandardMaterial({
-    map: textures.oakWood,
-    bumpMap: textures.oakBump,
-    bumpScale: 0.015,
-    roughness: 0.54,
-    metalness: 0.04,
-  });
   const walnutMat = new THREE.MeshStandardMaterial({
     color: 0xffffff,
     map: textures.walnutWood,
@@ -1157,9 +1150,10 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
       concrete: concreteMidMat,
       black: mullionMat,
       gold: brushedGoldMat,
-      oak: oakFloorMat,
+      oak: marble.white,
       walnut: walnutMat,
       glass: glassMat,
+      epoxyGlass: marble.glass,
     },
     videoCovers,
     videoReel
@@ -1192,6 +1186,7 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
       walnut: walnutMat,
       glass: glassMat,
       glow: warmGlowMat,
+      floor: marble.white,
     },
     videoReel
   );
@@ -1228,7 +1223,7 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
     shadowBox(0.24, 0.86, 3.8 + LANDING_WAY.z1, interiorWallMat, -0.68, 6.175, (LANDING_WAY.z1 - 3.8) / 2),
     shadowBox(0.32, 3.05, 1.25, concreteMidMat, 5.76, 5.08, -3.15)
   );
-  // The same marble upstairs, round the stairwell
+  // The same epoxy pour upstairs, round the stairwell
   around({ x0: -0.39, x1: 5.8, z0: -3.76, z1: 1.8 + DEEPER }, STAIRWELL).forEach((r) =>
     group.add(shadowBox(r.x1 - r.x0, 0.05, r.z1 - r.z0, marble.white, (r.x0 + r.x1) / 2, 3.575, (r.z0 + r.z1) / 2, false, true))
   );
