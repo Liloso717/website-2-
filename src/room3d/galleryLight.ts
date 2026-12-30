@@ -57,12 +57,13 @@ export const GALLERY_LAMPS: GalleryLamp[] = [
   ),
   // Big pictures along the new half
   ...SIDE_PICTURES_Z.map((z): GalleryLamp => ({ from: [-2.15, LAMP_Y, z], to: [-0.85, 5.1, z], spread: 0.37, power: 1.55, wall: 'front' })),
-  // The freestanding lookbook wall, lit from either side
-  ...FRONT_PICTURES_Z.flatMap(
-    (z): GalleryLamp[] => [
-      { from: [-1.55, LAMP_Y, z], to: [-2.09, 5.1, z], spread: 0.37, power: 1.55, wall: 'front' },
-      { from: [-2.75, LAMP_Y, z], to: [-2.21, 5.1, z], spread: 0.37, power: 1.55, wall: 'front' },
-    ]
+  // The freestanding lookbook wall: three lamps on the side facing the side-wall
+  // pictures, two on the glass side where the pair hangs recentered
+  ...FRONT_PICTURES_Z.map(
+    (z): GalleryLamp => ({ from: [-1.55, LAMP_Y, z], to: [-2.09, 5.1, z], spread: 0.37, power: 1.55, wall: 'front' })
+  ),
+  ...SIDE_PICTURES_Z.map(
+    (z): GalleryLamp => ({ from: [-2.75, LAMP_Y, z], to: [-2.21, 5.1, z], spread: 0.37, power: 1.55, wall: 'front' })
   ),
 ];
 

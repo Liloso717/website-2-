@@ -27,8 +27,6 @@ import snakeTee from '../assets/images/lookbook/snake-tee.webp';
 import suitNecklace from '../assets/images/lookbook/suit-necklace.webp';
 import suv from '../assets/images/lookbook/suv.webp';
 import tanShirt from '../assets/images/lookbook/tan-shirt.webp';
-import tigerAirport from '../assets/images/lookbook/tiger-airport.webp';
-import tigerCar from '../assets/images/lookbook/tiger-car.webp';
 import tigerDetails from '../assets/images/lookbook/tiger-details.webp';
 import tigerHoodie from '../assets/images/lookbook/tiger-hoodie.webp';
 import titansPants from '../assets/images/lookbook/titans-pants.webp';
@@ -179,8 +177,6 @@ export function LookbookMagazine({ onClose, onOpenFanFits, onDressUp, onTurn }: 
         />
       ),
     },
-    { page: <Photo src={tigerCar} alt="Biggs holding stacks of cash in front of a teal tiger-striped supercar" /> },
-    { page: <Photo src={tigerAirport} alt="Biggs at the airport in a teal tiger pullover and lettered denim" label="Travel fit" at="right" /> },
     { page: <Photo src={snakeCrop} alt="Biggs in a cropped white tee, snakeskin sleeves and snakeskin dice jeans" label="Snakeskin & Dice" />, starts: 'Snakeskin & Dice' },
     { page: <Photo src={snakeTee} alt="Biggs in a full-length white tee, snakeskin sleeves and snakeskin dice jeans" /> },
     { page: <Photo src={snakeFur} alt="Biggs with his arms out in a snakeskin fur coat and fur hat over a white jacket" /> },
