@@ -226,6 +226,56 @@ const STRIPE_REPEAT = { wide: 1.72, high: 1.815 };
 let sharedWall: THREE.MeshPhysicalMaterial | undefined;
 let sharedSolidFloor: THREE.MeshPhysicalMaterial | undefined;
 let sharedSeeThroughFloor: THREE.MeshPhysicalMaterial | undefined;
+let sharedFloorBacking: THREE.MeshPhysicalMaterial | undefined;
+
+/**
+ * The opaque layer under a see-through floor: the same pour, sampled a few
+ * metres over and poured darker, so it never lines up with the sheet above
+ * it. That offset is what makes the sheet read as glassy epoxy with depth
+ * instead of a solid print — over an aligned backing the two patterns
+ * cancel out and the floor looks opaque no matter how clear the sheet is.
+ * It sits a few centimetres under the sheet (never flush, so no z-fight
+ * at phone grazing angles) and writes depth like any solid floor.
+ */
+export function createEpoxyFloorBacking(): THREE.MeshPhysicalMaterial {
+  if (sharedFloorBacking) return sharedFloorBacking;
+  const picture = { value: pour() };
+  const mat = new THREE.MeshPhysicalMaterial({
+    color: 0xffffff,
+    roughness: 0.18,
+    metalness: 0,
+    clearcoat: 0.6,
+    clearcoatRoughness: 0.12,
+    envMapIntensity: 0.9,
+  });
+  mat.addEventListener('dispose', () => {
+    if (sharedFloorBacking === mat) sharedFloorBacking = undefined;
+    if (sharedPour === picture.value) {
+      sharedPour = undefined;
+      picture.value.dispose();
+    }
+  });
+  mat.customProgramCacheKey = () => 'epoxy-floor-backing';
+  mat.onBeforeCompile = (shader: any) => {
+    shader.uniforms.epoxy = picture;
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec2 vFloor;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n  vFloor = (modelMatrix * vec4(transformed, 1.0)).xz;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>\nuniform sampler2D epoxy;\nvarying vec2 vFloor;${DECODE}`)
+      .replace(
+        '#include <map_fragment>',
+        `
+  {
+    vec2 at = (vFloor + vec2(3.17, 1.93)) / ${SPAN.toFixed(2)};
+    vec3 poured = epoxyDecode(texture(epoxy, at).rgb);
+    diffuseColor.rgb *= poured * 0.62;
+  }`
+      );
+  };
+  sharedFloorBacking = mat;
+  return mat;
+}
 
 /**
  * The walls, in the museum floor's pattern: the same see-through teal epoxy
@@ -236,9 +286,15 @@ let sharedSeeThroughFloor: THREE.MeshPhysicalMaterial | undefined;
  * and stripes are sampled in house metres so the flow runs continuously
  * wall to wall instead of tiling per panel.
  *
- * The solid version is the same design fully opaque, for floors where the
- * see-through version glitched on Mike's phone (showroom, garage): no
- * transparency, so no sorting artifacts, just glossy tiger print epoxy.
+ * The solid version is the same design fully opaque, for the garage floor:
+ * no transparency, so no sorting artifacts, just glossy tiger print epoxy.
+ * The showroom went solid once because its see-through sheet glitched, but
+ * that was the sheet's construction — a transparent box flush over its
+ * backing, so its own bottom face blended through the top and the two
+ * surfaces z-fought at grazing angles. See-through floors are now single
+ * top-face planes a few centimetres over an offset backing, drawn at
+ * renderOrder 1 (after opaque, before glass and water), depthWrite off —
+ * nothing left to flicker or sort wrong.
  *
  * Floors get a stronger print than walls. The print's stripes are dark teal
  * and the pour is teal with dark teal veins, so at floor slant on a phone
@@ -359,7 +415,11 @@ function makeEpoxyTiger(solid: boolean, strongPrint: boolean): THREE.MeshPhysica
     // more through — the same balance the old alpha channel carried,
     // without an alpha channel for old drivers to premultiply into mud
     float tint = clamp(0.95 - dot(poured, vec3(0.2126, 0.7152, 0.0722)) * 1.1, 0.42, 0.92);
-    diffuseColor.a *= mix(mix(0.30, 0.68, tint), 0.97, tiger);`
+    // Floors run clearer than walls: Mike asked for the see-through look
+    // on the showroom, his room, the pool floor and the patio, and at wall
+    // strength over a backing they still read as solid. The tiger stays
+    // near-solid either way, so the print never washes out
+    diffuseColor.a *= mix(mix(${strongPrint ? '0.16, 0.46' : '0.30, 0.68'}, tint), 0.97, tiger);`
     }
   }`
       );

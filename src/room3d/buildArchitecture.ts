@@ -34,7 +34,7 @@ import { buildAdSpaces, type AdSpacesHandle } from './buildAdSpaces';
 import { buildMailbox, type MailboxHandle } from './buildMailbox';
 import { buildJewelry, type JewelryHandle } from './buildJewelry';
 import type { MirrorSpec } from './mirrors';
-import { createEpoxyTigerFloor, createEpoxyTigerWall, createMarbleFloors, createSolidTigerEpoxyFloor } from './marble';
+import { createEpoxyFloorBacking, createEpoxyTigerFloor, createEpoxyTigerWall, createMarbleFloors, createSolidTigerEpoxyFloor } from './marble';
 import { buildWallpaper } from './wallpaper';
 import { createVideoCovers } from './videoCovers';
 import { createVideoReel, type VideoReelHandle } from './videoReel';
@@ -361,9 +361,20 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   const gravelCurbLeft = shadowBox(0.1, 0.07, 2.4, concreteMidMat, 1.25, 0.025, 2.95 + DEEPER, true, true);
   group.add(gravelCurbFront, gravelCurbLeft);
 
-  // Right-side patio tiles & lawn strip (matching bottom-right of IMG_4312)
-  const rightPatio = shadowBox(3.4, 0.05, 6.2 + DEEPER, marble.white, 5.3, 0.015, -1.4 + DEEPER / 2, false, true);
-  group.add(rightPatio);
+  // Right-side patio & lawn strip (matching bottom-right of IMG_4312). The
+  // patio is the strip east of the showroom glass — it used to run under
+  // the showroom slab too, which was invisible while that floor was solid
+  // but would show through the see-through sheet now. Same see-through
+  // construction as the other floors: offset backing, single-face sheet
+  // at the old top height y = 0.04
+  const rightPatioBacking = shadowBox(1.225, 0.02, 6.2 + DEEPER, createEpoxyFloorBacking(), 6.3875, 0, -1.4 + DEEPER / 2, false, true);
+  const rightPatio = new THREE.Mesh(new THREE.PlaneGeometry(1.225, 6.2 + DEEPER), createEpoxyTigerFloor());
+  rightPatio.rotation.x = -Math.PI / 2;
+  rightPatio.position.set(6.3875, 0.04, -1.4 + DEEPER / 2);
+  rightPatio.receiveShadow = true;
+  rightPatio.renderOrder = 1;
+  rightPatio.name = 'right patio, see-through epoxy tiger';
+  group.add(rightPatioBacking, rightPatio);
   const lawnStrip = shadowBox(3.4, 0.045, 4.7, lawnMat, 5.3, 0.012, 4.1 + DEEPER, false, true);
   group.add(lawnStrip);
 
@@ -518,11 +529,30 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   // 3. GROUND FLOOR — BIGGS PRIVATE FASHION SHOWROOM
   //    (x: -0.55 .. +5.75, z: -3.72 .. +1.80)
   // =========================================================
-  // Single solid tiger-epoxy slab matching the museum floor pattern (no stacked
-  // marble.white underneath to Z-fight on mobile GPUs); top stays flush at y = 0.06
-  const showroomSheet = shadowBox(6.35, 0.06, 5.6 + DEEPER, createSolidTigerEpoxyFloor(), 2.6, 0.03, -0.95 + DEEPER / 2, false, true);
-  showroomSheet.name = 'showroom floor, solid tiger print epoxy';
-  group.add(showroomSheet);
+  // See-through tiger epoxy, like the museum floor. It glitched as a
+  // transparent box flush over its backing (its own bottom face blended
+  // through the top, and the surfaces z-fought), so now it is built the
+  // way that cannot glitch: an opaque offset-pour backing slab whose top
+  // sits at y = 0.025, one single-face see-through sheet at y = 0.06 —
+  // the same top height he has always walked on — 35mm of glassy depth
+  // between them, drawn after opaque and before the shopfront glass, and
+  // a slim dark edge round the perimeter so the slab reads as one thick
+  // piece of epoxy glass from the side
+  const showroomBacking = shadowBox(6.35, 0.025, 5.6 + DEEPER, createEpoxyFloorBacking(), 2.6, 0.0125, -0.95 + DEEPER / 2, false, true);
+  showroomBacking.name = 'showroom floor backing, offset epoxy pour';
+  const showroomSheet = new THREE.Mesh(new THREE.PlaneGeometry(6.35, 5.6 + DEEPER), createEpoxyTigerFloor());
+  showroomSheet.rotation.x = -Math.PI / 2;
+  showroomSheet.position.set(2.6, 0.06, -0.95 + DEEPER / 2);
+  showroomSheet.receiveShadow = true;
+  showroomSheet.renderOrder = 1;
+  showroomSheet.name = 'showroom floor, see-through epoxy tiger';
+  group.add(showroomBacking, showroomSheet);
+  const showroomEdge = (w: number, d: number, x: number, z: number) =>
+    group.add(shadowBox(w, 0.06, d, mullionMat, x, 0.03, z, false, true));
+  showroomEdge(6.39, 0.04, 2.6, -0.95 + DEEPER / 2 - (5.6 + DEEPER) / 2);
+  showroomEdge(6.39, 0.04, 2.6, -0.95 + DEEPER / 2 + (5.6 + DEEPER) / 2);
+  showroomEdge(0.04, 5.6 + DEEPER, 2.6 - 6.35 / 2, -0.95 + DEEPER / 2);
+  showroomEdge(0.04, 5.6 + DEEPER, 2.6 + 6.35 / 2, -0.95 + DEEPER / 2);
 
   // Back wall: Iconic Navy "Biggs" Monogram Feature Wall!
   // With the back door in it, behind the stairs
@@ -1227,18 +1257,24 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
     shadowBox(0.24, 0.86, 3.8 + LANDING_WAY.z1, interiorWallMat, -0.68, 6.175, (LANDING_WAY.z1 - 3.8) / 2),
     shadowBox(0.32, 3.05, 1.25, concreteMidMat, 5.76, 5.08, -3.15)
   );
-  // The same epoxy pour upstairs, round the stairwell
+  // The backing under Biggs's room floor: the same pour sampled a few
+  // metres over and darker (createEpoxyFloorBacking), top at y = 3.57.
+  // It used to be the plain pour flush under the sheet, pattern aligned,
+  // which cancelled the see-through out and read as solid
   around({ x0: -0.39, x1: 5.8, z0: -3.76, z1: 1.8 + DEEPER }, STAIRWELL).forEach((r) =>
-    group.add(shadowBox(r.x1 - r.x0, 0.05, r.z1 - r.z0, marble.white, (r.x0 + r.x1) / 2, 3.575, (r.z0 + r.z1) / 2, false, true))
+    group.add(shadowBox(r.x1 - r.x0, 0.04, r.z1 - r.z0, createEpoxyFloorBacking(), (r.x0 + r.x1) / 2, 3.55, (r.z0 + r.z1) / 2, false, true))
   );
   // Biggs's room floor in the wall design: see-through teal epoxy with the
-  // tiger print, sheeted over the solid pour so it has a backing and doesn't
-  // read as a hole. The walk-in closet sits on this same floor, so its floor
-  // gets the design too. Top a hair over the pour (3.603 vs 3.60) so the
-  // sheet never z-fights it; walk height, bed, ceiling mirror, action
-  // figure and closet are all untouched
+  // tiger print, one single-face sheet at y = 3.603 — the same top he has
+  // always walked on — over the offset backing 33mm below, so the depth
+  // shows and nothing z-fights. The walk-in closet sits on this same
+  // floor, so its floor gets the design too; walk height, bed, ceiling
+  // mirror, action figure and closet are all untouched
   around({ x0: -0.39, x1: 5.8, z0: -3.76, z1: 1.8 + DEEPER }, STAIRWELL).forEach((r) => {
-    const sheet = shadowBox(r.x1 - r.x0, 0.02, r.z1 - r.z0, createEpoxyTigerFloor(), (r.x0 + r.x1) / 2, 3.593, (r.z0 + r.z1) / 2, false, true);
+    const sheet = new THREE.Mesh(new THREE.PlaneGeometry(r.x1 - r.x0, r.z1 - r.z0), createEpoxyTigerFloor());
+    sheet.rotation.x = -Math.PI / 2;
+    sheet.position.set((r.x0 + r.x1) / 2, 3.603, (r.z0 + r.z1) / 2);
+    sheet.receiveShadow = true;
     sheet.name = "Biggs's room and closet floor, see-through epoxy tiger";
     sheet.renderOrder = 1;
     group.add(sheet);
