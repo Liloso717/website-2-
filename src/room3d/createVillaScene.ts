@@ -102,6 +102,13 @@ import {
   skyReadout,
   type NashvilleWeather,
 } from './nashvilleSky';
+import {
+  DEFAULT_LIGHTING_REMOTE,
+  LIGHTING_ZONES,
+  normalizeLightingRemote,
+  type LightingRemoteState,
+  type LightingZone,
+} from './lightingRemote';
 
 /**
  * Nearest interstate/ramp centreline to a vehicle-state point, with the deck
@@ -158,6 +165,8 @@ export interface VillaSceneController {
   setActivityMode: (mode: BiggsActivityMode) => void;
   setOutfit: (outfit: BiggsOutfitId) => void;
   setCutaway: (enabled: boolean) => void;
+  /** House lighting remote: lights on/off per room; on follows real Nashville sunset/sunrise */
+  setLightingRemote: (state: LightingRemoteState) => void;
   setCameraPreset: (preset: CameraPreset) => void;
   /** One of the four fixed cameras */
   setView: (view: VillaView) => void;
@@ -1766,6 +1775,98 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   let cachedMoon: ReturnType<typeof nashvilleMoon> | null = null;
   let cachedPal: ReturnType<typeof blendedPalette> | null = null;
   let cachedSunAt = 0;
+  // Lighting remote (house-only HUD), room basis: just on/off per room.
+  // Default every room on, following the real Nashville sunset/sunrise
+  // palette below; switching a room off fades only that room's lights.
+  // Levels ease toward on/off so there are no hard cuts. No new point
+  // lights (phone-light): existing lamps are mapped to their rooms, and
+  // each room gets a slim emissive fixture strip + its existing glow
+  // materials, cloned per room so shared materials don't leak across rooms.
+  let lightingRemote: LightingRemoteState = { ...DEFAULT_LIGHTING_REMOTE };
+  const lightingLevel = Object.fromEntries(
+    LIGHTING_ZONES.map(({ id }) => [id, 1]),
+  ) as Record<LightingZone, number>;
+  const houseGlowBase = new Map<THREE.PointLight, number>();
+  for (const l of houseCoreLights) {
+    if (!villa.interiorLights.includes(l)) houseGlowBase.set(l, l.intensity);
+  }
+  const zoneOf = (x: number, y: number, z: number): LightingZone => {
+    if (y > 7.05 && x > 3.3 && z > 2.4) return 'kitchenBar';
+    if (y > 7.05 && z < -1.35 && x > 1.4) return 'vip';
+    if (y > 7.05) return 'rooftop';
+    if (x >= 3.3 && x <= 5.7 && z >= 5.3 && z <= 7.7 && y > 3.4) return 'closet';
+    if (x >= -6.6 && x <= -4.2 && z >= -3.7 && z <= -1.8) return 'poolPatio';
+    if (z < -3.8) return 'poolPatio';
+    if (x < -6.7) return 'garage';
+    if (z > 7.75) return 'outside';
+    if (y > 3.4 && x < -0.45) return 'museum';
+    if (y > 3.4) return 'biggs';
+    if (x < -0.75) return 'mancave';
+    return 'showroom';
+  };
+  // Existing glow materials (warm downlights, VIP strips, tank edges…),
+  // cloned per room and faded with that room. Screens/signs keep their
+  // own light: anything with an emissive map is left alone.
+  const zoneGlow: { zone: LightingZone; mat: THREE.MeshStandardMaterial; base: number }[] = [];
+  {
+    villa.group.updateMatrixWorld(true);
+    const clones = new Map<string, THREE.MeshStandardMaterial>();
+    const pos = new THREE.Vector3();
+    villa.group.traverse((obj: any) => {
+      if (!obj.isMesh || !obj.material || Array.isArray(obj.material)) return;
+      const mat = obj.material as THREE.MeshStandardMaterial;
+      if (!mat.emissive || mat.emissiveIntensity < 0.35 || mat.emissiveMap) return;
+      if (mat.emissive.r + mat.emissive.g + mat.emissive.b < 0.05) return;
+      obj.getWorldPosition(pos);
+      const blue = mat.emissive.b > mat.emissive.r * 1.6 && pos.y > 3;
+      const zone: LightingZone = blue ? 'tank' : zoneOf(pos.x, pos.y, pos.z);
+      const key = `${zone}:${mat.uuid}`;
+      let clone: THREE.MeshStandardMaterial | undefined = clones.get(key);
+      if (!clone) {
+        clone = mat.clone() as THREE.MeshStandardMaterial;
+        clones.set(key, clone);
+        zoneGlow.push({ zone, mat: clone, base: mat.emissiveIntensity });
+      }
+      obj.material = clone;
+    });
+  }
+  // One slim fixture strip per room (shared geometry, own material), so
+  // every room visibly has lights to switch even where it shares a lamp.
+  const zoneFixtures: { zone: LightingZone; mat: THREE.MeshStandardMaterial }[] = [];
+  {
+    const stripGeo = new THREE.BoxGeometry(1.15, 0.035, 0.09);
+    const spots: Record<LightingZone, [number, number, number, number][]> = {
+      biggs: [[3.3, 6.52, -1.4, 0], [2.1, 6.52, 2.2, 0]],
+      museum: [[-2.15, 6.52, 1.5, 0]],
+      mancave: [[-2.1, 3.18, 0.6, 0]],
+      showroom: [[2.8, 3.22, 2.0, 0], [2.8, 3.22, -1.8, 0]],
+      garage: [[-9.15, 6.28, 3.2, 0]],
+      rooftop: [[3.7, 7.32, 5.55, 0], [5.78, 7.32, 0.6, Math.PI / 2]],
+      poolPatio: [[-5.4, 1.05, -2.75, 0], [0.4, 2.65, -5.6, 0]],
+      kitchenBar: [[4.62, 8.62, 5.42, 0]],
+      closet: [[4.46, 5.98, 6.56, 0]],
+      vip: [[3.2, 8.72, -3.42, 0]],
+      tank: [[-0.42, 6.48, 1.55, Math.PI / 2], [-0.42, 6.48, 6.4, Math.PI / 2]],
+      outside: [[-1.9, 2.95, 8.42, 0], [-3.1, 5.42, 7.5, 0]],
+    };
+    for (const { id } of LIGHTING_ZONES) {
+      const mat = new THREE.MeshStandardMaterial({
+        color: id === 'tank' ? 0xbfeaff : 0xfff3dc,
+        emissive: id === 'tank' ? 0x2fa8d8 : 0xffd28e,
+        emissiveIntensity: 1.6,
+        roughness: 0.35,
+      });
+      zoneFixtures.push({ zone: id, mat });
+      for (const [x, y, z, ry] of spots[id]) {
+        const strip = new THREE.Mesh(stripGeo, mat);
+        strip.position.set(x, y, z);
+        strip.rotation.y = ry;
+        strip.name = `${id} room light fixture`;
+        strip.raycast = () => {};
+        villa.group.add(strip);
+      }
+    }
+  }
   const wTarget = { cloud: 0, precip: 0, fog: 0, snow: 0, storm: 0 };
   let lightningTimer = 4 + Math.random() * 6;
   let lightningFlash = 0;
@@ -6906,6 +7007,14 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       cachedPal = blendedPalette(cachedSun, cachedMoon);
       cachedSunAt = nowMs;
     }
+    // Room levels ease toward on/off — smooth fades, no hard cuts.
+    for (const { id } of LIGHTING_ZONES) {
+      lightingLevel[id] = THREE.MathUtils.lerp(
+        lightingLevel[id],
+        lightingRemote[id] ? 1 : 0,
+        Math.min(1, dt * 3.5),
+      );
+    }
     const sun = cachedSun;
     const slot = sun.slot;
     const pal = cachedPal;
@@ -7043,17 +7152,34 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
 
     const sleepingDim = activePose === 'sleep' && waypoints.length === 0 ? 0.42 : 1.0;
     const interiorBase = [5.5, 2.8, 6.2, 3.6];
+    const interiorZone: LightingZone[] = ['biggs', 'biggs', 'showroom', 'showroom'];
     villa.interiorLights.forEach((l, i) => {
-      const targetI = (interiorBase[i] ?? 3.6) * pal.interiorBoost * (i === 0 ? sleepingDim : 1);
+      const targetI = (interiorBase[i] ?? 3.6) * pal.interiorBoost * lightingLevel[interiorZone[i] ?? 'showroom'] * (i === 0 ? sleepingDim : 1);
       l.intensity = THREE.MathUtils.lerp(l.intensity, targetI, lerpRate);
     });
     const extBase = [2.6, 2.2];
     villa.exteriorLights.forEach((l, i) => {
-      l.intensity = THREE.MathUtils.lerp(l.intensity, (extBase[i] ?? 2.2) * pal.exteriorBoost, lerpRate);
+      l.intensity = THREE.MathUtils.lerp(l.intensity, (extBase[i] ?? 2.2) * pal.exteriorBoost * lightingLevel.outside, lerpRate);
     });
     villa.emissiveWarmMaterials.forEach((m) => {
       m.emissiveIntensity = THREE.MathUtils.lerp(m.emissiveIntensity, 1.1 + pal.interiorBoost * 0.7, lerpRate);
     });
+
+    // Tank lamps follow the Tank room toggle, stronger after dark so
+    // sunset/sunrise vision stays clear. No new lights — phone-light.
+    const tankBoost = lightingLevel.tank * (0.85 + (1 - sun.daylight) * 0.65);
+    houseGlowBase.forEach((base, l) => {
+      l.intensity = THREE.MathUtils.lerp(l.intensity, base * tankBoost, lerpRate);
+    });
+    // Per-room glow materials + fixture strips fade with their room;
+    // fixtures read stronger at sunset/sunrise/night than at noon.
+    const fixtureBoost = 0.45 + (1 - sun.daylight) * 1.15;
+    for (const g of zoneGlow) {
+      g.mat.emissiveIntensity = g.base * lightingLevel[g.zone] * (0.7 + pal.interiorBoost * 0.3);
+    }
+    for (const f of zoneFixtures) {
+      f.mat.emissiveIntensity = 1.6 * fixtureBoost * lightingLevel[f.zone];
+    }
 
     const monitorPulse =
       runtimeSync.isPlayingMusic || activePose === 'work'
@@ -11734,6 +11860,10 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       villa.museum.walls.visible = showShell;
       villa.studio.walls.visible = showShell;
       if (!isSoftwareGpu) renderer.shadowMap.needsUpdate = true;
+    },
+    setLightingRemote: (state) => {
+      // Levels ease toward the new on/off in updateEnvironment.
+      lightingRemote = normalizeLightingRemote(state);
     },
     setCameraPreset: (preset) => {
       // Already at that wall, so he turns to the other half of it too (keeping active POV!)

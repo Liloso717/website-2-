@@ -75,6 +75,12 @@ import { VillaPanel } from './room/VillaPanel';
 import { VillaTopHud } from './room/VillaTopHud';
 import { VillaJoystick } from './room/VillaJoystick';
 import { VillaHudDock } from './room/VillaHudDock';
+import { LightingRemote } from './room/LightingRemote';
+import {
+  loadLightingRemote,
+  saveLightingRemote,
+  type LightingRemoteState,
+} from '../room3d/lightingRemote';
 import {
   DEFAULT_SHOP_TV_STATE,
   type ShopTvVisualState,
@@ -842,6 +848,14 @@ export function BiggsRoom3DModal({
   }, []);
   const [cameraPreset, setCameraPreset] = useState<CameraPreset>('showroom');
   const [placesOpen, setPlacesOpen] = useState(false);
+  // House lighting remote: lights on/off per room, saved on this device
+  const [lighting, setLighting] = useState<LightingRemoteState>(loadLightingRemote);
+  const [lightingOpen, setLightingOpen] = useState(false);
+  const handleLightingChange = useCallback((next: LightingRemoteState) => {
+    setLighting(next);
+    saveLightingRemote(next);
+    controllerRef.current?.setLightingRemote(next);
+  }, []);
   /** Where on screen Biggs was tapped, while his ring of choices is open */
   const [biggsMenu, setBiggsMenu] = useState<{ x: number; y: number } | null>(null);
   /** Closed without choosing: the camera goes back to where it was */
@@ -986,6 +1000,14 @@ export function BiggsRoom3DModal({
   // its sound stay in the house (ShopTvRemoteModal pauses + mutes itself)
   const awayFromHouse = Boolean(snapshot.awayFromHouse || snapshot.driving || snapshot.cityWalk);
   // Remote open = big square remote in his hand, camera in his POV; close pockets it
+  // Lighting remote stays in the house: panel closes in the car / Nashville,
+  // and the saved room choices re-apply whenever the scene (re)boots.
+  useEffect(() => {
+    if (awayFromHouse) setLightingOpen(false);
+  }, [awayFromHouse]);
+  useEffect(() => {
+    controllerRef.current?.setLightingRemote(lighting);
+  }, [lighting]);
   useEffect(() => {
     if (shopTvOpen && !awayFromHouse) controllerRef.current?.takeOutRemote();
     else controllerRef.current?.putAwayRemote();
@@ -1643,6 +1665,7 @@ export function BiggsRoom3DModal({
       return;
     }
     controllerRef.current = ctrl;
+    ctrl.setLightingRemote(loadLightingRemote());
     ctrl.setCareerEnergyRatio?.(careerEnergyRatio);
     ctrl.setCourses(coursesRef.current);
     ctrl.setTvPicture(shopTvPictureRef.current);
@@ -3166,6 +3189,17 @@ export function BiggsRoom3DModal({
                 </div>
               );
             })()}
+            {lightingOpen && !awayFromHouse && !snapshot.driving && (
+              <LightingRemote
+                state={lighting}
+                glassSurface={glassSurface}
+                pillIdle={pillIdle}
+                pillActive={pillActive}
+                onChange={handleLightingChange}
+                onClose={() => setLightingOpen(false)}
+                onTriggerHaptic={onTriggerHaptic}
+              />
+            )}
             {snapshot.driving ? (
               <Suspense fallback={null}>
                 <CarRadioDeck
@@ -3208,6 +3242,13 @@ export function BiggsRoom3DModal({
                   setPlacesOpen(false);
                   handleCameraPreset('bitcoin');
                   setBitcoinOpen(true);
+                }}
+                showLighting={!awayFromHouse}
+                lightingOpen={lightingOpen}
+                onToggleLighting={() => {
+                  onTriggerHaptic?.(6);
+                  setPlacesOpen(false);
+                  setLightingOpen((open) => !open);
                 }}
               />
             )}

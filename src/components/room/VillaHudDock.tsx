@@ -4,7 +4,7 @@
  */
 
 import React from 'react';
-import { ArrowBigUp, Building2, Compass, Eye, User, type LucideIcon } from 'lucide-react';
+import { ArrowBigUp, Building2, Compass, Eye, Lightbulb, User, type LucideIcon } from 'lucide-react';
 import type { VillaPlace, VillaView } from '../../room3d/types';
 
 interface VillaHudDockProps {
@@ -25,6 +25,10 @@ interface VillaHudDockProps {
   onTipBitcoin: () => void;
   /** Easy teleport destinations */
   onTeleport: () => void;
+  /** House lighting remote — house only, hidden in the car / Nashville */
+  showLighting: boolean;
+  lightingOpen: boolean;
+  onToggleLighting: () => void;
 }
 
 const VIEWS: { id: VillaView; label: string; title: string; icon: LucideIcon }[] = [
@@ -65,6 +69,9 @@ export const VillaHudDock = React.memo(function VillaHudDock({
   onSeeCity,
   onTipBitcoin,
   onTeleport,
+  showLighting,
+  lightingOpen,
+  onToggleLighting,
 }: VillaHudDockProps) {
   return (
     <>
@@ -140,6 +147,21 @@ export const VillaHudDock = React.memo(function VillaHudDock({
           })}
         </div>
         <span className={`w-px h-5 sm:h-6 mx-0.5 shrink-0 ${isDarkSky ? 'bg-white/15' : 'bg-slate-900/12'}`} />
+        {showLighting && (
+          <button
+            type="button"
+            aria-haspopup="dialog"
+            aria-expanded={lightingOpen}
+            title="Lights by room"
+            onClick={onToggleLighting}
+            className={`min-h-[44px] min-w-[52px] sm:min-w-[56px] px-1.5 sm:px-2 rounded-full flex flex-col items-center justify-center gap-0.5 text-[10px] sm:text-[11px] leading-none font-bold whitespace-nowrap cursor-pointer transition-colors ${
+              lightingOpen ? pillActive : pillIdle
+            }`}
+          >
+            <Lightbulb className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+            Lights
+          </button>
+        )}
         <button
           type="button"
           aria-haspopup="menu"
