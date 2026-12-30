@@ -7,7 +7,7 @@
 export type HouseMenuId =
   | 'smooth' | 'sofa' | 'ledge' | 'billboard'
   | 'bookme' | 'calendar' | 'map' | 'globe' | 'closet' | 'museum' | 'library' | 'bio' | 'pc'
-  | 'shop' | 'lookbook' | 'radio' | 'ipod' | 'cave' | 'dive' | 'donut' | 'gym' | 'pool'
+  | 'shop' | 'lookbook' | 'radio' | 'cave' | 'dive' | 'donut' | 'gym' | 'pool'
   | 'river' | 'runway' | 'daybed' | 'fire' | 'field'
   | 'newsletter' | 'bitcoin' | 'garage' | 'clock';
 
@@ -48,8 +48,7 @@ export const HOUSE_MENU: HouseMenuSection[] = [
       { id: 'shop', name: 'Showroom', note: 'Official merch on the rack' },
       { id: 'lookbook', name: 'Lookbook', note: 'Flip through the magazine' },
       { id: 'clock', name: 'Shop clock', note: 'Nashville time and live site visits' },
-      { id: 'radio', name: 'Radio', note: 'Eight stations, or his songs' },
-      { id: 'ipod', name: 'iPod', note: 'In his hand, wheel and all' },
+      { id: 'radio', name: 'Radio', note: 'Eight stations, or his 314 songs' },
       { id: 'cave', name: 'Man cave', note: 'Play Iron Meridian' },
       { id: 'dive', name: 'Giant cereal bowl', note: 'Off the high dive' },
       { id: 'garage', name: 'Garage', note: 'The camo dually, under the neon smiley' },
