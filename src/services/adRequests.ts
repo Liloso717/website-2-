@@ -6,7 +6,7 @@
 import { doc, setDoc } from 'firebase/firestore';
 import { db } from '../firebase';
 import { cleanAdLink } from './villaAds';
-import { AD_MAX_DAYS, AD_MIN_DAYS, AD_MIN_PRICE_USD } from '../config/advertise';
+import { AD_MAX_COUNT, AD_MAX_DAYS, AD_MIN_COUNT, AD_MIN_DAYS, AD_MIN_PRICE_USD, adMinTotalUsd } from '../config/advertise';
 
 export interface AdRequestInput {
   name: string;
@@ -15,6 +15,7 @@ export interface AdRequestInput {
   packageId: string;
   packageName: string;
   priceUsd: number;
+  adCount: number;
   days: number;
   startDate: string;
   startTime: string;
@@ -23,8 +24,12 @@ export interface AdRequestInput {
 
 /** Saves a paid-advertising request privately (admin-read only, see firestore.rules). */
 export async function submitAdRequest(input: AdRequestInput): Promise<string> {
-  if (!Number.isFinite(input.priceUsd) || input.priceUsd < AD_MIN_PRICE_USD) {
-    throw new Error(`Flexible pricing — $${AD_MIN_PRICE_USD.toLocaleString()} minimum, firm.`);
+  const adCount = Math.round(input.adCount);
+  if (!Number.isFinite(adCount) || adCount < AD_MIN_COUNT || adCount > AD_MAX_COUNT) {
+    throw new Error(`Pick ${AD_MIN_COUNT}–${AD_MAX_COUNT} ads.`);
+  }
+  if (!Number.isFinite(input.priceUsd) || input.priceUsd < adMinTotalUsd(adCount)) {
+    throw new Error(`Flexible pricing — $${AD_MIN_PRICE_USD.toLocaleString()} per ad minimum, firm.`);
   }
   const days = Math.round(input.days);
   if (!Number.isFinite(days) || days < AD_MIN_DAYS || days > AD_MAX_DAYS) {
@@ -37,7 +42,8 @@ export async function submitAdRequest(input: AdRequestInput): Promise<string> {
     contact: input.contact.trim().slice(0, 150),
     packageId: input.packageId.slice(0, 40),
     packageName: input.packageName.slice(0, 80),
-    priceUsd: Math.max(AD_MIN_PRICE_USD, Math.min(50000, Math.round(input.priceUsd))),
+    priceUsd: Math.max(adMinTotalUsd(adCount), Math.min(50000, Math.round(input.priceUsd))),
+    adCount,
     days,
     status: 'pending-payment',
     createdAt: new Date().toISOString().slice(0, 40),

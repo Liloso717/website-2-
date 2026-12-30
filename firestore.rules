@@ -537,15 +537,16 @@ service cloud.firestore {
 
 
     function isValidAdRequest(data) {
-      return data.keys().hasAll(['requestId', 'name', 'contact', 'packageId', 'packageName', 'priceUsd', 'days', 'status', 'createdAt']) &&
-             data.keys().hasOnly(['requestId', 'name', 'contact', 'brandLink', 'packageId', 'packageName', 'priceUsd', 'days', 'startDate', 'startTime', 'message', 'status', 'createdAt']) &&
+      return data.keys().hasAll(['requestId', 'name', 'contact', 'packageId', 'packageName', 'priceUsd', 'adCount', 'days', 'status', 'createdAt']) &&
+             data.keys().hasOnly(['requestId', 'name', 'contact', 'brandLink', 'packageId', 'packageName', 'priceUsd', 'adCount', 'days', 'startDate', 'startTime', 'message', 'status', 'createdAt']) &&
              isValidId(data.requestId) &&
              data.name is string && data.name.size() > 0 && data.name.size() <= 100 &&
              data.contact is string && data.contact.size() > 3 && data.contact.size() <= 150 &&
              (!('brandLink' in data) || (data.brandLink is string && data.brandLink.size() <= 240)) &&
              data.packageId is string && data.packageId.size() > 0 && data.packageId.size() <= 40 &&
              data.packageName is string && data.packageName.size() > 0 && data.packageName.size() <= 80 &&
-             data.priceUsd is number && data.priceUsd >= 1500 && data.priceUsd <= 50000 &&
+             data.adCount is number && data.adCount >= 1 && data.adCount <= 10 &&
+             data.priceUsd is number && data.priceUsd >= 1500 * data.adCount && data.priceUsd <= 50000 &&
              data.days is number && data.days >= 1 && data.days <= 90 &&
              (!('startDate' in data) || (data.startDate is string && data.startDate.size() == 10)) &&
              (!('startTime' in data) || (data.startTime is string && data.startTime.size() == 5)) &&

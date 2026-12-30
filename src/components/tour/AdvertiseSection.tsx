@@ -5,7 +5,7 @@
 
 import { useState } from 'react';
 import { DollarSign, Megaphone } from 'lucide-react';
-import { AD_DEFAULT_DAYS, AD_MAX_DAYS, AD_MIN_DAYS, AD_MIN_PRICE_USD, AD_PACKAGES, adCashAppLink, type AdPackage } from '../../config/advertise';
+import { AD_DEFAULT_COUNT, AD_DEFAULT_DAYS, AD_MAX_COUNT, AD_MAX_DAYS, AD_MIN_COUNT, AD_MIN_DAYS, AD_MIN_PRICE_USD, AD_PACKAGES, adCashAppLink, adMinTotalUsd, type AdPackage } from '../../config/advertise';
 import { submitAdRequest } from '../../services/adRequests';
 import { playIpodSound } from '../../utils/ipodSounds';
 import { CrinkledNotebookScrap } from './PaperDecor';
@@ -18,6 +18,7 @@ export function AdvertiseSection() {
   const [brandLink, setBrandLink] = useState('');
   const [message, setMessage] = useState('');
   const [amount, setAmount] = useState(String(AD_MIN_PRICE_USD));
+  const [adCount, setAdCount] = useState(String(AD_DEFAULT_COUNT));
   const [days, setDays] = useState(String(AD_DEFAULT_DAYS));
   const [startDate, setStartDate] = useState('');
   const [startTime, setStartTime] = useState('');
@@ -25,11 +26,14 @@ export function AdvertiseSection() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const adsCount = Math.round(Number(adCount));
+  const adsValid = Number.isFinite(adsCount) && adsCount >= AD_MIN_COUNT && adsCount <= AD_MAX_COUNT;
+  const minTotalUsd = adMinTotalUsd(adsValid ? adsCount : AD_DEFAULT_COUNT);
   const amountUsd = Math.round(Number(amount));
-  const amountValid = Number.isFinite(amountUsd) && amountUsd >= AD_MIN_PRICE_USD;
+  const amountValid = Number.isFinite(amountUsd) && adsValid && amountUsd >= minTotalUsd;
   const daysCount = Math.round(Number(days));
   const daysValid = Number.isFinite(daysCount) && daysCount >= AD_MIN_DAYS && daysCount <= AD_MAX_DAYS;
-  const valid = name.trim().length > 0 && contact.trim().length > 3 && brandLink.trim().length > 3 && amountValid && daysValid;
+  const valid = name.trim().length > 0 && contact.trim().length > 3 && brandLink.trim().length > 3 && amountValid && adsValid && daysValid;
 
   const submit = async () => {
     if (!valid || busy) return;
@@ -38,7 +42,7 @@ export function AdvertiseSection() {
     try {
       const id = await submitAdRequest({
         name, contact, brandLink,
-        packageId: pkg.id, packageName: pkg.name, priceUsd: amountUsd, days: daysCount, startDate, startTime, message,
+        packageId: pkg.id, packageName: pkg.name, priceUsd: amountUsd, adCount: adsCount, days: daysCount, startDate, startTime, message,
       });
       playIpodSound('confirm');
       setRef(id);
@@ -51,7 +55,7 @@ export function AdvertiseSection() {
 
   const pay = () => {
     if (!ref || busy) return;
-    window.open(adCashAppLink(amountUsd), '_blank', 'noopener,noreferrer');
+    window.open(adCashAppLink(amountUsd, adsCount), '_blank', 'noopener,noreferrer');
     return;
   };
 
@@ -68,7 +72,7 @@ export function AdvertiseSection() {
           Pay to put your music or brand on the website
         </h4>
         <p className="text-xs text-[#57534E] mt-1">
-          Flexible pricing, days &amp; time — $1,500 minimum, firm. Pick a spot, name your price and how long, drop your link, pay — Biggs puts you up in the house.
+          From $1,500 per ad · flexible pricing, days &amp; time — $1,500 per ad minimum, firm. Pick a spot, name your price and how long, drop your link, pay — Biggs puts you up in the house.
         </p>
       </div>
 
@@ -86,7 +90,7 @@ export function AdvertiseSection() {
           >
             <div className="flex items-baseline justify-between gap-2">
               <span className="text-sm font-extrabold">{p.name}</span>
-              <span className="text-sm font-black tabular-nums">From ${p.minPriceUsd.toLocaleString()}<span className="text-[11px] font-semibold opacity-70"> · flexible days</span></span>
+              <span className="text-sm font-black tabular-nums">From ${p.minPriceUsd.toLocaleString()} per ad<span className="text-[11px] font-semibold opacity-70"> · flexible days</span></span>
             </div>
             <div className={`text-[11px] font-semibold mt-0.5 ${pkg.id === p.id ? 'text-teal-200' : 'text-[#78716C]'}`}>{p.placement}</div>
             <div className={`text-xs mt-1 ${pkg.id === p.id ? 'text-white/85' : 'text-[#57534E]'}`}>{p.detail}</div>
@@ -97,7 +101,7 @@ export function AdvertiseSection() {
       {ref ? (
         <div className="space-y-2.5">
           <div className="text-xs font-semibold text-[#57534E]">
-            Request in (Ref {ref}) — {daysCount} {daysCount === 1 ? 'day' : 'days'}{startDate ? ` from ${startDate}` : ''}{startTime ? ` at ${startTime}` : ''}. Pay ${amountUsd.toLocaleString()} on Cash App to lock your {pkg.name} spot:
+            Request in (Ref {ref}) — {adsCount} {adsCount === 1 ? 'ad' : 'ads'}, {daysCount} {daysCount === 1 ? 'day' : 'days'}{startDate ? ` from ${startDate}` : ''}{startTime ? ` at ${startTime}` : ''}. Pay ${amountUsd.toLocaleString()} on Cash App to lock your {pkg.name} spot:
           </div>
           <button
             type="button"
@@ -116,13 +120,22 @@ export function AdvertiseSection() {
             <input required maxLength={150} value={contact} onChange={(e) => setContact(e.target.value)} placeholder="Email or phone *" aria-label="Contact email or phone" className={inputCls} />
           </div>
           <input required maxLength={240} value={brandLink} onChange={(e) => setBrandLink(e.target.value)} placeholder="Link to your music / brand *" aria-label="Link to your music or brand" className={inputCls} />
-          <label className="block">
-            <span className="text-xs font-bold text-[#141311]">Your price (USD) — flexible, $1,500 minimum, firm</span>
-            <input required type="number" inputMode="numeric" min={AD_MIN_PRICE_USD} step={50} value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="1500" aria-label="Your price in US dollars, 1500 minimum" className={`${inputCls} mt-1`} />
-            {!amountValid && amount !== '' && (
-              <span className="text-xs font-semibold text-rose-800">Minimum is $1,500 firm — nothing under that.</span>
-            )}
-          </label>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <label className="block">
+              <span className="text-xs font-bold text-[#141311]">How many ads? ({AD_MIN_COUNT}–{AD_MAX_COUNT})</span>
+              <input required type="number" inputMode="numeric" min={AD_MIN_COUNT} max={AD_MAX_COUNT} step={1} value={adCount} onChange={(e) => setAdCount(e.target.value)} placeholder="1" aria-label="How many ads" className={`${inputCls} mt-1`} />
+              {!adsValid && adCount !== '' && (
+                <span className="text-xs font-semibold text-rose-800">Pick {AD_MIN_COUNT}–{AD_MAX_COUNT} ads.</span>
+              )}
+            </label>
+            <label className="block">
+              <span className="text-xs font-bold text-[#141311]">Your total price (USD) — flexible, $1,500 per ad minimum, firm</span>
+              <input required type="number" inputMode="numeric" min={minTotalUsd} step={50} value={amount} onChange={(e) => setAmount(e.target.value)} placeholder={String(minTotalUsd)} aria-label="Your total price in US dollars, 1500 per ad minimum" className={`${inputCls} mt-1`} />
+              {!amountValid && amount !== '' && (
+                <span className="text-xs font-semibold text-rose-800">Minimum is ${minTotalUsd.toLocaleString()} firm — $1,500 per ad, nothing under that.</span>
+              )}
+            </label>
+          </div>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
             <label className="block">
               <span className="text-xs font-bold text-[#141311]">How many days? ({AD_MIN_DAYS}–{AD_MAX_DAYS})</span>
@@ -148,7 +161,7 @@ export function AdvertiseSection() {
             className="w-full min-h-[48px] rounded-2xl bg-[#141311] hover:bg-black disabled:opacity-50 text-white text-sm font-black cursor-pointer inline-flex items-center justify-center gap-1.5"
           >
             <Megaphone className="w-4 h-4" />
-            {busy ? 'Sending...' : `Advertise · ${pkg.name} · $${amountValid ? amountUsd.toLocaleString() : '1,500'}+`}
+            {busy ? 'Sending...' : `Advertise · ${pkg.name} · ${adsValid ? adsCount : 1} ${adsCount === 1 ? 'ad' : 'ads'} · $${amountValid ? amountUsd.toLocaleString() : minTotalUsd.toLocaleString()}+`}
           </button>
         </div>
       )}
