@@ -8,8 +8,8 @@ import { Joiner, leaves, place, seeded, tint, type Tint } from '../squads/shapes
 import { buildHydrationBar } from './buildHydrationBar';
 import { buildAquarium } from './buildAquarium';
 import { buildRoofPond } from './buildRoofPond';
-import { ROOF, LEDGE, ROOF_POND, BAR_GLASS, around } from './houseSize';
-import { createEpoxyTigerFloor, createEpoxyTigerWall, createMarbleFloors } from './marble';
+import { ROOF, LEDGE } from './houseSize';
+import { createEpoxyTigerRoofFloor } from './marble';
 import { buildCoatedLogo } from './buildStorefrontSign';
 import { softBox } from './softBox';
 
@@ -22,7 +22,7 @@ export interface RoofDeckHandle {
   sofa: THREE.Object3D;
   /** The hydration bar, for tapping */
   bar: THREE.Object3D;
-  /** The walk-on glass floor window in the deck (no tank up here) */
+  /** The whole see-through rooftop floor (no tank up here; tank is at the stairs) */
   pond: THREE.Group;
   /** The one staircase fish tank, built into the wall and floor */
   aquarium: THREE.Group;
@@ -46,56 +46,12 @@ export function buildRoofDeck(): RoofDeckHandle {
   const orange = tint(0xe2622a);
   const Y = ROOF.y;
   const { x0, x1, z0, z1 } = ROOF.deck;
-  const midX = (x0 + x1) / 2;
 
-  // One seamless sheet of Mike's teal epoxy, and a black edge. No boards.
-  // Laid in four pieces round the glass floor window; the pour is mapped in house
-  // metres, so the joins don't show.
-  // Cut round the glass floor window and round the bar's see-through floor
-  const pieces: [number, number, number, number][] = around(ROOF.deck, ROOF_POND)
-    .flatMap((r) => around(r, BAR_GLASS))
-    .map((r) => [r.x0, r.x1, r.z0, r.z1]);
-  const plain = createMarbleFloors().white;
-  const printed = createEpoxyTigerWall();
-  pieces.forEach(([ax, bx, az, bz]) => {
-    const under = new THREE.Mesh(new THREE.BoxGeometry(bx - ax, 0.05, bz - az), plain);
-    under.name = 'rooftop deck, teal epoxy';
-    under.position.set((ax + bx) / 2, Y - 0.025, (az + bz) / 2);
-    under.receiveShadow = true;
-    // The wall pattern over it, matching its ceiling, flush at the walk height
-    const over = new THREE.Mesh(new THREE.BoxGeometry(bx - ax, 0.02, bz - az), printed);
-    over.name = 'rooftop floor, see-through epoxy tiger';
-    over.position.set((ax + bx) / 2, Y - 0.01, (az + bz) / 2);
-    over.receiveShadow = true;
-    over.renderOrder = 1;
-    top.add(under, over);
-  });
+  // The WHOLE floor see-through, frameless, no black borders: one sheet
+  // pair over the entire deck (buildRoofPond), pattern consistent with the
+  // house floors, clearer so Biggs's room and the tank show through.
   const pond = buildRoofPond();
   top.add(pond);
-  // The bar floor: one see-through sheet in the house floor pattern — the
-  // same teal epoxy tiger, poured in house metres, so it runs unbroken
-  // into the deck round it. Single faces top and bottom (never a
-  // transparent box, which flickers), top flush at the walk height, over
-  // a real cut in the roof slab: Biggs's room shows straight through it.
-  const G = BAR_GLASS;
-  const barFloorMat = createEpoxyTigerFloor();
-  const barTop = new THREE.Mesh(new THREE.PlaneGeometry(G.x1 - G.x0, G.z1 - G.z0), barFloorMat);
-  barTop.rotation.x = -Math.PI / 2;
-  barTop.position.set((G.x0 + G.x1) / 2, Y, (G.z0 + G.z1) / 2);
-  barTop.name = 'rooftop bar floor, see-through epoxy tiger over Biggs room';
-  barTop.receiveShadow = true;
-  barTop.renderOrder = 1;
-  const barUnder = new THREE.Mesh(new THREE.PlaneGeometry(G.x1 - G.x0, G.z1 - G.z0), barFloorMat);
-  barUnder.rotation.x = Math.PI / 2;
-  barUnder.position.set((G.x0 + G.x1) / 2, Y - 0.05, (G.z0 + G.z1) / 2);
-  barUnder.name = "Biggs's room ceiling at the bar, see-through epoxy tiger";
-  barUnder.renderOrder = 1;
-  top.add(barTop, barUnder);
-  // Slim dark edge round the cut, like the deck's own edge
-  [G.z0, G.z1].forEach((z) => box(solid, G.x1 - G.x0 + 0.06, 0.07, 0.06, (G.x0 + G.x1) / 2, Y - 0.03, z, ink, 0));
-  [G.x0, G.x1].forEach((x) => box(solid, 0.06, 0.07, G.z1 - G.z0, x, Y - 0.03, (G.z0 + G.z1) / 2, ink, 0));
-  [z0, z1].forEach((z) => box(solid, x1 - x0 + 0.1, 0.07, 0.06, midX, Y - 0.03, z, ink, 0));
-  [x0, x1].forEach((x) => box(solid, 0.06, 0.07, z1 - z0, x, Y - 0.03, (z0 + z1) / 2, ink, 0));
   // A path from the hatch
   for (let x = ROOF.hatch.x1 + 0.1; x < x0; x += 0.42) box(solid, 0.36, 0.04, 0.9, x + 0.18, Y - 0.03, ROOF.steps.head, tint(0xd9d3c7, 0.94 + rand() * 0.08), 0.01);
 
@@ -205,14 +161,21 @@ export function buildRoofDeck(): RoofDeckHandle {
   box(solid, CEIL.x1 - CEIL.x0 + 0.08, 0.07, 0.07, ceilCx, CEIL.y - 0.05, CEIL.z1, ink, 0.01);
   box(solid, 0.07, 0.07, CEIL.z1 - CEIL.z0, CEIL.x0, CEIL.y - 0.05, ceilCz, ink, 0.01);
   box(solid, 0.07, 0.07, CEIL.z1 - CEIL.z0, CEIL.x1, CEIL.y - 0.05, ceilCz, ink, 0.01);
-  const ceiling = new THREE.Mesh(
-    new THREE.BoxGeometry(CEIL.x1 - CEIL.x0, 0.04, CEIL.z1 - CEIL.z0),
-    createEpoxyTigerWall()
-  );
-  ceiling.name = 'rooftop ceiling, see-through epoxy tiger';
-  ceiling.position.set(ceilCx, CEIL.y, ceilCz);
-  ceiling.renderOrder = 4;
-  top.add(ceiling);
+  // Single-face plane pair, never a transparent box (far face blends
+  // through near); clearer roof variant so looking down through ceiling
+  // + floor stays clear
+  const ceilMat = createEpoxyTigerRoofFloor();
+  const ceilOver = new THREE.Mesh(new THREE.PlaneGeometry(CEIL.x1 - CEIL.x0, CEIL.z1 - CEIL.z0), ceilMat);
+  ceilOver.rotation.x = -Math.PI / 2;
+  ceilOver.position.set(ceilCx, CEIL.y + 0.02, ceilCz);
+  ceilOver.name = 'rooftop ceiling, see-through epoxy tiger';
+  ceilOver.renderOrder = 4;
+  const ceilUnder = new THREE.Mesh(new THREE.PlaneGeometry(CEIL.x1 - CEIL.x0, CEIL.z1 - CEIL.z0), ceilMat);
+  ceilUnder.rotation.x = Math.PI / 2;
+  ceilUnder.position.set(ceilCx, CEIL.y - 0.02, ceilCz);
+  ceilUnder.name = 'rooftop ceiling underside, see-through epoxy tiger';
+  ceilUnder.renderOrder = 4;
+  top.add(ceilOver, ceilUnder);
   // The W Club Biggs logo coated into the ceiling, reading from the deck
   // below and from above, sealed under the epoxy like the museum floor
   const logoUnder = buildCoatedLogo(2.5);

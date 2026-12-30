@@ -43,7 +43,6 @@ import portraitUrl from '../assets/images/villa_photo_portrait.webp';
 import sessionUrl from '../assets/images/villa_photo_session.webp';
 import turntableUrl from '../assets/images/villa_photo_turntable.webp';
 import { SIDE_PICTURES_Z } from './galleryLight';
-import type { CameraPreset } from './types';
 
 export interface MuseumPhotoSpec {
   item: string;

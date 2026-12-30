@@ -26,7 +26,7 @@ export function DataSaverToggle({
   if (!visible) return null;
   return (
     <div
-      className="fixed top-[54px] right-4 sm:right-6 z-10 pointer-events-none transition-all duration-200"
+      className="fixed top-[66px] right-4 sm:right-6 z-10 pointer-events-none transition-all duration-200"
       style={{
         opacity: mobileMenuOpen ? 0 : heroScrollOpacity,
         transform: `translateY(${(1 - heroScrollOpacity) * -16}px)`,
@@ -36,7 +36,7 @@ export function DataSaverToggle({
       <button
         type="button"
         onClick={onToggle}
-        className="h-7 px-2.5 rounded-full bg-white/10 hover:bg-white/18 border border-white/15 text-[12px] font-mono text-white/80 inline-flex items-center gap-1 cursor-pointer whitespace-nowrap transition-colors"
+        className="min-h-[44px] px-3 rounded-full bg-white/10 hover:bg-white/18 border border-white/15 text-[12px] font-mono text-white/80 inline-flex items-center gap-1 cursor-pointer whitespace-nowrap transition-colors"
         title="Switch between Static Poster (Data Saver) and 360° Video"
       >
         <Wifi className="w-3 h-3" strokeWidth={2.2} />
@@ -87,7 +87,7 @@ export function HeroZoomPill({
           }}
           aria-label="Zoom in on 1080p hero specs"
           title="Zoom in on 1080p Specs (or double-tap / pinch)"
-          className="crystal-mini-bar h-7 px-2 rounded-full text-[12px] font-bold tracking-tight text-slate-800 inline-flex items-center gap-1 whitespace-nowrap cursor-pointer hover:scale-[1.04] active:scale-[0.96] transition-transform"
+          className="crystal-mini-bar min-h-[44px] px-3 rounded-full text-[12px] font-bold tracking-tight text-slate-800 inline-flex items-center gap-1 whitespace-nowrap cursor-pointer hover:scale-[1.04] active:scale-[0.96] transition-transform"
         >
           <ScanSearch className="w-3 h-3 text-[#E8531E] shrink-0" strokeWidth={2.3} />
           <span>Specs</span>
@@ -103,7 +103,7 @@ export function HeroZoomPill({
             disabled={heroZoom <= 1.01}
             aria-label="Zoom out hero view"
             title="Zoom Out"
-            className="w-6 h-6 rounded-full inline-flex items-center justify-center text-slate-700 hover:bg-white/80 disabled:opacity-35 disabled:cursor-not-allowed transition-colors cursor-pointer shrink-0"
+            className="w-11 h-11 rounded-full inline-flex items-center justify-center text-slate-700 hover:bg-white/80 disabled:opacity-35 disabled:cursor-not-allowed transition-colors cursor-pointer shrink-0"
           >
             <ZoomOut className="w-3 h-3" strokeWidth={2.3} />
           </button>
@@ -116,7 +116,7 @@ export function HeroZoomPill({
             }}
             aria-label="Reset hero zoom"
             title="Tap to reset to 1.0× (drag to pan)"
-            className="crystal-btn-orange text-white h-6 px-2 rounded-full text-[12px] font-bold tracking-tight inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
+            className="crystal-btn-orange text-white min-h-[44px] px-3 rounded-full text-[12px] font-bold tracking-tight inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
           >
             <span>{heroZoom.toFixed(1)}×</span>
           </button>
@@ -130,7 +130,7 @@ export function HeroZoomPill({
             disabled={heroZoom >= 3.45}
             aria-label="Zoom in hero view"
             title="Zoom In (up to 3.5×)"
-            className="w-6 h-6 rounded-full inline-flex items-center justify-center text-slate-700 hover:bg-white/80 disabled:opacity-35 disabled:cursor-not-allowed transition-colors cursor-pointer shrink-0"
+            className="w-11 h-11 rounded-full inline-flex items-center justify-center text-slate-700 hover:bg-white/80 disabled:opacity-35 disabled:cursor-not-allowed transition-colors cursor-pointer shrink-0"
           >
             <ZoomIn className="w-3 h-3" strokeWidth={2.3} />
           </button>
@@ -144,7 +144,7 @@ export function HeroZoomPill({
             }}
             aria-label="Reset hero zoom to 1x"
             title="Reset Zoom"
-            className="w-6 h-6 rounded-full inline-flex items-center justify-center text-slate-600 hover:text-slate-900 hover:bg-white/80 transition-colors cursor-pointer shrink-0"
+            className="w-11 h-11 rounded-full inline-flex items-center justify-center text-slate-600 hover:text-slate-900 hover:bg-white/80 transition-colors cursor-pointer shrink-0"
           >
             <RotateCcw className="w-3 h-3" strokeWidth={2.3} />
           </button>

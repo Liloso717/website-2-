@@ -97,7 +97,6 @@ export function ContactModal({
   setPendingBooking,
   onSignInCalendar,
   onCopyEmail,
-  onCopyPhone,
   onNavigateModal,
   onShareSite,
   bioAnalyticsSlot,

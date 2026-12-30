@@ -7,7 +7,6 @@ import React, { useEffect, useState } from 'react';
 import { Check, Lightbulb, Send, Sparkles, X } from 'lucide-react';
 import { ListenerProfile, SuggestionCategory } from '../types';
 import { createCommunitySuggestion } from '../services/community';
-import { ToyIconPlate } from './ToyIconPlate';
 
 interface FeedbackFloatingDialogProps {
   listenerProfile: ListenerProfile | null;

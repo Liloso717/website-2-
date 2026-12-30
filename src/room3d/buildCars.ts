@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import { buildCarInterior } from './buildCarInterior';
 import { buildDually } from './buildDually';
-import { DEEPER, TRUCK } from './houseSize';
 import { standIn } from './detailedRooms';
 import { softBox } from './softBox';
 

@@ -90,6 +90,8 @@ export function detailedRooms({ parent, standIns, shared, onReady, driveCars }: 
     asked: false,
     want: false,
     detailed: false,
+    // When this area last stopped being wanted (mobile unload grace, below)
+    hiddenSince: 0,
     scene: null as THREE.Object3D | null,
     simple: standIns.flatMap(({ root, pieces }) => {
       const mine = pieces.get(area);
@@ -173,8 +175,12 @@ export function detailedRooms({ parent, standIns, shared, onReady, driveCars }: 
     });
   };
 
-  const swap = (entry: (typeof areas)[number], detailed: boolean) => {
-    if (!entry.scene || entry.detailed === detailed) return;
+  const swap = (entry: (typeof areas)[number], detailed: boolean, force = false) => {
+    // `force` on first load: entry.detailed starts false, so a file that
+    // lands while its area is not wanted would otherwise never apply the
+    // swap — for the outside file that left the lifted detailed cars
+    // drawing ON TOP of their simple shapes (double car pop-in).
+    if (!entry.scene || (entry.detailed === detailed && !force)) return;
     entry.detailed = detailed;
     entry.scene.visible = detailed;
     entry.simple.forEach(({ root, joined, loose }) => {
@@ -197,11 +203,14 @@ export function detailedRooms({ parent, standIns, shared, onReady, driveCars }: 
     createGltfLoader().load(
       FILES[entry.area],
       (gltf) => {
-        if (disposed || (isMobile && !entry.want && entry.area !== 'outside')) {
+        if (disposed) {
           drop(gltf.scene);
           entry.asked = false;
           return;
         }
+        // Arriving after the camera already moved on is fine: it stays hidden
+        // under the unload grace below instead of being dropped and re-parsed
+        // (0.6–1.3MB of GLB plus its textures) on the way back.
         // The detailed cars come out of the outside file first, while its finishes still
         // have their packed names, and are dressed below like everything else in it.
         const lifted =
@@ -251,7 +260,8 @@ export function detailedRooms({ parent, standIns, shared, onReady, driveCars }: 
           o.matrixAutoUpdate = false;
         });
         entry.scene = gltf.scene;
-        swap(entry, entry.want);
+        if (!entry.want) entry.hiddenSince = performance.now();
+        swap(entry, entry.want, true);
         onReady([...materials]);
       },
       undefined,
@@ -261,21 +271,47 @@ export function detailedRooms({ parent, standIns, shared, onReady, driveCars }: 
     );
   };
 
+  // The detailed cars live in the outside file and are on show from the
+  // first frame (driveway, garage, chase view), so start that fetch now,
+  // while the scene is still being built, instead of on the first
+  // rendered frame's show() — every head start is less time the simple
+  // stand-in cars are seen before the detailed ones swap in. The simple
+  // cars stay until the file lands (never an empty driveway, and the
+  // load-error path leaves them in place).
+  if (driveCars?.length) {
+    const outside = areas.find((entry) => entry.area === 'outside');
+    if (outside && !outside.asked) fetchArea(outside);
+  }
+
   return {
-    show: (near) =>
+    show: (near) => {
+      const now = performance.now();
       areas.forEach((entry) => {
         const want = Boolean(near[entry.area]);
         entry.want = want;
+        if (want) entry.hiddenSince = 0;
+        else if (!entry.hiddenSince) entry.hiddenSince = now;
         if (want && !entry.asked) fetchArea(entry);
         swap(entry, want);
-        // On mobile, unload hidden indoor GLBs (closing their ImageBitmaps) so all 5 Blender scenes never stack in RAM.
-        // Keep `outside` resident once loaded because lifted drivable cars share its materials.
-        if (isMobile && !want && entry.scene && entry.area !== 'outside') {
-          drop(entry.scene);
-          entry.scene = null;
-          entry.asked = false;
-        }
-      }),
+      });
+      if (!isMobile) return;
+      // On mobile, unload hidden indoor GLBs (closing their ImageBitmaps) so all 5 Blender scenes
+      // never stack in RAM. Keep `outside` resident once loaded because lifted drivable cars share
+      // its materials. But dropping the instant an area leaves view meant stepping across the
+      // studio/museum boundary — or driving to Nashville and back — re-fetched and re-parsed
+      // 0.6–3.4MB of GLB every time. So a hidden area gets a 20s grace, and at most one hidden
+      // area stays resident (the most recently seen); the rest unload as before.
+      const hidden = areas
+        .filter((entry) => !entry.want && entry.scene && entry.area !== 'outside')
+        .sort((a, b) => b.hiddenSince - a.hiddenSince);
+      hidden.forEach((entry, i) => {
+        if (i === 0 && now - entry.hiddenSince < 20000) return;
+        drop(entry.scene!);
+        entry.scene = null;
+        entry.asked = false;
+        entry.detailed = false;
+      });
+    },
     sway: (elapsed, amount) => {
       wind.time.value = elapsed;
       wind.amount.value = amount;

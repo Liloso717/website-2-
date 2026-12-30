@@ -142,6 +142,49 @@ function FirstScreenHeroShell() {
 }
 
 function DeferredAppRoot() {
+  // The App chunk drags Firebase (577KB), motion and the community services
+  // in with it — over 1.2MB of JS that used to start downloading and parsing
+  // in the same breath as the 72KB hero picture, competing with first paint
+  // on a phone hotspot. The hero shell above is the first screen, so let it
+  // paint and load first: start the App on window load, on first touch/key,
+  // or after 1.2s at the latest, whichever comes first. A shared/deep link
+  // (track, modal, profile in the URL) skips the wait entirely.
+  const [shouldMount, setShouldMount] = useState(
+    () =>
+      typeof window !== 'undefined' &&
+      (window.location.search.length > 1 || window.location.hash.length > 1)
+  );
+
+  useEffect(() => {
+    if (shouldMount) return;
+    let done = false;
+    const start = () => {
+      if (done) return;
+      done = true;
+      setShouldMount(true);
+    };
+    const cap = window.setTimeout(start, 1200);
+    if (document.readyState === 'complete') {
+      // Already loaded: one frame so the hero shell is on screen first
+      const raf = window.requestAnimationFrame(start);
+      return () => {
+        window.clearTimeout(cap);
+        window.cancelAnimationFrame(raf);
+      };
+    }
+    window.addEventListener('load', start, { once: true });
+    window.addEventListener('pointerdown', start, { once: true, passive: true });
+    window.addEventListener('keydown', start, { once: true });
+    return () => {
+      window.clearTimeout(cap);
+      window.removeEventListener('load', start);
+      window.removeEventListener('pointerdown', start);
+      window.removeEventListener('keydown', start);
+    };
+  }, [shouldMount]);
+
+  if (!shouldMount) return <FirstScreenHeroShell />;
+
   return (
     <Suspense fallback={<FirstScreenHeroShell />}>
       <LazyApp />

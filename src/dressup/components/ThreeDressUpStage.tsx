@@ -169,7 +169,6 @@ const CAMERA_LOOK_Y = 1.48;
 const _box = new THREE.Box3();
 const _size = new THREE.Vector3();
 const _center = new THREE.Vector3();
-const _tmpColor = new THREE.Color();
 
 let _cachedSoftwareWebGL: boolean | null = null;
 

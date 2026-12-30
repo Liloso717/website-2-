@@ -12,7 +12,7 @@ import {
   runTransaction,
   setDoc,
 } from 'firebase/firestore';
-import { db, handleFirestoreError, OperationType } from '../firebase';
+import { db, ensureGuestAuth, handleFirestoreError, OperationType } from '../firebase';
 import { UPCOMING_TOUR_DATES } from '../data/tourSchedule';
 import type { EventTicketRequest } from '../types';
 
@@ -169,6 +169,8 @@ export async function reserveEventTicketsWithCounter(
   payload: EventTicketRequest,
   defaultCapacity: number
 ): Promise<string> {
+  const uid = await ensureGuestAuth();
+  if (!uid) throw new Error('Sign-in unavailable — ticket reserve needs an account.');
   const eventId = payload.tourId.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 48);
   if (!eventId) {
     throw new Error('Invalid event ID.');

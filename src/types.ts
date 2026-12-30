@@ -350,6 +350,8 @@ export interface CreatorGroupChat {
   creatorAvatarTone: ToyTone;
   ownerUid?: string;
   memberHandles: string[];
+  /** Uid-bound members; private rooms are readable only by these + owner. */
+  memberUids?: string[];
   memberCount: number;
   inviteCode?: string;
   lastMessagePreview?: string;
@@ -910,6 +912,8 @@ export interface BookingAvailabilitySlot {
   requestCount: number;
   cityLabel?: string;
   publicNote?: string;
+  /** Booking doc that last moved this date to pending (rules proof). */
+  lastBookingId?: string;
   updatedAt: string;
 }
 

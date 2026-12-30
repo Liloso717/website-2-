@@ -14,7 +14,7 @@ import {
   Tag,
 } from 'lucide-react';
 import { motion } from 'motion/react';
-import { SuitColorway, WardrobeItem } from '../types/wardrobe';
+import { SuitColorway } from '../types/wardrobe';
 import { getItemPartnerListing } from '../data/wardrobe';
 import { ItemArtwork } from './ItemArtwork';
 import { SizeMeasurementsCard } from './SizeMeasurementsCard';

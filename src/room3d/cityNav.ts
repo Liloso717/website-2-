@@ -167,6 +167,8 @@ export interface NavSegmentLabel {
 export interface NavProgress {
   /** Metres still to drive along the route */
   remaining: number;
+  /** Metres along the route the car is matched to; pass back as prevTravelled next tick */
+  travelled: number;
   /** Metres from the car to the nearest point on the route */
   offRoute: number;
   /** The next instruction, e.g. "Turn left on Church Street" */
@@ -875,33 +877,43 @@ function planRouteInternal(
 
 const fmtDist = (m: number) => (m >= 950 ? `${(m / 1609).toFixed(1)} mi` : `${Math.max(10, Math.round(m / 10) * 10)} m`);
 
-/** Where the car is along its route, and what to tell the driver next */
-export function routeProgress(route: NavRoute, fromState: { x: number; z: number; y: number }): NavProgress {
+/**
+ * Where the car is along its route, and what to tell the driver next.
+ * `prevTravelled` is last tick's matched distance on THIS route: matching
+ * prefers the leg the car was already on, so a parallel return leg, the
+ * other carriageway or a route that crosses itself cannot snap progress
+ * hundreds of metres ahead (remaining/instruction jumping) just because
+ * that later leg is a few metres closer. Omit it for a fresh/rerouted
+ * route, where the earliest leg wins near-ties for the same reason.
+ */
+export function routeProgress(
+  route: NavRoute,
+  fromState: { x: number; z: number; y: number },
+  prevTravelled?: number
+): NavProgress {
   const at: Spot = fromState.y < -10 ? toCity(fromState.x, fromState.z) : [9.28, 24];
   const pts = route.points;
-  let bestSeg = 0;
-  let bestT = 0;
-  let bestD = Infinity;
+  interface Candidate {
+    seg: number;
+    t: number;
+    d: number;
+    travelled: number;
+  }
+  const candidates: Candidate[] = [];
   let travelled = 0;
-  let travelledAtBest = 0;
   for (let i = 1; i < pts.length; i += 1) {
     const a = pts[i - 1];
     const b = pts[i];
     const len = dist(a, b);
     const t = len > 0 ? Math.min(1, Math.max(0, ((at[0] - a[0]) * (b[0] - a[0]) + (at[1] - a[1]) * (b[1] - a[1])) / (len * len))) : 0;
     const proj: Spot = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
-    const d = dist(at, proj);
-    if (d < bestD) {
-      bestD = d;
-      bestSeg = i - 1;
-      bestT = t;
-      travelledAtBest = travelled + len * t;
-    }
+    candidates.push({ seg: i - 1, t, d: dist(at, proj), travelled: travelled + len * t });
     travelled += len;
   }
-  if (pts.length < 2) {
+  if (pts.length < 2 || !candidates.length) {
     return {
       remaining: 0,
+      travelled: 0,
       offRoute: dist(at, route.destination.pin ?? route.destination.at),
       instruction: `Arrive at ${route.destination.name}`,
       instructionIn: 0,
@@ -909,6 +921,29 @@ export function routeProgress(route: NavRoute, fromState: { x: number; z: number
       arrived: true,
     };
   }
+  // Global nearest, earliest leg winning near-ties (within 6m): a later
+  // leg that is only marginally closer does not steal the match.
+  let best = candidates[0];
+  for (const c of candidates) {
+    if (c.d < best.d - 6) best = c;
+  }
+  if (prevTravelled !== undefined && Number.isFinite(prevTravelled)) {
+    // Continuity window around last tick: generous for a 0.5s tick at
+    // highway speed plus reversing, far short of a whole parallel leg.
+    const near = candidates.filter(
+      (c) => c.travelled >= prevTravelled - 60 && c.travelled <= prevTravelled + 260
+    );
+    if (near.length) {
+      const windowBest = near.reduce((m, c) => (c.d < m.d ? c : m), near[0]);
+      // Stay on the current leg unless it is genuinely far away while
+      // another leg is right under the car (he cut across to it).
+      if (windowBest.d <= Math.max(45, best.d + 20)) best = windowBest;
+    }
+  }
+  const bestSeg = best.seg;
+  const bestT = best.t;
+  const bestD = best.d;
+  const travelledAtBest = best.travelled;
   const remaining = Math.max(0, route.length - travelledAtBest);
   const toDest = dist(at, route.destination.pin ?? route.destination.at);
   const arrived = remaining < 45 || toDest < 30;
@@ -1031,7 +1066,7 @@ export function routeProgress(route: NavRoute, fromState: { x: number; z: number
     instructionIn = remaining;
     turn = 0;
   }
-  return { remaining, offRoute: bestD, instruction, instructionIn, turn, arrived };
+  return { remaining, travelled: travelledAtBest, offRoute: bestD, instruction, instructionIn, turn, arrived };
 }
 
 export { fmtDist as formatNavDistance };

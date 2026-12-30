@@ -3,24 +3,17 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ArrowRight,
   ArrowUpRight,
   Calendar,
-  CalendarCheck2,
   Check,
   ChevronLeft,
   ChevronRight,
   Clock,
-  Download,
-  Eye,
-  Lock,
   MapPin,
   Music2,
   Send,
-  ShieldCheck,
-  Sparkles,
   Ticket,
   Tv,
 } from 'lucide-react';
@@ -34,6 +27,7 @@ import {
 } from '../types';
 import {
   BIZ_CONTACT,
+  fetchTourCityRequestTotalCount,
   setOwnerBookingAvailability,
   submitEventTicketBooking,
   submitTourCityRequest,
@@ -65,7 +59,6 @@ import { lazyWithRetry } from '../utils/lazyWithRetry';
 const WorldBookingMap = lazyWithRetry(() =>
   import('./WorldBookingMap').then((m) => ({ default: m.WorldBookingMap }))
 );
-
 
 export type { CalendarEventCategory, LiveScheduleEvent };
 
@@ -143,7 +136,6 @@ const CATEGORY_META: Record<
   },
 };
 
-
 function formatAgendaDateHeading(dateKey: string): string {
   const [y, m, d] = dateKey.split('-').map(Number);
   const dt = new Date(y, (m || 1) - 1, d || 1);
@@ -182,56 +174,6 @@ function formatMonthShort(year: number, monthIndex: number): string {
     month: 'short',
     year: 'numeric',
   });
-}
-
-
-function formatViews(views: number): string {
-  if (!Number.isFinite(views) || views <= 0) return '';
-  if (views >= 1000) return `${(views / 1000).toFixed(1).replace(/\.0$/, '')}K views`;
-  return `${views} ${views === 1 ? 'view' : 'views'}`;
-}
-
-
-function buildIcsDateUtc(iso: string): string {
-  const dt = new Date(iso);
-  if (Number.isNaN(dt.getTime())) return '20261204T220000Z';
-  return dt.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
-}
-
-function downloadEventIcs(event: LiveScheduleEvent) {
-  const escapeIcs = (str: string) =>
-    str
-      .replace(/\\/g, '\\\\')
-      .replace(/\n/g, '\\n')
-      .replace(/,/g, '\\,')
-      .replace(/;/g, '\\;');
-
-  const lines = [
-    'BEGIN:VCALENDAR',
-    'VERSION:2.0',
-    'PRODID:-//Thewclubbiggs//Live Calendar//EN',
-    'CALSCALE:GREGORIAN',
-    'BEGIN:VEVENT',
-    `UID:${event.id}@${typeof window !== 'undefined' ? window.location.hostname : 'thewclubbiggs'}`,
-    `DTSTAMP:${buildIcsDateUtc(new Date().toISOString())}`,
-    `DTSTART:${buildIcsDateUtc(event.startISO)}`,
-    `DTEND:${buildIcsDateUtc(event.endISO)}`,
-    `SUMMARY:${escapeIcs(event.title)}`,
-    `LOCATION:${escapeIcs(event.locationLabel)}`,
-    `DESCRIPTION:${escapeIcs(event.description)}`,
-    'END:VEVENT',
-    'END:VCALENDAR',
-  ];
-
-  const blob = new Blob([lines.join('\r\n')], { type: 'text/calendar;charset=utf-8' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = `${event.id}.ics`;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(url);
 }
 
 /**
@@ -384,11 +326,12 @@ export function LiveCalendarModal({
   const [ownerCityInput, setOwnerCityInput] = useState('');
   const [ownerNoteInput, setOwnerNoteInput] = useState('');
   const [ownerSaving, setOwnerSaving] = useState(false);
-  const [ownerFeedback, setOwnerFeedback] = useState<string | null>(null);
+  const [, setOwnerFeedback] = useState<string | null>(null);
 
   // Tour Dates liquid-glass switch -> Request City, Song & Country
   const [showTourRequest, setShowTourRequest] = useState<boolean>(false);
   const [cityRequests, setCityRequests] = useState<TourCityRequest[]>([]);
+  const [cityRequestTotal, setCityRequestTotal] = useState<number | null>(null);
   const [reqCity, setReqCity] = useState('');
   const [reqCountry, setReqCountry] = useState('');
   const [reqSong, setReqSong] = useState('');
@@ -416,11 +359,18 @@ export function LiveCalendarModal({
   }, [startAtBooking]);
 
   useEffect(() => {
+    let gone = false;
+    fetchTourCityRequestTotalCount().then((count) => {
+      if (!gone && count !== null) setCityRequestTotal(count);
+    });
     const unsub = subscribeTourCityRequests(
       (list) => setCityRequests(list),
       () => {}
     );
-    return () => unsub();
+    return () => {
+      gone = true;
+      unsub();
+    };
   }, []);
 
   useEffect(() => {
@@ -520,7 +470,6 @@ export function LiveCalendarModal({
     return cells;
   }, [currentYear, currentMonth]);
 
-  const selectedDayEvents = eventsByDate.get(selectedDateKey) || [];
   const selectedSlot = availabilityByDate[selectedDateKey];
   const selectedAvailabilityStatus: BookingAvailabilityStatus = selectedSlot?.status || 'open';
   const isSelectedDatePast = selectedDateKey < todayKey;
@@ -927,7 +876,6 @@ export function LiveCalendarModal({
                 const availStatus: BookingAvailabilityStatus = availSlot?.status || 'open';
 
                 const livestreamEvent = dayEvents.find((evt) => evt.category === 'livestream');
-                const primaryEvent = livestreamEvent || dayEvents[0] || null;
                 const personalNoteText = personalDayNotes[cell.dateKey]?.trim() || '';
                 const hasPersonalNote = Boolean(personalNoteText);
 
@@ -1407,7 +1355,7 @@ export function LiveCalendarModal({
                 Tour Dates · Fan Requests
               </div>
               <div className="text-xs text-slate-300 mt-0.5 truncate tabular-nums">
-                Request your city, song &amp; country ({cityRequests.length} requests)
+                Request your city, song &amp; country ({Math.max(cityRequests.length, cityRequestTotal ?? 0).toLocaleString()} requests)
               </div>
             </div>
           </div>
@@ -1533,7 +1481,7 @@ export function LiveCalendarModal({
               <div className="pt-2.5 border-t border-white/15 space-y-2">
                 <div className="text-[13px] font-mono uppercase tracking-wider text-slate-300 flex items-center gap-1.5">
                   <Music2 className="w-3.5 h-3.5 text-[#35C8C2]" />
-                  <span>Recent Requests ({cityRequests.length})</span>
+                  <span>Recent Requests</span>
                 </div>
                 <div className="flex flex-wrap gap-1.5">
                   {cityRequests.slice(0, 8).map((r) => (

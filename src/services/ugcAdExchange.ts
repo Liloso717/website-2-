@@ -170,6 +170,7 @@ export interface CreateUgcAdOfferInput {
 
 export async function createUgcAdOffer(input: CreateUgcAdOfferInput): Promise<UgcAdOffer> {
   const uid = await ensureGuestAuth();
+  if (!uid) throw new Error('Sign in to post a UGC deal.');
   const now = new Date().toISOString();
   const offerId = `ad_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
 
@@ -207,8 +208,9 @@ export async function createUgcAdOffer(input: CreateUgcAdOfferInput): Promise<Ug
     creatorNetUsd: econ.creatorNetUsd,
     launchDate: input.launchDate.trim().slice(0, 20),
     status: 'offer_sent',
-    payoutStatus: 'escrow_funded',
-    ...(uid ? { ownerUid: uid } : {}),
+    // No payment has happened yet; escrow state is never client-minted.
+    payoutStatus: 'escrow_pending',
+    ownerUid: uid,
     createdAt: now,
     updatedAt: now,
   };
@@ -244,9 +246,6 @@ export async function respondToUgcAdOffer(params: {
     updatedAt: now,
   };
 
-  if (params.action === 'accept') {
-    payload.payoutStatus = 'escrow_funded';
-  }
   if (params.action === 'counter' && params.counterBidUsd) {
     payload.counterBidUsd = Math.max(25, roundUsd(params.counterBidUsd));
     if (params.counterNote?.trim()) {
@@ -286,7 +285,6 @@ export async function acceptCounterOfferBid(params: {
     impliedCpmUsd: econ.impliedCpmUsd,
     platformFeeUsd: econ.platformFeeUsd,
     creatorNetUsd: econ.creatorNetUsd,
-    payoutStatus: 'escrow_funded' as const,
     updatedAt: now,
   };
 
@@ -359,6 +357,7 @@ export async function reviewUgcAdDraft(params: {
       payload.livePostUrl = params.livePostUrl.trim().slice(0, 320);
     }
   } else {
+    // Admin-only in firestore.rules: payout release follows real payment.
     payload.status = 'paid_out';
     payload.payoutStatus = 'auto_released';
     payload.paidOutAt = now;
@@ -437,6 +436,7 @@ export interface UpsertRateCardInput {
 
 export async function upsertUgcRateCard(input: UpsertRateCardInput): Promise<UgcCreatorRateCard> {
   const uid = await ensureGuestAuth();
+  if (!uid) throw new Error('Sign in to save a rate card.');
   const now = new Date().toISOString();
   const views = Math.max(500, Math.round(input.avgViewsPerPost));
   const baseRate = Math.max(25, roundUsd(input.baseRateUsd));
@@ -464,7 +464,7 @@ export async function upsertUgcRateCard(input: UpsertRateCardInput): Promise<Ugc
       ? { autoAcceptFloorUsd: roundUsd(input.autoAcceptFloorUsd) }
       : {}),
     openForOffers: Boolean(input.openForOffers),
-    ...(uid ? { ownerUid: uid } : {}),
+    ownerUid: uid,
     updatedAt: now,
   };
 

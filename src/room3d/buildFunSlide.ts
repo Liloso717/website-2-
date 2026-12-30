@@ -119,7 +119,6 @@ export function buildFunSlide(): FunSlideHandle {
   const glow = new Joiner();
   const ink = tint(0x1b1f26);
   const gold = tint(0xd8b15a);
-  const teal = tint(0x17938e);
   const box = (to: Joiner, w: number, h: number, d: number, x: number, y: number, z: number, c: ReturnType<typeof tint>, round = 0.015) =>
     to.add(place(softBox(w, h, d, Math.min(round, w / 3, h / 3, d / 3), 1), x, y, z), c);
 

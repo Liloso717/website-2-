@@ -129,7 +129,9 @@ export async function createUgcTransfer(
   const now = new Date().toISOString();
   const transferId = `tx_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
   const cleanNote = (input.note || '').trim().slice(0, MAX_TRANSFER_NOTE_LEN);
-  const isInstantPay = input.transferType === 'pay' && !input.pledge;
+  // A transfer record is a pledge/request, never proof of payment: it
+  // always starts pending and only the recipient/admin can complete it
+  // after real payment (firestore.rules enforces both).
 
   const record: UgcTransfer = {
     transferId,
@@ -142,11 +144,10 @@ export async function createUgcTransfer(
     toProfileId,
     toName: input.toName.trim().slice(0, 60) || 'WClub Member',
     toHandle: sanitizeHandle(input.toHandle),
-    status: isInstantPay ? 'completed' : 'pending',
+    status: 'pending',
     ownerUid: uid,
     createdAt: now,
     updatedAt: now,
-    ...(isInstantPay ? { settledAt: now } : {}),
   };
 
   try {

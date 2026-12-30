@@ -8,7 +8,6 @@ import {
   doc,
   getDocs,
   limit,
-  orderBy,
   query,
   setDoc,
   where,
@@ -229,6 +228,7 @@ export interface LoyaltyRedemptionRecord {
   pointsCost: number;
   voucherCode: string;
   note?: string;
+  ownerUid?: string;
   createdAt: string;
 }
 
@@ -351,7 +351,8 @@ function sanitizeId(raw: string, fallback: string): string {
 export async function createRewardRedemptionInFirestore(
   record: LoyaltyRedemptionRecord
 ): Promise<void> {
-  await ensureGuestAuth();
+  const ownerUid = await ensureGuestAuth();
+  if (!ownerUid) throw new Error('Sign-in unavailable — vouchers need an account.');
   const safeDocId = sanitizeId(
     record.redemptionId,
     `red_${Date.now().toString(36)}`
@@ -366,6 +367,7 @@ export async function createRewardRedemptionInFirestore(
     pointsCost: Math.max(50, Math.min(100000, Math.round(record.pointsCost))),
     voucherCode: record.voucherCode.trim().slice(0, 32),
     ...(record.note ? { note: record.note.trim().slice(0, 240) } : {}),
+    ownerUid,
     createdAt: (record.createdAt || new Date().toISOString()).slice(0, 40),
   };
 
@@ -383,11 +385,12 @@ export async function fetchUserRewardRedemptions(
   const local = loadLocalRedemptions(cleanId || undefined);
   if (!cleanId) return local;
 
+  const ownerUid = await ensureGuestAuth();
+  if (!ownerUid) return local;
   try {
     const q = query(
       collection(db, 'reward_redemptions'),
-      where('profileId', '==', cleanId),
-      orderBy('createdAt', 'desc'),
+      where('ownerUid', '==', ownerUid),
       limit(25)
     );
     const snap = await getDocs(q);
@@ -419,7 +422,7 @@ export async function fetchUserRewardRedemptions(
     try {
       const fallbackQ = query(
         collection(db, 'reward_redemptions'),
-        where('profileId', '==', cleanId),
+        where('ownerUid', '==', ownerUid),
         limit(25)
       );
       const snap = await getDocs(fallbackQ);

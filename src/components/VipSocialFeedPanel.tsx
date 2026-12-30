@@ -21,7 +21,6 @@ import {
   Crown,
   ExternalLink,
   EyeOff,
-  Film,
   Heart,
   ImagePlus,
   MessageSquare,
@@ -624,15 +623,6 @@ export const VipSocialFeedPanel: React.FC<VipSocialFeedPanelProps> = ({
   }, [topLevelPosts, feedView]);
 
   const myHandleNorm = (listenerProfile?.handle || '').replace(/^@+/, '').toLowerCase();
-
-  const myPosts = useMemo(() => {
-    if (!listenerProfile) return [];
-    return topLevelPosts.filter((p) => {
-      if (p.profileId === listenerProfile.profileId) return true;
-      const nh = (p.authorHandle || '').replace(/^@+/, '').toLowerCase();
-      return Boolean(myHandleNorm && nh && nh === myHandleNorm);
-    });
-  }, [topLevelPosts, listenerProfile, myHandleNorm]);
 
   const followingProfiles = useMemo(() => {
     const set = new Set(followedIds);

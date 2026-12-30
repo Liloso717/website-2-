@@ -190,10 +190,14 @@ export const GlobeSheet: React.FC<GlobeSheetProps> = ({ on, places, placeId, onP
                 href={place.externalUrl}
                 target="_blank"
                 rel="noopener noreferrer"
+                aria-label={`${live ? 'Watch the replay' : place.externalLabel || 'Get tickets'} — leaves the house`}
                 className="flex-1 min-w-[120px] min-h-[48px] px-4 rounded-xl border-2 border-white/40 hover:bg-white/10 text-[15px] font-bold inline-flex items-center justify-center gap-2"
               >
-                {live ? 'Watch the replay' : place.externalLabel || 'Get tickets'}
-                <ExternalLink className="w-4 h-4" />
+                <span>
+                  {live ? 'Watch the replay' : place.externalLabel || 'Get tickets'}
+                  <span className="block text-xs font-semibold text-white/70">Leaves the house</span>
+                </span>
+                <ExternalLink className="w-4 h-4 shrink-0" />
               </a>
             )}
           </div>

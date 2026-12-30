@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { User as FirebaseUser } from 'firebase/auth';
 import {
   CalendarPlus,
@@ -37,6 +37,7 @@ import {
   PendingBooking,
   RadioAdSlot,
   SiteSponsor,
+  TourCityContact,
   TourCityRequest,
 } from '../types';
 import {
@@ -46,9 +47,14 @@ import {
   AdminDeletableCollection,
   BIZ_CONTACT,
   deleteAdminRecord,
+  subscribeAdminTourCityContacts,
   subscribeArtistTips,
   subscribeMemberships,
 } from '../services/community';
+import {
+  subscribeAdminAdRequests,
+  type AdminAdRequestRecord,
+} from '../services/adRequests';
 import { playIpodSound } from '../utils/ipodSounds';
 import { VillaAdSpacesAdmin } from './VillaAdSpacesAdmin';
 
@@ -71,7 +77,7 @@ interface AdminInboxModalProps {
   onNotify?: (title: string, subtitle?: string) => void;
 }
 
-type InboxTab = 'all' | 'bookings' | 'inquiries' | 'feedback' | 'tour' | 'ads' | 'tips';
+type InboxTab = 'all' | 'bookings' | 'inquiries' | 'feedback' | 'tour' | 'adrequests' | 'ads' | 'tips';
 
 function classifyBooking(b: AdminBookingRecord): {
   label: string;
@@ -196,6 +202,8 @@ export function AdminInboxModal({
   const [deletingKey, setDeletingKey] = useState<string | null>(null);
   const [artistTips, setArtistTips] = useState<ArtistTip[]>([]);
   const [memberships, setMemberships] = useState<MemberEnrollment[]>([]);
+  const [adRequests, setAdRequests] = useState<AdminAdRequestRecord[]>([]);
+  const [tourContacts, setTourContacts] = useState<TourCityContact[]>([]);
   const [activatingKey, setActivatingKey] = useState<string | null>(null);
 
   useEffect(() => {
@@ -205,9 +213,13 @@ export function AdminInboxModal({
       () => {}
     );
     const unsubMembers = subscribeMemberships(setMemberships);
+    const unsubAdRequests = subscribeAdminAdRequests(setAdRequests, () => {});
+    const unsubTourContacts = subscribeAdminTourCityContacts(setTourContacts, () => {});
     return () => {
       unsubTips?.();
       unsubMembers?.();
+      unsubAdRequests?.();
+      unsubTourContacts?.();
     };
   }, [isOwnerAdmin]);
 
@@ -284,6 +296,28 @@ export function AdminInboxModal({
         .includes(normalizedQuery)
     );
   }, [siteSponsors, normalizedQuery]);
+
+  const filteredAdRequests = useMemo(() => {
+    if (!normalizedQuery) return adRequests;
+    return adRequests.filter((r) =>
+      [r.name, r.contact, r.brandLink, r.packageName, r.message, r.status, r.requestId]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase()
+        .includes(normalizedQuery)
+    );
+  }, [adRequests, normalizedQuery]);
+
+  const filteredTourContacts = useMemo(() => {
+    if (!normalizedQuery) return tourContacts;
+    return tourContacts.filter((c) =>
+      [c.city, c.stateOrCountry, c.contact, c.requestId]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase()
+        .includes(normalizedQuery)
+    );
+  }, [tourContacts, normalizedQuery]);
 
   const filteredTips = useMemo(() => {
     if (!normalizedQuery) return artistTips;
@@ -442,7 +476,12 @@ export function AdminInboxModal({
   };
 
   const totalInboxCount =
-    bookings.length + inquiries.length + feedbackItems.length + tourRequests.length;
+    bookings.length +
+    inquiries.length +
+    feedbackItems.length +
+    tourRequests.length +
+    adRequests.length +
+    tourContacts.length;
 
   return (
     <div className="space-y-4 pb-8 text-slate-100 animate-fadeIn">
@@ -541,7 +580,8 @@ export function AdminInboxModal({
               { id: 'bookings', label: `Bookings (${bookings.length})` },
               { id: 'inquiries', label: `Contact (${inquiries.length})` },
               { id: 'feedback', label: `Feedback (${feedbackItems.length})` },
-              { id: 'tour', label: `Tour Req (${tourRequests.length})` },
+              { id: 'tour', label: `Tour Req (${tourRequests.length + tourContacts.length})` },
+              { id: 'adrequests', label: `Ad Requests (${adRequests.length})` },
               {
                 id: 'ads',
                 label: `Ads & Sponsors (${radioAdSlots.length + siteSponsors.length})`,
@@ -1090,6 +1130,189 @@ export function AdminInboxModal({
                         deleting={deletingKey === deleteKey}
                         confirming={isConfirming}
                         onClick={() => handleDelete('tour_city_requests', req.requestId)}
+                      />
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          )}
+          {filteredTourContacts.length > 0 && (
+            <div className="space-y-2 pt-1">
+              <h4 className="text-[13px] font-mono uppercase tracking-[0.14em] text-teal-200/80 font-semibold">
+                City Vote Contacts ({filteredTourContacts.length})
+              </h4>
+              {filteredTourContacts.map((c) => {
+                const deleteKey = `tour_city_contacts:${c.contactId}`;
+                const isConfirming = confirmDeleteKey === deleteKey;
+                const isEmail = c.contact.includes('@');
+                return (
+                  <article
+                    key={c.contactId}
+                    className="rounded-2xl border border-teal-400/25 bg-teal-400/[0.05] p-3.5 flex flex-wrap items-center justify-between gap-3"
+                  >
+                    <div className="min-w-0 flex-1 space-y-0.5">
+                      <div className="text-sm font-bold text-white">
+                        {c.city}
+                        {c.stateOrCountry ? `, ${c.stateOrCountry}` : ''}
+                      </div>
+                      <a
+                        href={isEmail ? `mailto:${c.contact}` : `tel:${c.contact}`}
+                        className="inline-flex items-center gap-1 text-xs text-sky-300 hover:underline break-all"
+                      >
+                        {isEmail ? <Mail className="w-3 h-3 shrink-0" /> : <Phone className="w-3 h-3 shrink-0" />}
+                        <span>{c.contact}</span>
+                      </a>
+                      <div className="text-[12px] font-mono text-slate-400 tabular-nums">
+                        {formatTimestamp(c.createdAt)} · vote {c.requestId}
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          handleCopyText(
+                            c.contactId,
+                            `City Vote Contact: ${c.city}${c.stateOrCountry ? `, ${c.stateOrCountry}` : ''}\nContact: ${c.contact}\nVote: ${c.requestId}`
+                          )
+                        }
+                        className="h-8 px-3 rounded-full bg-white/10 hover:bg-white/18 border border-white/15 text-slate-200 text-[13px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                      >
+                        {copiedId === c.contactId ? (
+                          <>
+                            <Check className="w-3 h-3 text-emerald-400" />
+                            <span>Copied</span>
+                          </>
+                        ) : (
+                          <>
+                            <Copy className="w-3 h-3" />
+                            <span>Copy</span>
+                          </>
+                        )}
+                      </button>
+                      <AdminDeleteButton
+                        deleting={deletingKey === deleteKey}
+                        confirming={isConfirming}
+                        onClick={() => handleDelete('tour_city_contacts', c.contactId)}
+                      />
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          )}
+        </section>
+      )}
+
+      {/* ===================================================================== */}
+      {/* SECTION 4B: PAID AD REQUESTS (ad_requests, pending payment)          */}
+      {/* ===================================================================== */}
+      {(activeTab === 'all' || activeTab === 'adrequests') && (
+        <section className="space-y-2.5 pt-1">
+          <h3 className="text-xs font-mono uppercase tracking-[0.14em] text-amber-300 font-semibold flex items-center gap-1.5">
+            <DollarSign className="w-3.5 h-3.5" />
+            <span>Paid Ad Requests ({filteredAdRequests.length})</span>
+          </h3>
+          {filteredAdRequests.length === 0 ? (
+            <div className="rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-6 text-center text-xs text-slate-400">
+              {normalizedQuery
+                ? 'No ad requests match your search.'
+                : 'No paid ad requests yet. Advertise-with-Biggs requests land here, pending payment.'}
+            </div>
+          ) : (
+            <div className="space-y-2.5">
+              {filteredAdRequests.map((req) => {
+                const fresh = isNewEntry(req.createdAt);
+                const deleteKey = `ad_requests:${req.requestId}`;
+                const isConfirming = confirmDeleteKey === deleteKey;
+                const copySummary = [
+                  `Ad Request: ${req.packageName} (${req.name})`,
+                  `Ref: ${req.requestId}`,
+                  `Contact: ${req.contact}`,
+                  `Brand: ${req.brandLink}`,
+                  `Tier: $${req.tierUsd.toLocaleString()} x ${req.adCount} · $${req.priceUsd.toLocaleString()} · ${req.durationHours}h${req.exclusiveTakeover ? ' · takeover' : ''}`,
+                  `Starts: ${formatTimestamp(req.startsAt)}`,
+                  req.message ? `Message: ${req.message}` : null,
+                  `Status: ${req.status}`,
+                ]
+                  .filter(Boolean)
+                  .join('\n');
+                return (
+                  <article
+                    key={req.requestId}
+                    className={`rounded-2xl border p-4 space-y-2.5 ${
+                      fresh
+                        ? 'border-amber-400/50 bg-amber-400/[0.08]'
+                        : 'border-white/12 bg-white/[0.035]'
+                    }`}
+                  >
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div className="min-w-0 space-y-0.5">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="text-[12px] font-mono font-bold px-2 py-0.5 rounded-md border text-amber-200 bg-amber-500/15 border-amber-400/30">
+                            {req.status || 'pending-payment'}
+                          </span>
+                          {fresh && (
+                            <span className="text-[12px] font-mono font-extrabold uppercase px-1.5 py-0.5 rounded bg-emerald-400 text-[#071A12]">
+                              NEW
+                            </span>
+                          )}
+                          <span className="text-[13px] font-mono text-slate-400 tabular-nums">
+                            {formatTimestamp(req.createdAt)}
+                          </span>
+                        </div>
+                        <div className="text-sm font-bold text-white">
+                          {req.name} · {req.packageName}
+                        </div>
+                        <div className="text-xs text-slate-300">
+                          ${req.tierUsd.toLocaleString()} tier × {req.adCount} · $
+                          {req.priceUsd.toLocaleString()} · {req.durationHours}h
+                          {req.exclusiveTakeover ? ' · exclusive takeover' : ''} · starts{' '}
+                          {formatTimestamp(req.startsAt)}
+                        </div>
+                      </div>
+                      <div className="text-right shrink-0 text-xs">
+                        <div className="font-semibold text-sky-300 break-all">{req.contact}</div>
+                        {req.brandLink && /^https?:\/\//i.test(req.brandLink) && (
+                          <a
+                            href={req.brandLink}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-1 text-[13px] text-sky-300 hover:underline break-all"
+                          >
+                            <span>{req.brandLink}</span>
+                            <ExternalLink className="w-2.5 h-2.5 shrink-0" />
+                          </a>
+                        )}
+                      </div>
+                    </div>
+                    {req.message && (
+                      <p className="text-xs text-slate-200 leading-relaxed whitespace-pre-line">
+                        {req.message}
+                      </p>
+                    )}
+                    <div className="flex items-center justify-between gap-2 pt-1 border-t border-white/[0.08]">
+                      <button
+                        type="button"
+                        onClick={() => handleCopyText(req.requestId, copySummary)}
+                        className="h-8 px-3 rounded-full bg-white/10 hover:bg-white/18 border border-white/15 text-slate-200 text-[13px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                      >
+                        {copiedId === req.requestId ? (
+                          <>
+                            <Check className="w-3 h-3 text-emerald-400" />
+                            <span>Copied</span>
+                          </>
+                        ) : (
+                          <>
+                            <Copy className="w-3 h-3" />
+                            <span>Copy</span>
+                          </>
+                        )}
+                      </button>
+                      <AdminDeleteButton
+                        deleting={deletingKey === deleteKey}
+                        confirming={isConfirming}
+                        onClick={() => handleDelete('ad_requests', req.requestId)}
                       />
                     </div>
                   </article>

@@ -5,7 +5,6 @@
 
 import {
   Suspense,
-  lazy,
   useEffect,
   useMemo,
   useRef,

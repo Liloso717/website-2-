@@ -24,9 +24,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
   ArrowUp,
-  ArrowUpRight,
   AtSign,
-  Award,
   BarChart3,
   Bell,
   Briefcase,
@@ -35,11 +33,8 @@ import {
   ChevronLeft,
   ChevronRight,
   Copy,
-  Crown,
   Disc3,
-  Flame,
   Globe,
-  Heart,
   Lightbulb,
   Link2,
   Lock,
@@ -49,20 +44,13 @@ import {
   MessageSquare,
   MessagesSquare,
   Minus,
-  Pin,
   Plus,
   Reply,
-  Share2,
   SmilePlus,
-  Sparkles,
   StickyNote,
-  Swords,
   ThumbsUp,
   Trophy,
-  User,
-  UserCheck,
   UserPlus,
-  Users,
   X,
 } from 'lucide-react';
 import {
@@ -260,18 +248,6 @@ const GROUP_CHAT_CATEGORIES: GroupChatCategory[] = [
   'General',
 ];
 
-const REACTION_OPTIONS: {
-  key: ReactionKey;
-  label: string;
-  Icon: React.ComponentType<{ className?: string; strokeWidth?: number }>;
-}[] = [
-  { key: 'like', label: 'Like', Icon: Heart },
-  { key: 'fire', label: 'Fire', Icon: Flame },
-  { key: 'highlight', label: 'Highlight', Icon: Sparkles },
-  { key: 'verified', label: '100', Icon: Award },
-  { key: 'crown', label: 'Crown', Icon: Crown },
-];
-
 const CHAT_TAPBACKS = ['❤️', '🔥', '👍', '😂'] as const;
 
 const AVATAR_GRADIENT_BY_TONE: Record<string, string> = {
@@ -436,8 +412,6 @@ function MemberAvatar({
 export function SocialWallModal({
   activePlatformFilter: _activePlatformFilter,
   onSelectPlatformFilter: _onSelectPlatformFilter,
-  reactions,
-  onToggleReaction,
   onNavigateModal,
   onTriggerHaptic,
   listenerProfile,
@@ -452,15 +426,11 @@ export function SocialWallModal({
   onSelectProfile,
   mentionNotifications = [],
   unreadMentionCount = 0,
-  musicBattles = [],
-  votedBattleIds = [],
-  onVoteBattle,
   onMarkMentionRead,
   onMarkAllMentionsRead,
   onMentionDispatched,
   initialSectionTab,
   initialSectionTabKey,
-  embeddedInVip = false,
   talentMarketSlot,
   renderTalentMarket,
   leaderboardSlot,
@@ -468,10 +438,9 @@ export function SocialWallModal({
   profileSlot,
   leaderboardCount = 0,
   totalSiteVisits = 0,
-  activeHereNow = 1,
 }: SocialWallModalProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
-  const { followedIds } = useFollowedProfiles();
+  useFollowedProfiles();
   const [sectionTab, setSectionTab] = useState<WallSectionTab>(() => {
     if (
       initialSectionTab === 'mentions' ||
@@ -645,7 +614,6 @@ export function SocialWallModal({
   const [noteError, setNoteError] = useState<string | null>(null);
   const [attachTrackTag, setAttachTrackTag] = useState(true);
   const [sendingNote, setSendingNote] = useState(false);
-  const [votingBattleId, setVotingBattleId] = useState<string | null>(null);
 
   // Public Forum state
   const [forumThreads, setForumThreads] = useState<ForumThread[]>([]);
@@ -722,15 +690,6 @@ export function SocialWallModal({
     });
   }, [creatorGroups, listenerProfile, myNormalizedHandle, unlockedPrivateIds]);
 
-  const publicGroupCount = useMemo(
-    () => visibleCreatorGroups.filter((g) => g.visibility === 'public').length,
-    [visibleCreatorGroups]
-  );
-  const privateGroupCount = useMemo(
-    () => visibleCreatorGroups.filter((g) => g.visibility === 'private').length,
-    [visibleCreatorGroups]
-  );
-
   const activeCustomGroup = useMemo(
     () =>
       activeGroupId === 'main'
@@ -785,44 +744,6 @@ export function SocialWallModal({
     return undefined;
   };
 
-  // Group chat member stack for iMessage group header & inbox preview
-  const groupStackMembers = useMemo(() => {
-    const seen = new Set<string>();
-    const list: { id: string; name: string; avatarDataUrl?: string; tone: string }[] = [];
-
-    const pushMember = (id: string, name: string, avatarDataUrl?: string, tone = 'navy') => {
-      if (!name || seen.has(id)) return;
-      seen.add(id);
-      list.push({ id, name, avatarDataUrl, tone });
-    };
-
-    if (listenerProfile) {
-      pushMember(
-        listenerProfile.profileId,
-        listenerProfile.displayName,
-        listenerProfile.avatarDataUrl,
-        listenerProfile.avatarTone || 'teal'
-      );
-    }
-    leaderboardProfiles.forEach((p) => {
-      pushMember(p.profileId, p.displayName, p.avatarDataUrl, p.avatarTone || 'navy');
-    });
-    for (let i = chatMessages.length - 1; i >= 0 && list.length < 6; i -= 1) {
-      const m = chatMessages[i];
-      pushMember(
-        m.profileId || m.authorHandle,
-        m.authorName,
-        resolveAvatarUrl(m.profileId, m.authorHandle),
-        m.avatarTone || 'teal'
-      );
-    }
-    if (list.length === 0) {
-      pushMember('host-biggs', 'mrbiggs717o', '/assets/aistudio/HUyqsQnXwAEdS4F_a06d8460.webp', 'navy');
-    }
-    return list.slice(0, 4);
-  }, [listenerProfile, leaderboardProfiles, chatMessages, avatarLookup]);
-
-  const latestChatMsg = chatMessages.length > 0 ? chatMessages[chatMessages.length - 1] : null;
   const lastMyMessageId = useMemo(() => {
     if (!listenerProfile) return null;
     for (let i = displayedMessages.length - 1; i >= 0; i -= 1) {
@@ -902,8 +823,14 @@ export function SocialWallModal({
     setSendingChat(true);
     try {
       if (activeCustomGroup) {
-        if (myNormalizedHandle && !(activeCustomGroup.memberHandles || []).includes(myNormalizedHandle)) {
-          addMembersToCreatorGroupChat(activeCustomGroup, [myNormalizedHandle]).catch(() => {});
+        if (
+          activeCustomGroup.visibility === 'public' &&
+          myNormalizedHandle &&
+          !(activeCustomGroup.memberHandles || []).includes(myNormalizedHandle)
+        ) {
+          await addMembersToCreatorGroupChat(activeCustomGroup, [myNormalizedHandle]).catch(
+            () => {}
+          );
         }
         await postGroupChatMessage({
           roomId: activeCustomGroup.roomId,
@@ -1185,11 +1112,6 @@ export function SocialWallModal({
     onTriggerHaptic(6);
   };
 
-  const isSocialFeedMode =
-    (sectionTab === 'chat' && (chatSubView === 'looks' || chatSubView === 'feed' || chatSubView === 'deals')) ||
-    sectionTab === 'notes' ||
-    sectionTab === 'forum' ||
-    sectionTab === 'suggestions';
   const isSocialProfileMode =
     sectionTab === 'chat' &&
     (chatSubView === 'profile' || chatSubView === 'following' || chatSubView === 'followers');

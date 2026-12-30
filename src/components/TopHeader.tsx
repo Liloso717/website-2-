@@ -50,13 +50,10 @@ export const TopHeader = React.memo(function TopHeader({
   setMobileMenuOpen,
   heroScrollOpacity,
   totalCatalogTracks,
-  profileAvatarUrl,
-  profileDisplayName,
   isOfficialMember = false,
   isOwnerAdmin = false,
   unreadBookingsCount = 0,
   onNavigate,
-  onOpenBag,
   onOpenIndex,
   onOpenFeedback,
   onOpenOwnerInbox,
@@ -191,7 +188,7 @@ export const TopHeader = React.memo(function TopHeader({
         <button
           type="button"
           title="Thewclubbiggs® — Open 3D House"
-          className="flex items-center gap-1.5 sm:gap-2 cursor-pointer group min-w-0 flex-1 overflow-hidden bg-transparent border-0 py-0.5 px-0 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E5C158] rounded-full"
+          className="flex min-h-[44px] items-center gap-1.5 sm:gap-2 cursor-pointer group min-w-0 flex-1 overflow-hidden bg-transparent border-0 py-0.5 px-0 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E5C158] rounded-full"
           onClick={() => onNavigate('room')}
         >
           <span className="w-6 h-6 sm:w-7 sm:h-7 rounded-full overflow-hidden border border-[#E5C158]/55 shrink-0 group-hover:scale-105 transition-transform">
@@ -231,7 +228,7 @@ export const TopHeader = React.memo(function TopHeader({
                   : 'Owner Bookings Inbox'
               }
               title="Owner Bookings Inbox"
-              className="relative h-9 min-w-[36px] px-2.5 rounded-full bg-gradient-to-b from-[#F7DF94] to-[#C89B2D] hover:from-[#FCE9AB] hover:to-[#D9AA38] text-[#141008] border border-[#FFF2BE]/75 text-[13px] font-extrabold cursor-pointer inline-flex items-center justify-center gap-1 whitespace-nowrap shrink-0 shadow-[0_4px_14px_rgba(212,175,55,0.35)]"
+              className="relative min-h-[44px] min-w-[44px] px-2.5 rounded-full bg-gradient-to-b from-[#F7DF94] to-[#C89B2D] hover:from-[#FCE9AB] hover:to-[#D9AA38] text-[#141008] border border-[#FFF2BE]/75 text-[13px] font-extrabold cursor-pointer inline-flex items-center justify-center gap-1 whitespace-nowrap shrink-0 shadow-[0_4px_14px_rgba(212,175,55,0.35)]"
             >
               <Inbox className="w-3.5 h-3.5 shrink-0" strokeWidth={2.5} />
               <span className="hidden min-[460px]:inline">Inbox</span>
@@ -263,7 +260,7 @@ export const TopHeader = React.memo(function TopHeader({
             id="universal-navigation-drawer"
             role="menu"
             aria-label="Site navigation"
-            className="fixed top-[calc(max(0.45rem,env(safe-area-inset-top))+46px)] sm:top-[58px] right-2.5 sm:right-6 w-[min(90vw,288px)] max-h-[min(76dvh,540px)] origin-top-right rounded-2xl border border-white/15 bg-[#15110E]/96 text-[#FAF7F0] shadow-[0_16px_38px_rgba(0,0,0,0.62)] flex flex-col overflow-hidden"
+            className="fixed top-[calc(max(0.45rem,env(safe-area-inset-top))+58px)] sm:top-[70px] right-2.5 sm:right-6 w-[min(90vw,288px)] max-h-[min(76dvh,540px)] origin-top-right rounded-2xl border border-white/15 bg-[#15110E]/96 text-[#FAF7F0] shadow-[0_16px_38px_rgba(0,0,0,0.62)] flex flex-col overflow-hidden"
             style={{ zIndex: 40 }}
           >
         {/* Scrollable Dropdown Menu Links */}
@@ -394,7 +391,7 @@ export const TopHeader = React.memo(function TopHeader({
               onNavigate('Get in touch');
               onTriggerHaptic(8);
             }}
-            className="flex-1 h-10 px-2.5 rounded-xl bg-white/[0.08] hover:bg-white/[0.14] text-[#FAF7F0] text-[13px] font-semibold cursor-pointer inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors border-0"
+            className="flex-1 min-h-[44px] px-2.5 rounded-xl bg-white/[0.08] hover:bg-white/[0.14] text-[#FAF7F0] text-[13px] font-semibold cursor-pointer inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors border-0"
           >
             <Mail className="w-3.5 h-3.5 text-[#F3E4CD] shrink-0" strokeWidth={2.2} />
             <span>Contact</span>
@@ -409,7 +406,7 @@ export const TopHeader = React.memo(function TopHeader({
                 onOpenFeedback();
                 onTriggerHaptic(8);
               }}
-              className="flex-1 h-10 px-2.5 rounded-xl bg-white/[0.08] hover:bg-white/[0.14] text-[#FAF7F0] text-[13px] font-semibold cursor-pointer inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors border-0"
+              className="flex-1 min-h-[44px] px-2.5 rounded-xl bg-white/[0.08] hover:bg-white/[0.14] text-[#FAF7F0] text-[13px] font-semibold cursor-pointer inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors border-0"
             >
               <MessageSquarePlus className="w-3.5 h-3.5 text-[#5D8DE0] shrink-0" strokeWidth={2.2} />
               <span>Feedback</span>
@@ -427,7 +424,7 @@ export const TopHeader = React.memo(function TopHeader({
               }}
               aria-label="Owner Bookings Inbox Sign In"
               title="Owner Bookings Inbox"
-              className="h-10 w-10 rounded-xl bg-white/[0.06] hover:bg-white/[0.14] text-[#F3E4CD]/75 hover:text-[#F7DF94] cursor-pointer inline-flex items-center justify-center shrink-0 transition-colors border-0"
+              className="min-h-[44px] min-w-[44px] rounded-xl bg-white/[0.06] hover:bg-white/[0.14] text-[#F3E4CD]/75 hover:text-[#F7DF94] cursor-pointer inline-flex items-center justify-center shrink-0 transition-colors border-0"
             >
               <Lock className="w-3.5 h-3.5" strokeWidth={2.2} />
             </button>

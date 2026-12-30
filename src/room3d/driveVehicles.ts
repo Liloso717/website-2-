@@ -518,6 +518,63 @@ export function footprintSeparation(a: Footprint, b: Footprint, margin = 0): num
 export const footprintsOverlap = (a: Footprint, b: Footprint, margin = 0): boolean =>
   footprintSeparation(a, b, margin) < 0;
 
+/**
+ * The riverfront/tunnel corridor Biggs can walk in a straight line after
+ * riding down on foot. A chosen car outside it (a far-city car, >80m from
+ * the tunnel included) is staged at a verified-clear riverfront spot
+ * instead of sending him walking through blocks or across the river.
+ */
+export const inCityWalkCorridor = (state: { x: number; z: number }): boolean =>
+  state.z >= -2 && state.z <= 38 && state.x >= -30 && state.x <= 45;
+
+export interface StagingOccupant {
+  name: string;
+  x: number;
+  z: number;
+  y: number;
+  yaw: number;
+}
+
+/**
+ * Stage a far-city car at the first footprint-clear spot, at street level.
+ * The level is normalised BEFORE the clear check: a car left up on an
+ * interstate deck is ~9m above the street cars, so checking clearance at
+ * its old height skipped every street car and the staged car landed
+ * floating over (stacked on) one of them, still at deck height. Motion is
+ * fully zeroed so it cannot roll off the spot. Returns the spot, or null
+ * (state untouched) when every spot is taken.
+ */
+export function stageCityCar(
+  state: VehicleState,
+  name: string,
+  spots: CarBay[],
+  occupants: StagingOccupant[],
+  streetY: number
+): CarBay | null {
+  const wasY = state.y;
+  state.y = streetY;
+  const bay = spots.find((spot) =>
+    occupants.every(
+      (o) =>
+        Math.abs(o.y - streetY) > 4 ||
+        footprintSeparation(footprintOf(name, spot), footprintOf(o.name, o)) > 0.02
+    )
+  );
+  if (!bay) {
+    state.y = wasY;
+    return null;
+  }
+  state.x = bay.x;
+  state.z = bay.z;
+  state.yaw = bay.yaw;
+  state.speed = 0;
+  state.steer = 0;
+  state.smoothThrottle = 0;
+  state.yawRate = 0;
+  state.longAccel = 0;
+  return bay;
+}
+
 export interface AutoMoveRun {
   /** Waypoints still to drive through, last one is the bay */
   path: { x: number; z: number }[];

@@ -14,8 +14,6 @@ import {
   Scissors,
   Share2,
   ShieldCheck,
-  Shirt,
-  Sparkles,
   Video,
 } from 'lucide-react';
 import { ListenerProfile, UgcBooking } from '../types';
@@ -29,7 +27,6 @@ import {
   BookingServicePreset,
   UgcBookingModal,
 } from './UgcBookingPlannerSection';
-
 
 interface CreatorSubscriptionTier {
   id: string;
@@ -159,7 +156,6 @@ const BOOK_ME_OFFERS: BookMeOfferCard[] = [
     presetCategory: 'hair_model',
   },
 ];
-
 
 function subsStorageKey(): string {
   return 'wclub_creator_subscriptions_v1';

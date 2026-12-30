@@ -164,10 +164,20 @@ export function createMirrors(specs: MirrorSpec[], { renderer, scene, isMobile, 
         if (other !== mirror && other.target) forget(other);
       }
     }
-    mirror.target ??= new THREE.WebGLRenderTarget(mirror.wide, tall, {
-      type: floats ? THREE.HalfFloatType : THREE.UnsignedByteType,
-      samples: 0,
-    });
+    if (!mirror.target) {
+      mirror.target = new THREE.WebGLRenderTarget(mirror.wide, tall, {
+        type: floats ? THREE.HalfFloatType : THREE.UnsignedByteType,
+        // The reflection was the one un-antialiased surface in the
+        // house, so its edges stepped and crawled as the camera moved.
+        // A small target redrawn a few times a second can afford 2x
+        // on a phone (one live target at a time there), 4x elsewhere.
+        samples: isMobile ? 2 : 4,
+      });
+      // Mipmaps too: without them a mirror seen small shimmers as its
+      // picture is minified. Same resolution, no graphics downgrade.
+      mirror.target.texture.generateMipmaps = true;
+      mirror.target.texture.minFilter = THREE.LinearMipmapLinearFilter;
+    }
     // The same camera, reflected in the glass. Flipped left to right as well, so shapes don't turn inside out
     plane.setFromNormalAndCoplanarPoint(normal, centre);
     const { x: nx, y: ny, z: nz } = plane.normal;
@@ -238,17 +248,23 @@ export function createMirrors(specs: MirrorSpec[], { renderer, scene, isMobile, 
           continue;
         }
         mirror.unseen = 0;
+        // Redraw cadence: a big lively mirror at ~3fps on a phone read
+        // as steppy, Biggs jumping pose to pose in the glass. ~4.5fps
+        // when it's big and he's moving is the compromise that keeps
+        // the extra scene draw from heating the phone; still scenes
+        // stay slow, since the projective picture already tracks the
+        // camera between redraws.
         const every = isMobile
           ? !lively
-            ? 0.85
+            ? 0.6
             : size > 0.35
-            ? 0.32
-            : 0.55
+            ? 0.22
+            : 0.38
           : !lively
-          ? 0.45
+          ? 0.3
           : size > 0.35
           ? 0.055
-          : 0.16;
+          : 0.11;
         const late = mirror.age / every;
         if (late >= 1 && (!due || late > due.late)) due = { mirror, box, late };
       }

@@ -9,7 +9,8 @@
     "build": "vite build && node scripts/compress-models.mjs && node -e \"const fs=require('fs'),p=require('path');(function walk(d){for(const e of fs.readdirSync(d,{withFileTypes:true})){if(e.name==='.vite'||e.name==='.vite-temp')continue;const f=p.join(d,e.name);if(e.isDirectory())walk(f);else if(e.name.endsWith('.map'))fs.rmSync(f,{force:true});}})('node_modules')\"",
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
-    "lint": "tsc --noEmit"
+    "lint": "tsc --noEmit",
+    "check:decisions": "node scripts/check-decisions.mjs"
   },
   "dependencies": {
     "@google/genai": "^3.6.1",

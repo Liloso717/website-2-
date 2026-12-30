@@ -27,7 +27,7 @@ import { buildVillaArchitecture } from './buildArchitecture';
 import { buildDrivewayCars } from './buildCars';
 import type { CarInteriorHandle } from './buildCarInterior';
 import { pauseCarStation, stationNow } from '../services/stationPlayer';
-import { CAR_BAYS, CITY_BAY, CITY_EXIT_SPOT, CITY_SPARE_BAYS, elevatorBusy, footprintOf, footprintSeparation, planAutoMove, PLATFORM_SPOT, resolveVehicleCollision, sameDriveLevel, SPARE_BAYS, stepAutoMove, stepVehicle, type AutoMoveRun, type CarBay, type DriveBoundary, type SolidRect, type VehicleSpec, type VehicleState } from './driveVehicles';
+import { CAR_BAYS, CITY_BAY, CITY_EXIT_SPOT, CITY_SPARE_BAYS, elevatorBusy, footprintOf, footprintSeparation, inCityWalkCorridor, planAutoMove, PLATFORM_SPOT, resolveVehicleCollision, sameDriveLevel, SPARE_BAYS, stageCityCar, stepAutoMove, stepVehicle, type AutoMoveRun, type CarBay, type DriveBoundary, type SolidRect, type VehicleSpec, type VehicleState } from './driveVehicles';
 import { NAV_DESTINATIONS, planRoute, planRouteToPoint, routeProgress, TELEPORT_DESTINATIONS, type NavProgress, type NavRoute } from './cityNav';
 import { buildCarElevator } from './buildCarElevator';
 import {
@@ -389,8 +389,8 @@ export interface VillaSceneOptions {
   onOpenMap?: (placeId: string | null) => void;
   /** The course is open in his hands, and has this many pages. Null once it's back on the shelf */
   onBookOpen?: (pages: number | null) => void;
-  /** Opens one of his socials */
-  onOpenLink?: (href: string) => void;
+  /** A bio-wall social plaque was tapped. The house shows its own sheet first; leaving is a second, explicit tap there */
+  onOpenLink?: (href: string, label: string) => void;
   /** A day was tapped on his wall calendar */
   onOpenDay?: (dateKey: string) => void;
   /** The wall calendar's page was turned */
@@ -486,23 +486,6 @@ const MIRROR_STOPS: Record<'main' | 'closet', PoseTarget> = {
   },
 };
 
-// Open spots where nothing hides him while he's on his phone
-const PHONE_STOPS: Record<'upstairs' | 'downstairs', PoseTarget> = {
-  downstairs: {
-    floor: 'downstairs',
-    pos: OPEN_SPOT,
-    facingY: 0.2,
-    clip: 'holdUp',
-    label: 'On W Club Social',
-  },
-  upstairs: {
-    floor: 'upstairs',
-    pos: new THREE.Vector3(1.75, UPPER_Y, 5.6),
-    facingY: 0.1,
-    clip: 'holdUp',
-    label: 'On W Club Social',
-  },
-};
 
 // Right in front of the open east loft wall, within direct arm's reach of the calendar and tour map
 const scheduleStop = (z: number, lookZ: number, label: string): PoseTarget => ({
@@ -1507,6 +1490,16 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   const textures = createVillaTextures(isMobile);
   const villa = buildVillaArchitecture(textures);
   const cars = buildDrivewayCars();
+  // Every house point light except the two outdoor lamps (those already toggle
+  // on phones after dark): the four interior lamps plus the tank's two blue
+  // spills. Collected once so they can all switch off together in Nashville,
+  // where the street sits ~62m below them and their reach is at most 11.5m —
+  // down there they add exactly nothing to the picture but still cost every
+  // pixel of the city its share of eleven point lights.
+  const houseCoreLights: THREE.PointLight[] = [];
+  villa.group.traverse((obj: any) => {
+    if (obj.isPointLight && !villa.exteriorLights.includes(obj)) houseCoreLights.push(obj);
+  });
   const biggs = buildBiggsCharacter(textures, options.initialOutfit ?? 'teal-tank');
 
   scene.add(villa.group);
@@ -4448,7 +4441,6 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   }
 
   let activeAudioInteraction: 'radio' | 'ipod' | null = null;
-  let activeIpodDock: 'showroom' | 'studio' | null = null;
   let audioWidgetOpen = false;
 
   // Whatever he's using, the camera looks at its screen, in every view
@@ -4554,7 +4546,6 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       if (pendingPickup?.kind === 'ipod') cancelPendingPickup();
       const wasAudio = activeAudioInteraction !== null;
       activeAudioInteraction = null;
-      activeIpodDock = null;
       audioWidgetOpen = false;
       villa.audioProps.setIpodPickedUp(null);
       biggs.setAudioInteractionMode(null);
@@ -4590,7 +4581,6 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     showroomFocusHoldTimer = 24;
 
     if (device === 'radio') {
-      activeIpodDock = null;
       villa.audioProps.setIpodPickedUp(null);
       biggs.setAudioInteractionMode('radio');
       activityMode = 'showroom';
@@ -4625,7 +4615,6 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       typeof preferUpstairsIpod === 'boolean'
         ? preferUpstairsIpod
         : currentFloor === 'upstairs';
-    activeIpodDock = useStudioIpod ? 'studio' : 'showroom';
     villa.audioProps.setIpodPickedUp(null);
     biggs.setAudioInteractionMode(null);
 
@@ -4907,7 +4896,6 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   const fpEyeTarget = new THREE.Vector3();
   const fpLookDir = new THREE.Vector3();
   const fpRotAxisY = new THREE.Vector3(0, 1, 0);
-  const fpRotAxisRight = new THREE.Vector3();
   const spCamPos = new THREE.Vector3();
   const spLookTarget = new THREE.Vector3();
 
@@ -5468,7 +5456,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       ['sofa', 'Roof deck', 'Sit down', new THREE.Vector3(ROOF_SEAT_SIDE.x, ROOF.y, ROOF_SEAT_SIDE.z), [ROOF.seat.x - 0.25, ROOF.y + 1.05, ROOF.seat.z + 0.2]],
       ['sofa', 'Roof ledge', 'Sit on the ledge', new THREE.Vector3(LEDGE_SIDE.x, ROOF.y, LEDGE_SIDE.z), [LEDGE.x, ROOF.y + 0.55, LEDGE.z - 0.16]],
       ['telescope', 'Telescope', 'See the city', new THREE.Vector3(SCOPE_SIDE.x, ROOF.y, SCOPE_SIDE.z), [SCOPE.x, SCOPE.y + 1.78, SCOPE.z]],
-      ['waves', 'Staircase fish tank', 'Feed the fish', new THREE.Vector3(1.55, UPPER_Y, 3.35), [1.15, 4.65, 3.35]],
+      ['waves', 'Staircase fish tank', 'Feed the fish', new THREE.Vector3(2.12, UPPER_Y, 3.35), [1.78, 4.65, 3.35]],
       ['cup', 'Hydration bar', 'See the menu', new THREE.Vector3(BAR_SPOT.x, ROOF.y, BAR_SPOT.z), [BAR.x - 0.2, ROOF.y + 1.98, BAR.menuZ]],
       ['slide', 'Trap door slide', 'Trap door slide', new THREE.Vector3(TRAP_DOOR.stand.x, ROOF.y, TRAP_DOOR.stand.z), [TRAP_DOOR.x, ROOF.y + 1.5, TRAP_DOOR.z]],
       ['calendar', 'Live Calendar', 'Live Calendar', SCHEDULE_STOPS.calendar.pos, [SCHEDULE_WALL.x - 0.12, 5.95, SCHEDULE_WALL.calendarZ]],
@@ -6198,7 +6186,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
         else
           buildPathTo({
             floor: 'upstairs',
-            pos: new THREE.Vector3(1.55, UPPER_Y, 3.35),
+            pos: new THREE.Vector3(2.12, UPPER_Y, 3.35),
             facingY: -Math.PI / 2,
             clip: 'window',
             label: 'Feeding the staircase fish',
@@ -6307,7 +6295,9 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
         return true;
       }
       if (rawAction === 'link') {
-        options.onOpenLink?.(String(obj.userData.villaTo));
+        // Never straight out of the house: the sheet inside names the
+        // destination and leaving takes its own explicit tap
+        options.onOpenLink?.(String(obj.userData.villaTo), label);
         return true;
       }
       const action = rawAction;
@@ -7001,11 +6991,22 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     // while lit (after dark, fog, or a headlight flash) — all three toggle
     // together, so the light count changes once, not per car. Same picture:
     // off was intensity 0. On phones the outdoor lamps already did this.
-    cars.headlightSpots.forEach((l) => (l.visible = pal.carLightsOn || flashPulse > 1));
-    if (isMobile && !cityVisit) {
-      // Every lamp is worked out for every pixel, so phones only pay for the outdoor ones after dark
-      villa.exteriorLights.forEach((l) => (l.visible = pal.carLightsOn));
-    }
+    // In Nashville the whole house is out of every lamp's reach (street level
+    // is ~62m down, the longest reach is 11.5m), so the six house lamps, the
+    // two outdoor ones and the parked cars' beams switch off together and the
+    // city is lit by the sun, the sky and the driven car's own beam alone:
+    // 11 point lights a pixel at night in the house, 1 down in the city.
+    // The count only changes on the trip down or back up, and three.js keeps
+    // both shader variants, so it compiles once each way, not per frame.
+    const awayFromHouse = cityWalk || cityVisit !== null || (driving !== null && driving.state.y < -10);
+    houseCoreLights.forEach((l) => (l.visible = !awayFromHouse));
+    villa.exteriorLights.forEach(
+      (l) => (l.visible = !awayFromHouse && (!isMobile || pal.carLightsOn))
+    );
+    cars.headlightSpots.forEach((l) => {
+      const driven = driving !== null && l.parent?.userData.carName === driving.name;
+      l.visible = (pal.carLightsOn || flashPulse > 1) && (!awayFromHouse || driven);
+    });
 
     villa.cobblestoneMat.roughness = THREE.MathUtils.lerp(
       villa.cobblestoneMat.roughness,
@@ -7305,13 +7306,15 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       spec: { wheelbase: 2.14, halfWidth: 0.87, maxSpeed: 9, maxReverse: 3, accel: 4.2 },
       seat: { x: 0.26, y: 0.8, z: -0.01, scale: 0.55 },
     },
+    // Fallback seats match buildCarInterior's layouts exactly, head
+    // clearance included, so Biggs fits the same with or without interior
     'Maybach Two-Tone': {
       spec: { wheelbase: 2.24, halfWidth: 0.71, maxSpeed: 10.5, maxReverse: 3.2, accel: 5 },
-      seat: { x: 0.22, y: 0.25, z: -0.13, scale: 0.55 },
+      seat: { x: 0.22, y: 0.16, z: -0.13, scale: 0.52 },
     },
     'Turquoise Supercar': {
       spec: { wheelbase: 1.76, halfWidth: 0.75, maxSpeed: 12, maxReverse: 3.2, accel: 6 },
-      seat: { x: 0.21, y: 0.18, z: -0.12, scale: 0.47 },
+      seat: { x: 0.21, y: 0, z: -0.08, scale: 0.54 },
     },
   };
   cars.carClickTargets.forEach((car, i) => {
@@ -7418,7 +7421,6 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     Math.abs(x - ELEVATOR.x) <= ELEVATOR.halfW - shrink && Math.abs(z - ELEVATOR.z) <= ELEVATOR.halfD - shrink;
   const elevatorAtHouse = () => elevator.y > -1;
   const elevatorAtCity = () => elevator.y < CITY_STREET_Y + 1;
-
 
   /** A parked car sitting on the elevator platform (not the one being driven or excluded) */
   function platformBlocker(levelY: number, exclude?: DriveVehicle | null): DriveVehicle | null {
@@ -8075,9 +8077,10 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       }
       // Outside the tunnel/riverfront corridor he can't walk to it in a
       // straight line, so stage it at the closest verified-clear
-      // riverfront spot first. Verified-clear only — never stacked.
-      const inCorridor = v.state.z >= -2 && v.state.z <= 38 && v.state.x >= -30 && v.state.x <= 45;
-      if (!inCorridor) {
+      // riverfront spot first. Verified-clear only — never stacked, and
+      // stageCityCar checks clearance at street level even when the car
+      // was left up on a deck, so it never lands floating over another car.
+      if (!inCityWalkCorridor(v.state)) {
         const spots: CarBay[] = [
           CITY_EXIT_SPOT,
           { x: -2.5, z: 30, yaw: -Math.PI / 2, id: 'cityExit' },
@@ -8086,15 +8089,22 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
           CITY_BAY,
           { x: 36, z: 30, yaw: Math.PI / 2, id: 'cityBay' },
         ];
-        const bay = spots.find((spot) => spotClearFor(v, spot));
+        const bay = stageCityCar(
+          v.state,
+          v.name,
+          spots,
+          driveVehicles
+            .filter((o) => o !== v)
+            .map((o) => ({ name: o.name, x: o.state.x, z: o.state.z, y: o.state.y, yaw: o.state.yaw })),
+          CITY_STREET_Y
+        );
         if (!bay) {
           options.onToast?.('Riverfront spots are full — move a car first');
           return;
         }
-        v.state.x = bay.x;
-        v.state.z = bay.z;
-        v.state.yaw = bay.yaw;
-        v.state.speed = 0;
+        if (elevator.occupant === v) elevator.occupant = null;
+        v.group.rotation.x = 0;
+        v.group.rotation.z = 0;
         placeVehicle(v, 0.016, 0);
       }
       pickupTrip = {
@@ -8330,10 +8340,12 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     autoMoveQueue.length = 0;
     if (autoMove) cancelAutoMoveFor(autoMove.vehicle);
     const v = driving;
+    // House level BEFORE the bay check: at street height the clear check
+    // skipped every garage car, so he could land stacked on one in its bay
+    v.state.y = 0;
     const bay = freeHouseBayFor(v);
     v.state.x = bay.x;
     v.state.z = bay.z;
-    v.state.y = 0;
     v.state.yaw = bay.yaw;
     v.state.speed = 0;
     v.state.steer = 0;
@@ -8983,7 +8995,8 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     const at = driving
       ? driving.state
       : { x: biggs.root.position.x, z: biggs.root.position.z, y: biggs.root.position.y };
-    navProgress = routeProgress(navRoute, at);
+    // Continuity: stay matched to the leg he was on, not a parallel leg
+    navProgress = routeProgress(navRoute, at, navProgress?.travelled);
     if (navProgress.arrived && at.y < -10) {
       options.onToast?.(`You made it: ${navRoute.destination.name}`);
       navRoute = null;
@@ -9453,7 +9466,6 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     fpCamera.updateMatrixWorld();
   }
 
-
   for (const v of driveVehicles) {
     v.group.traverse((o) => {
       if ((o as THREE.Mesh).isMesh) o.frustumCulled = false;
@@ -9597,11 +9609,15 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     const gap = (now - lastTick) / 1000;
     lastTick = now;
     // Pictures are still arriving for the first while, and a long gap is a switched tab. A steady 30 a
-    // second is fine: Low Power Mode holds every phone there, and a blurrier picture wouldn't speed it up
-    if (gap > 0.25 || (age += gap) < 9) return;
+    // second is fine: Low Power Mode holds every phone there, and a blurrier picture wouldn't speed it up.
+    // The warm-up used to be 9s of ignoring plus 2.5s of proving it, so a phone that was struggling
+    // cooked at full sharpness for ~11s before the first step down. 2.5s covers the opening texture
+    // burst (long load gaps don't count toward it), and ~1s of sustained slow frames is proof enough;
+    // a wrong step down still climbs back up below, and the saved level only ever moves one step.
+    if (gap > 0.25 || (age += gap) < 2.5) return;
     slowFor = gap > 0.042 ? slowFor + gap : Math.max(0, slowFor - gap * 2);
     smoothFor = gap < 0.024 ? smoothFor + gap : Math.max(0, smoothFor - gap * 4);
-    if (slowFor > 2.5) {
+    if (slowFor > 1.0) {
       if (sharp && stillStep < STILL_STEPS.length - 1) {
         stillStep += 1;
         applyRatio();
@@ -9610,7 +9626,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       } else {
         slowFor = 0;
       }
-    } else if (quality > 0 && retries > 0 && smoothFor > 6) {
+    } else if (quality > 0 && retries > 0 && smoothFor > 4) {
       retries -= 1;
       setQuality(quality - 1);
     }

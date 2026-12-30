@@ -44,7 +44,6 @@ export const CATEGORIES: { id: CategoryId; label: string }[] = [
 
 /** Official merch store on Printful (checkout, printing and shipping handled there). */
 export const PRINTFUL_STORE_URL = 'https://thewclubiggs.printful.me';
-const PRINTFUL_UTM = '?utm_source=thewclubbiggs&utm_medium=site&utm_campaign=merch';
 
 export const WARDROBE_ITEMS: WardrobeItem[] = [
   // WHITE TITAN UP 615 JERSEY & BIGGS 717 FLAME SWEATPANTS (BASE #5 COLLECTION)
@@ -1658,7 +1657,6 @@ WARDROBE_ITEMS.push(
     })
   )
 );
-
 
 export const SUIT_COLORWAYS: SuitColorway[] = [
   {

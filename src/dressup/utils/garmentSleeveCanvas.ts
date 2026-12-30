@@ -268,7 +268,7 @@ function drawContainedImage(
 function drawPressedSuitOnHanger(
   ctx: CanvasRenderingContext2D,
   w: number,
-  h: number,
+  _h: number,
   colorwayId: SuitColorwayId,
   hasRealOuter: boolean,
   hasRealShirt: boolean,

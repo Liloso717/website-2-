@@ -214,7 +214,7 @@ export function SponsorFrameCard({
                   href={safeHref}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-xs sm:text-[13px] font-bold tracking-tight text-white hover:underline truncate inline-flex items-center gap-0.5 min-w-0"
+                  className="relative text-xs sm:text-[13px] font-bold tracking-tight text-white hover:underline truncate inline-flex items-center gap-0.5 min-w-0 after:absolute after:-inset-y-3.5 after:inset-x-0 after:content-['']"
                 >
                   <span className="truncate">{sponsor.brandName}</span>
                   <ArrowUpRight className="w-3 h-3 shrink-0 opacity-75" />
@@ -237,7 +237,7 @@ export function SponsorFrameCard({
                 type="button"
                 onClick={onPrev}
                 aria-label="Previous sponsor"
-                className="w-5 h-5 rounded-md bg-white/8 hover:bg-white/18 text-white/75 hover:text-white inline-flex items-center justify-center cursor-pointer border-0 transition-colors"
+                className="w-11 h-11 rounded-md bg-white/8 hover:bg-white/18 text-white/75 hover:text-white inline-flex items-center justify-center cursor-pointer border-0 transition-colors"
               >
                 <ChevronLeft className="w-3 h-3" strokeWidth={2.4} />
               </button>
@@ -248,7 +248,7 @@ export function SponsorFrameCard({
                 type="button"
                 onClick={onNext}
                 aria-label="Next sponsor"
-                className="w-5 h-5 rounded-md bg-white/8 hover:bg-white/18 text-white/75 hover:text-white inline-flex items-center justify-center cursor-pointer border-0 transition-colors"
+                className="w-11 h-11 rounded-md bg-white/8 hover:bg-white/18 text-white/75 hover:text-white inline-flex items-center justify-center cursor-pointer border-0 transition-colors"
               >
                 <ChevronRight className="w-3 h-3" strokeWidth={2.4} />
               </button>
@@ -260,7 +260,7 @@ export function SponsorFrameCard({
             <button
               type="button"
               onClick={onBookSlot}
-              className="relative z-10 h-7 px-2.5 rounded-lg bg-white/10 hover:bg-white/20 border border-white/16 text-[12px] font-semibold tracking-tight text-white inline-flex items-center gap-1 shrink-0 cursor-pointer transition-colors whitespace-nowrap"
+              className="relative z-10 min-h-[44px] px-2.5 rounded-lg bg-white/10 hover:bg-white/20 border border-white/16 text-[12px] font-semibold tracking-tight text-white inline-flex items-center gap-1 shrink-0 cursor-pointer transition-colors whitespace-nowrap"
               title="Feature your brand in this top main-page sponsor frame"
             >
               <Plus className="w-3 h-3" strokeWidth={2.4} />
@@ -302,7 +302,7 @@ export function SponsorFrameCard({
             <button
               type="button"
               onClick={onBookSlot}
-              className="relative z-10 h-7 px-2.5 sm:px-3 rounded-lg bg-[#F3D98B] hover:bg-[#FAF0CA] text-[#14110B] text-[12px] font-bold tracking-tight inline-flex items-center gap-1 shrink-0 cursor-pointer border-0 transition-colors whitespace-nowrap shadow-sm"
+              className="relative z-10 min-h-[44px] px-2.5 sm:px-3 rounded-lg bg-[#F3D98B] hover:bg-[#FAF0CA] text-[#14110B] text-[12px] font-bold tracking-tight inline-flex items-center gap-1 shrink-0 cursor-pointer border-0 transition-colors whitespace-nowrap shadow-sm"
             >
               <span>Book Slot</span>
               <ArrowUpRight className="w-3 h-3" strokeWidth={2.4} />
@@ -377,7 +377,7 @@ export const SiteSponsorFrameSlot = React.memo(function SiteSponsorFrameSlot({
       aria-label="Official Sponsor Frame"
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
-      className={`fixed top-[52px] sm:top-[58px] left-2.5 sm:left-4 lg:left-6 z-20 flex flex-col items-start gap-1 transition-opacity duration-200 ${
+      className={`fixed top-[64px] sm:top-[70px] left-2.5 sm:left-4 lg:left-6 z-20 flex flex-col items-start gap-1 transition-opacity duration-200 ${
         mobileExpanded
           ? 'w-[min(92vw,340px)] md:w-[264px] lg:w-[292px]'
           : 'w-auto max-w-[188px] md:max-w-none md:w-[264px] lg:w-[292px]'
@@ -431,7 +431,7 @@ export const SiteSponsorFrameSlot = React.memo(function SiteSponsorFrameSlot({
                     ? `Expand sponsor ${currentSponsor.brandName}`
                     : 'Expand official sponsor slot'
                 }
-                className="md:hidden inline-flex items-center gap-1.5 max-w-full px-2 py-1 rounded-lg bg-[#0F0C0A]/82 border text-[12px] font-semibold text-white shadow-[0_4px_14px_rgba(0,0,0,0.34)] cursor-pointer"
+                className="md:hidden inline-flex min-h-[44px] items-center gap-1.5 max-w-full px-2.5 py-1 rounded-lg bg-[#0F0C0A]/82 border text-[12px] font-semibold text-white shadow-[0_4px_14px_rgba(0,0,0,0.34)] cursor-pointer"
                 style={{ borderColor: palette.frameBorder }}
               >
                 <span
@@ -475,7 +475,7 @@ export const SiteSponsorFrameSlot = React.memo(function SiteSponsorFrameSlot({
                 onClick={() => setMobileExpanded(false)}
                 aria-label="Minimize sponsor slot"
                 title="Minimize to view hero"
-                className="md:hidden absolute -top-2.5 -right-2 z-30 w-5 h-5 rounded-full bg-[#14110E] border border-white/25 text-white/85 hover:text-white inline-flex items-center justify-center shadow-md cursor-pointer"
+                className="md:hidden absolute -top-2.5 -right-2 z-30 w-5 h-5 rounded-full bg-[#14110E] border border-white/25 text-white/85 hover:text-white inline-flex items-center justify-center shadow-md cursor-pointer after:absolute after:-inset-3 after:content-['']"
               >
                 <X className="w-3 h-3" strokeWidth={2.6} />
               </motion.button>

@@ -66,7 +66,6 @@ export function SponsorView({
   activeSponsors,
   currentUser,
   handleSponsorLogoUpload,
-  onCloseModal,
   onSponsorPublished,
   setActiveSponsors,
   setSponsorAccentTone,

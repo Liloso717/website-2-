@@ -230,19 +230,49 @@ export function buildBackyard(): BackyardHandle {
     map.dispose();
     art.width = art.height = 0;
   });
-  const top = new THREE.ShapeGeometry(shapes).rotateX(-Math.PI / 2);
-  const spot = top.getAttribute('position');
-  const uv = top.getAttribute('uv');
+  // A rounded rectangle in shape space (x, -z), like groundShapes uses
+  const roundedRect = (x0: number, x1: number, z0: number, z1: number, r: number) => {
+    const [y0, y1] = [-z1, -z0];
+    const s = new THREE.Shape();
+    s.moveTo(x0 + r, y0);
+    s.lineTo(x1 - r, y0);
+    s.quadraticCurveTo(x1, y0, x1, y0 + r);
+    s.lineTo(x1, y1 - r);
+    s.quadraticCurveTo(x1, y1, x1 - r, y1);
+    s.lineTo(x0 + r, y1);
+    s.quadraticCurveTo(x0, y1, x0, y1 - r);
+    s.lineTo(x0, y0 + r);
+    s.quadraticCurveTo(x0, y0, x0 + r, y0);
+    return s;
+  };
+  // Only the turf is painted on the ground canvas, so the turf mesh is
+  // only the field (plus a margin for its white border stroke) instead
+  // of the whole plot alpha-tested away. Same UVs, same picture.
+  const turfTop = new THREE.ShapeGeometry(
+    roundedRect(TURF.x0 - 0.06, TURF.x1 + 0.06, TURF.z0 - 0.06, TURF.z1 + 0.06, 0.86)
+  ).rotateX(-Math.PI / 2);
+  const spot = turfTop.getAttribute('position');
+  const uv = turfTop.getAttribute('uv');
   for (let i = 0; i < uv.count; i++) uv.setXY(i, (spot.getX(i) - plot.x0) / w, 1 - (spot.getZ(i) - plot.z0) / l);
-  const ground = new THREE.Mesh(top, groundMat);
+  const ground = new THREE.Mesh(turfTop, groundMat);
   ground.position.y = GROUND;
   ground.receiveShadow = true;
   group.add(ground);
-  // The walkways: the museum floor's see-through glass over its pour
+  // The walkways: the museum floor's see-through glass over its pour.
+  // Cut out under the field's middle (inset, so the pour still runs
+  // under the turf's edge and border): nobody sees epoxy under opaque
+  // turf, and on a phone that was two full-field layers of overdraw.
+  // Both layers take shadows, like the patio's same stack, so Biggs
+  // and the cover don't float shadowless on the walkway.
+  const walkShapes = groundShapes(plot);
+  walkShapes[1].holes.push(roundedRect(TURF.x0 + 0.2, TURF.x1 - 0.2, TURF.z0 + 0.2, TURF.z1 - 0.2, 0.6));
+  const top = new THREE.ShapeGeometry(walkShapes).rotateX(-Math.PI / 2);
   const under = new THREE.Mesh(top, createEpoxyFloorBacking(true));
   under.position.y = GROUND - 0.024;
+  under.receiveShadow = true;
   const glass = new THREE.Mesh(top, createEpoxyTigerFloor());
   glass.position.y = GROUND - 0.01;
+  glass.receiveShadow = true;
   glass.renderOrder = 1;
   glass.name = 'back walkway, see-through epoxy tiger';
   group.add(under, glass);
@@ -251,8 +281,10 @@ export function buildBackyard(): BackyardHandle {
   const along = new THREE.PlaneGeometry(sill.x1 - sill.x0, sill.z1 - sill.z0).rotateX(-Math.PI / 2).translate((sill.x0 + sill.x1) / 2, 0, (sill.z0 + sill.z1) / 2);
   const alongUnder = new THREE.Mesh(along, under.material);
   alongUnder.position.y = GROUND - 0.024;
+  alongUnder.receiveShadow = true;
   const alongGlass = new THREE.Mesh(along, glass.material);
   alongGlass.position.y = GROUND - 0.01;
+  alongGlass.receiveShadow = true;
   alongGlass.renderOrder = 1;
   group.add(alongUnder, alongGlass);
 

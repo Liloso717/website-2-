@@ -26,8 +26,14 @@ function collect(obj: any, skip: Set<unknown>, batches: Batches, loose?: THREE.M
     geo.getAttribute('normal') &&
     geo.getAttribute('uv')
   ) {
-    const height = new THREE.Vector3().setFromMatrixPosition(obj.matrixWorld).y > 3.3 ? 'up' : 'down';
-    const key = `${mat.uuid}|${obj.castShadow}|${obj.receiveShadow}|${height}`;
+    // Join by neighbourhood, not house-wide: one batch per material for the
+    // whole house has a bounding sphere covering everything, so the frustum
+    // test can never cull it and every vertex is shaded wherever the camera
+    // looks. ~7m cells (a room or two) by storey keep the draw-call saving
+    // while letting the far side of the house actually drop out in POV.
+    const at = new THREE.Vector3().setFromMatrixPosition(obj.matrixWorld);
+    const cell = `${Math.floor(at.x / 7)},${Math.floor(at.y / 3.6)},${Math.floor(at.z / 7)}`;
+    const key = `${mat.uuid}|${obj.castShadow}|${obj.receiveShadow}|${cell}`;
     const list = batches.get(key);
     if (list) list.push(obj);
     else batches.set(key, [obj]);

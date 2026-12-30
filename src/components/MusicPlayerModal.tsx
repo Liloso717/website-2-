@@ -163,8 +163,6 @@ export function MusicPlayerModal({
   adFreeRemainingLabel = '',
   onSkipRadioAd,
   onActivateAdFreePass,
-  scPlaybackBlocked = false,
-  onPauseBackgroundAudio,
 }: MusicPlayerModalProps) {
   const [skippedRadioAdInSession, setSkippedRadioAdInSession] =
     React.useState(false);
