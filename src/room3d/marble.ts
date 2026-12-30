@@ -209,7 +209,7 @@ let sharedSeeThroughFloor: THREE.MeshPhysicalMaterial | undefined;
  * wall to wall instead of tiling per panel.
  *
  * The solid version is the same design fully opaque, for floors where the
- * see-through version glitched on Mike's phone (showroom, garage): no
+ * see-through version glitched on Mike's phone (showroom, garage, pool floor): no
  * transparency, so no sorting artifacts, just glossy tiger print epoxy.
  *
  * Floors get a stronger print than walls. The print's stripes are dark teal
