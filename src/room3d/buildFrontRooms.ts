@@ -109,13 +109,6 @@ export function buildFrontRooms(): FrontRoomsHandle {
   die.rotation.set(0.12, 0.6, 0.08);
   die.castShadow = true;
   group.add(die);
-  // Single Some Smooth display bottle on the showroom window display stage
-  const showroomBottle = buildSmoothBottle();
-  showroomBottle.position.set(2.48, G + 0.14, windowZ);
-  showroomBottle.rotation.y = Math.PI * 0.85;
-  showroomBottle.scale.setScalar(1.3);
-  showroomBottle.userData.navPassable = true;
-  group.add(showroomBottle);
   plant(5.22, G, 3.80, 1.05);
   plant(-0.05, G, 1.05 + DEEPER, 1.05);
 
@@ -164,6 +157,13 @@ export function buildFrontRooms(): FrontRoomsHandle {
       join.add(place(new THREE.CylinderGeometry(0.16, 0.16, 0.02, 22), 0.72, U + 0.02, barZ + dz), ink);
       join.add(place(new THREE.TorusGeometry(0.15, 0.012, 6, 28).rotateX(Math.PI / 2), 0.72, U + 0.28, barZ + dz), brass);
     });
+  });
+  [-0.75, -0.6, -0.45, 0.62].forEach((dz, i) => {
+    const bottle = buildSmoothBottle();
+    bottle.position.set(-0.05 + (i % 2) * 0.1, U + 1.08, barZ + dz);
+    bottle.rotation.y = Math.PI / 2;
+    bottle.userData.navPassable = true;
+    group.add(bottle);
   });
   plant(5.22, U, 4.15, 1.1);
 

@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import sealUrl from '../assets/images/villa_seal_512.webp';
 import { Joiner, leaves, palm, place, seeded, tint, type Tint } from '../squads/shapes';
+import { buildSmoothBottle } from './buildHandProps';
 import { BRIDGE, bridgeHeight, buildRiver, RIVER } from './buildRiver';
 import { softBox } from './softBox';
 import type { StudioSet } from './types';
@@ -385,6 +386,15 @@ export function buildPatio(): PatioHandle {
   [0, 1, 2, 3].forEach((i) => shiny.add(place(new THREE.CylinderGeometry(0.028, 0.028, 0.03, 12).rotateX(Math.PI / 2), 5.42 + i * 0.22, 1.06, -5.26), black));
   box(0.62, 0.78, 0.02, 3.3, 0.5, -5.31, steel, 0.02, shiny);
   box(0.02, 0.5, 0.03, 3.54, 0.55, -5.335, black, 0.005, shiny);
+  // Some Smooth on the bar and in the ice, and glasses
+  const bottles = new THREE.Group();
+  [[3.0, 1.05, -5.72, 0.1], [3.16, 1.05, -5.74, -0.2], [3.08, 1.05, -5.6, 0.3], [4.62, 1.05, -5.78, -0.1], [4.45, 0.49, -9.0, -0.6], [-2.62, 0.09, -6.3, 0.4]].forEach(([x, y, z, turn]) => {
+    const bottle = buildSmoothBottle();
+    bottle.position.set(x, y, z);
+    bottle.rotation.y = turn + (z > -6 ? Math.PI : 0);
+    bottles.add(bottle);
+  });
+  group.add(bottles);
   [[3.4, 0xe2703a], [4.2, 0x17938e], [5, 0xe2703a]].forEach(([x, hex]) => {
     shiny.add(place(new THREE.CylinderGeometry(0.04, 0.03, 0.13, 14), x, 1.115, -5.95), tint(hex));
     solid.add(place(new THREE.TorusGeometry(0.03, 0.01, 6, 14), x + 0.045, 1.185, -5.95), tint(0xf4d482));
