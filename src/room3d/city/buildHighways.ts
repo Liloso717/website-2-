@@ -369,8 +369,31 @@ interface SignCell {
   uv?: [number, number, number, number];
 }
 
+/** A Tennessee state-route marker (SR-155 Briley Parkway): white, black border */
+function drawStateShield(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, shield: string) {
+  const h = w * 1.02;
+  ctx.beginPath();
+  ctx.roundRect(x + 2, y + 2, w - 4, h - 4, w * 0.12);
+  ctx.fillStyle = '#f4f6f4';
+  ctx.fill();
+  ctx.lineWidth = Math.max(3, w * 0.045);
+  ctx.strokeStyle = '#14181c';
+  ctx.stroke();
+  ctx.fillStyle = '#14181c';
+  ctx.textAlign = 'center';
+  ctx.font = `700 ${w * 0.16}px system-ui, sans-serif`;
+  ctx.fillText('TENNESSEE', x + w / 2, y + h * 0.26);
+  const num = shield.replace(/^SR-/, '');
+  ctx.font = `900 ${w * (num.length > 2 ? 0.42 : 0.52)}px system-ui, sans-serif`;
+  ctx.fillText(num, x + w / 2, y + h * 0.78);
+}
+
 /** An interstate shield: red crown, blue body, white number */
 function drawShield(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, shield: string) {
+  if (shield.startsWith('SR-')) {
+    drawStateShield(ctx, x, y, w, shield);
+    return;
+  }
   const h = w * 1.02;
   const path = (inset: number) => {
     const [l, r, t] = [x + inset, x + w - inset, y + inset];
@@ -446,14 +469,16 @@ function exitCell(ramp: HighwayRamp, arrow: string): SignCell {
   };
 }
 
-/** Shields arrive as 'I-40'; tolerate a bare '40' too */
-const shieldKey = (shield: string) => (shield.startsWith('I-') ? shield : `I-${shield}`);
+/** Shields arrive as 'I-40' or 'SR-155'; tolerate a bare '40' too */
+const shieldKey = (shield: string) =>
+  shield.startsWith('I-') || shield.startsWith('SR-') ? shield : `I-${shield}`;
 
 const CONTROL: Record<string, Record<string, string>> = {
   'I-40': { East: 'Knoxville', West: 'Memphis', North: 'Knoxville', South: 'Memphis' },
   'I-65': { North: 'Louisville', South: 'Birmingham', East: 'Louisville', West: 'Birmingham' },
   'I-24': { East: 'Chattanooga', West: 'Clarksville', North: 'Clarksville', South: 'Chattanooga' },
   'I-440': { East: 'I-40 East', West: 'I-40 West', North: 'I-65 North', South: 'I-65 South' },
+  'SR-155': { East: 'Briley Pkwy', West: 'Briley Pkwy', North: 'Briley Pkwy', South: 'Briley Pkwy' },
 };
 
 /** Shields over a direction and its control city; I-40 East also carries the airport */

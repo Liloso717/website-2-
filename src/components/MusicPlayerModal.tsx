@@ -490,7 +490,7 @@ export function MusicPlayerModal({
                 <div className="text-xs sm:text-[13px] text-[#141B27] truncate">
                   <strong className="font-semibold">{activeRadioAd.stationOrBrand}</strong>
                   <span className="text-slate-600"> — {activeRadioAd.adCopy}</span>
-                  {activeRadioAd.websiteUrl && (
+                  {activeRadioAd.websiteUrl && /^https?:\/\//i.test(activeRadioAd.websiteUrl) && (
                     <a
                       href={activeRadioAd.websiteUrl}
                       target="_blank"

@@ -38,7 +38,7 @@ export const VILLA_AD_SPACES: VillaAdSpace[] = [
     id: 'studio-banner',
     label: 'Studio Banner',
     placement: 'Villa Studio Banner',
-    where: 'On the UGC studio wall, above the pool.',
+    where: 'On TheWclubbiggs VIP wall, above the pool.',
     width: 1280,
     height: 480,
   },
@@ -68,7 +68,9 @@ export interface VillaAd {
   exclusiveTakeover?: boolean;
   /** Run length in hours (2 hours maximum). */
   durationHours?: number;
-  /** ISO timestamp when the ad expires (max 2 hours from launch). */
+  /** ISO timestamp the run starts; before it the ad does not show. */
+  startsAt?: string;
+  /** ISO timestamp when the ad expires (max 2 hours from launch). Missing/invalid = not showing. */
   expiresAt?: string;
   /** Legacy last day it shows, as YYYY-MM-DD. */
   endsOn?: string;

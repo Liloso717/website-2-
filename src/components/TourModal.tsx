@@ -478,7 +478,7 @@ export function TourModal({
   return (
     <div ref={containerRef} className="space-y-2.5 sm:space-y-3 animate-fadeIn">
       {/* Top Bar: Clean Wrapping Navigation & Calendar Utilities */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5 min-w-0">
         {subView === 'menu' && bookMeHubView === 'intro-folder' ? (
           <div className="hidden sm:flex items-center gap-1.5 text-xs text-white/75 shrink-0">
             <Calendar className="w-3.5 h-3.5 text-[#E9DFC9] shrink-0" />
@@ -497,14 +497,15 @@ export function TourModal({
                 setBookMeHubView('intro-folder');
               }
             }}
-            className="px-3 py-1.5 min-h-[36px] rounded-lg bg-[#F4F1EA] hover:bg-white text-[#1A1715] text-xs font-semibold shadow-sm border border-[#D8D1C4] cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
+            className="px-2.5 sm:px-3 py-1.5 min-h-11 rounded-lg bg-[#F4F1EA] hover:bg-white text-[#1A1715] text-xs font-semibold shadow-sm border border-[#D8D1C4] cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
           >
             <ArrowLeft className="w-3.5 h-3.5" strokeWidth={2.3} />
-            <span>Back to Book Me</span>
+            <span className="sm:hidden">Back</span>
+            <span className="hidden sm:inline">Back to Book Me</span>
           </button>
         )}
 
-        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <div className="flex flex-wrap items-center justify-end gap-1.5 sm:gap-2 min-w-0 flex-1">
           {onOpenCalendar && (
             <button
               type="button"
@@ -512,10 +513,11 @@ export function TourModal({
                 playIpodSound('select');
                 onOpenCalendar();
               }}
-              className="px-2.5 sm:px-3 py-1.5 min-h-[34px] rounded-lg bg-[#F0C24B] hover:bg-[#F7D06A] border border-[#F0C24B] text-[#14110A] text-[13px] sm:text-[13px] font-bold cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap transition-colors"
+              className="px-2.5 sm:px-3 py-1.5 min-h-11 rounded-lg bg-[#F0C24B] hover:bg-[#F7D06A] border border-[#F0C24B] text-[#14110A] text-[13px] sm:text-[13px] font-bold cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap transition-colors"
             >
               <CalendarDays className="w-3.5 h-3.5" strokeWidth={2.2} />
-              <span>Live Calendar</span>
+              <span className="sm:hidden">Calendar</span>
+              <span className="hidden sm:inline">Live Calendar</span>
             </button>
           )}
           <button
@@ -525,7 +527,7 @@ export function TourModal({
               setTicketSectionTab('events');
               navigateSubView(subView === 'tickets' ? 'menu' : 'tickets');
             }}
-            className={`px-2.5 sm:px-3 py-1.5 min-h-[34px] rounded-lg border text-[13px] font-semibold cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap transition-colors ${
+            className={`px-2.5 sm:px-3 py-1.5 min-h-11 rounded-lg border text-[13px] font-semibold cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap transition-colors ${
               subView === 'tickets'
                 ? 'bg-white border-white text-[#14110A]'
                 : 'bg-white/10 hover:bg-white/16 border-white/15 text-white/95'
@@ -540,7 +542,8 @@ export function TourModal({
                   : 'bg-[#F0C24B]/20 text-[#F0C24B]'
               }`}
             >
-              {totalLiveTicketsSold.toLocaleString()} sold
+              <span className="hidden min-[480px]:inline">{totalLiveTicketsSold.toLocaleString()} sold</span>
+              <span className="min-[480px]:hidden">{totalLiveTicketsSold.toLocaleString()}</span>
             </span>
           </button>
           <button
@@ -549,14 +552,15 @@ export function TourModal({
               playIpodSound('select');
               navigateSubView(subView === 'tour-map' ? 'menu' : 'tour-map');
             }}
-            className={`px-2.5 sm:px-3 py-1.5 min-h-[34px] rounded-lg border text-[13px] sm:text-[13px] font-semibold cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap transition-colors ${
+            className={`px-2.5 sm:px-3 py-1.5 min-h-11 rounded-lg border text-[13px] sm:text-[13px] font-semibold cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap transition-colors ${
               subView === 'tour-map'
                 ? 'bg-white border-white text-[#14110A]'
                 : 'bg-white/10 hover:bg-white/16 border-white/15 text-white/95'
             }`}
           >
             <Globe2 className="w-3.5 h-3.5" strokeWidth={2.2} />
-            <span>World Map</span>
+            <span className="sm:hidden">Map</span>
+            <span className="hidden sm:inline">World Map</span>
           </button>
           {currentUser ? (
             <span className="text-[13px] sm:text-[13px] text-emerald-300 flex items-center gap-1 whitespace-nowrap">
@@ -567,7 +571,7 @@ export function TourModal({
             <button
               type="button"
               onClick={onSignInCalendar}
-              className="px-2.5 sm:px-3 py-1.5 min-h-[34px] rounded-lg bg-white/10 hover:bg-white/16 border border-white/15 text-white/90 text-[13px] sm:text-[13px] font-medium cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap transition-colors"
+              className="px-2.5 sm:px-3 py-1.5 min-h-11 rounded-lg bg-white/10 hover:bg-white/16 border border-white/15 text-white/90 text-[13px] sm:text-[13px] font-medium cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap transition-colors"
             >
               <Calendar className="w-3.5 h-3.5 text-[#E9DFC9]" strokeWidth={2.2} />
               <span>Connect</span>

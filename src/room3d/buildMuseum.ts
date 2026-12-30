@@ -137,10 +137,17 @@ export function buildMuseum(mats: MuseumMaterials, covers: VideoCoversHandle, re
   // stays readable in the dim room.
   const floor = createEpoxyTigerFloor();
   const glassFloor = (w: number, d: number, x: number, z: number) => {
-    const paneMesh = box(w, 0.05, d, floor, x, 3.575, z);
-    paneMesh.castShadow = false;
-    paneMesh.receiveShadow = false;
-    paneMesh.renderOrder = 2;
+    // A face each way at the old slab's top (3.6) and bottom (3.55), never
+    // one transparent box: its far face blended through the near one
+    const face = (y: number, down: boolean) => {
+      const paneMesh = add(new THREE.PlaneGeometry(w, d), floor, x, y, z);
+      paneMesh.rotation.x = down ? Math.PI / 2 : -Math.PI / 2;
+      paneMesh.castShadow = false;
+      paneMesh.receiveShadow = false;
+      paneMesh.renderOrder = 2;
+    };
+    face(3.6, false);
+    face(3.55, true);
     const beam = (bw: number, bd: number, bx: number, bz: number) => {
       const b = box(bw, 0.09, bd, mats.black, bx, 3.555, bz);
       b.castShadow = false;
@@ -159,10 +166,16 @@ export function buildMuseum(mats: MuseumMaterials, covers: VideoCoversHandle, re
   // The museum ceiling matches the walls: see-through teal epoxy with the
   // tiger print. Same slab, same place, still in the walls group so the
   // cutaway hides it with the shell; exhibits and floor untouched
-  const ceiling = add(new THREE.BoxGeometry(6.1, 0.05, 4.7 + DEEPER), wall, -3.8, 6.57, -1.35 + DEEPER / 2, walls);
+  // A face each way at the old slab's bottom (6.545) and top (6.595)
+  const ceiling = add(new THREE.PlaneGeometry(6.1, 4.7 + DEEPER), wall, -3.8, 6.545, -1.35 + DEEPER / 2, walls);
+  ceiling.rotation.x = Math.PI / 2;
   ceiling.name = 'museum ceiling, see-through epoxy tiger';
   ceiling.castShadow = false;
   ceiling.renderOrder = 1;
+  const ceilingTop = add(new THREE.PlaneGeometry(6.1, 4.7 + DEEPER), wall, -3.8, 6.595, -1.35 + DEEPER / 2, walls);
+  ceilingTop.rotation.x = -Math.PI / 2;
+  ceilingTop.castShadow = false;
+  ceilingTop.renderOrder = 1;
 
   // Front glass, in step with the loft's — with an open gold-framed museum doorway aligned to the diveboard walkway
   const pane = (w: number, x: number, z: number, turn = 0, h = 2.92, y = 5.08) => {

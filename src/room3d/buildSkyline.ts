@@ -29,9 +29,11 @@ import { GREEN, Town } from './city/town';
 export interface SkylineHandle {
   group: THREE.Group;
   /** Building footprints in city coordinates, for driving collision */
-  colliders: { r: number; o: number; halfW: number; halfD: number }[];
+  colliders: { r: number; o: number; halfW: number; halfD: number; noCarve?: boolean }[];
+  /** Moving traffic near a scene point, as solid rects in vehicle state coords */
+  trafficSolidsNear: (x: number, z: number, yAboveStreet: number) => { x0: number; x1: number; z0: number; z1: number }[];
   /** The sky overhead, and at the edge of the world, which the city fades into. The darker it is, the more windows are lit */
-  setSky: (top: THREE.Color, horizon: THREE.Color, player?: CityPlayerCar | null, focus?: TrafficFocus | null) => void;
+  setSky: (top: THREE.Color, horizon: THREE.Color, player?: CityPlayerCar | null, focus?: TrafficFocus | null, sunDir?: THREE.Vector3 | null) => void;
   /** Frees all city geometries, materials, textures, and backing canvases */
   dispose: () => void;
 }
@@ -331,7 +333,9 @@ export function buildSkyline(light = false): SkylineHandle {
     top: { value: new THREE.Color(0xa9c9eb) },
     ambient: { value: new THREE.Color() },
     sunlight: { value: new THREE.Color() },
-    sunway: { value: new THREE.Vector3(0.5, 0.62, -0.6).normalize() },
+    // Scene-space direction TO the sun (east -x, north +z); setSky feeds
+    // the real Nashville bearing in, this is only the pre-first-frame guess
+    sunway: { value: new THREE.Vector3(-0.5, 0.62, 0.6).normalize() },
     lamps: { value: 0 },
     time: { value: 0 },
     focus: { value: new THREE.Vector2(0, 0) },
@@ -442,7 +446,19 @@ export function buildSkyline(light = false): SkylineHandle {
     part.traverse((mesh) => {
       // An order on a group counts for more than the order of what's in it
       if (!(mesh as THREE.Mesh).isMesh) return;
-      mesh.frustumCulled = false;
+      // Real bounds, so the whole city isn't drawn from indoors or into
+      // every mirror pass facing away from it. The filler/trees shader only
+      // ever shrinks instances toward their own base, so the unshrunk
+      // bounds are a safe superset and the picture is identical. Meshes a
+      // builder already marked frustumCulled=false stay that way: the
+      // traffic instancing moves every frame, so its bounds would go stale.
+      // The sky is centred on the camera in its shader, so it never culls.
+      if (mesh === sky) mesh.frustumCulled = false;
+      else if (mesh.frustumCulled) {
+        const instanced = mesh as THREE.InstancedMesh;
+        if (instanced.isInstancedMesh) instanced.computeBoundingSphere();
+        else if (!mesh.geometry.boundingSphere) mesh.geometry.computeBoundingSphere();
+      }
       mesh.raycast = () => {};
       mesh.renderOrder = 1 + i;
     });
@@ -527,14 +543,21 @@ export function buildSkyline(light = false): SkylineHandle {
       ...transit.colliders,
       ...airportTerminal.colliders,
       ...airportAirfield.colliders,
-      // Curbside parked traffic is solid too
-      ...traffic.parkedColliders,
+      // Curbside parked traffic is solid too, and exempt from the street
+      // carve (it sits in the street by design)
+      ...traffic.parkedColliders.map((c) => ({ ...c, noCarve: true })),
       // Highways bring none: containment is boundary-based, decks must not block streets below
       ...highways.colliders,
     ],
-    setSky: (over, horizon, player, focus) => {
+    trafficSolidsNear: (x, z, yAboveStreet) => traffic.solidsNear(x, z, yAboveStreet),
+    setSky: (over, horizon, player, focus, sunDir) => {
       uniforms.top.value.copy(over);
       uniforms.horizon.value.copy(horizon);
+      // City shading follows the same sun the discs/light use, so lit
+      // faces agree with the shadows instead of a fixed guess
+      if (sunDir && sunDir.lengthSq() > 1e-6) {
+        uniforms.sunway.value.copy(sunDir).normalize();
+      }
       const light = THREE.MathUtils.smoothstep(bright(horizon), 0.05, 0.3);
       const late = 1 - THREE.MathUtils.smoothstep(bright(over), 0.03, 0.3);
       const lamps = Math.max(1 - light, late * 0.86);

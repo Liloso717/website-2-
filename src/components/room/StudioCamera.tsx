@@ -137,7 +137,7 @@ export function StudioCamera({ onShoot, onLeave, leaveLabel = 'Hop off', onPhoto
         >
           <img
             src={shot.url}
-            alt={onLeave ? 'Biggs in the UGC studio' : 'Biggs in his fit'}
+            alt={onLeave ? 'Biggs in TheWclubbiggs VIP' : 'Biggs in his fit'}
             onClick={(e) => e.stopPropagation()}
             className="max-h-[72dvh] max-w-full rounded-2xl border-4 border-white shadow-[0_24px_60px_rgba(0,0,0,0.6)]"
           />

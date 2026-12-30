@@ -41,13 +41,13 @@ const SIGNS: { text: string; at: [number, number, number]; turn: number; wide?: 
   return [
     // In the entry hall
     { text: 'Showroom', at: [-0.83, over, hallZ], turn: LEFT },
-    { text: 'UGC Studio', at: [-3.17, over, hallZ], turn: RIGHT },
+    { text: 'TheWclubbiggs VIP', at: [-3.17, over, hallZ], turn: RIGHT },
     { text: 'Front door', at: [FRONT_DOOR.x, 2.86, HALL.z1 - 0.02], turn: BACK },
     // Coming back the other way
     { text: 'Entry hall', at: [-0.53, over, hallZ], turn: RIGHT },
     { text: 'Entry hall', at: [-3.31, over, hallZ], turn: LEFT },
     // Behind the stairs
-    { text: 'UGC Studio', at: [-0.53, 2.6, backZ], turn: RIGHT },
+    { text: 'TheWclubbiggs VIP', at: [-0.53, 2.6, backZ], turn: RIGHT },
     { text: 'Showroom', at: [-0.86, 2.6, backZ], turn: LEFT },
     { text: 'River & field', at: [(DOOR.x0 + DOOR.x1) / 2, 2.6, -3.62], turn: 0 },
     // Upstairs

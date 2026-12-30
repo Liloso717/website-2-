@@ -281,11 +281,25 @@ export function drawMiniMap(ctx: CanvasRenderingContext2D, w: number, h: number,
   ctx.font = '900 8px system-ui, sans-serif';
   ctx.fillText('H', hx, hy + 3);
 
-  // Route
+  // Route: the line ends at the street by the place; the pin marks the
+  // place itself, joined by a dashed walk-the-last-bit connector
   if (view.route && view.route.points.length > 1) {
     line(view.route.points, '#0e7490', 7);
     line(view.route.points, '#22d3ee', 4);
-    const dest = view.route.destination.at;
+    const dest = view.route.destination.pin ?? view.route.destination.at;
+    const end = view.route.points[view.route.points.length - 1];
+    if (Math.hypot(dest[0] - end[0], dest[1] - end[1]) > 25) {
+      const [ex, ey] = project(end);
+      const [px2, py2] = project(dest);
+      ctx.strokeStyle = 'rgba(239,68,68,0.75)';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.moveTo(ex, ey);
+      ctx.lineTo(px2, py2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
     const [dx, dy] = project(dest);
     ctx.fillStyle = '#ef4444';
     ctx.beginPath();
@@ -791,7 +805,20 @@ export function drawFreeRoamMap(ctx: CanvasRenderingContext2D, w: number, h: num
   if (view.route && view.route.points.length > 1) {
     line(view.route.points, '#0e7490', 6.5 * ui);
     line(view.route.points, '#22d3ee', 3.8 * ui);
-    const dest = view.route.destination.at;
+    const dest = view.route.destination.pin ?? view.route.destination.at;
+    const end = view.route.points[view.route.points.length - 1];
+    if (Math.hypot(dest[0] - end[0], dest[1] - end[1]) > 25) {
+      const [ex, ey] = project(end);
+      const [px2, py2] = project(dest);
+      ctx.strokeStyle = 'rgba(239,68,68,0.75)';
+      ctx.lineWidth = 2 * ui;
+      ctx.setLineDash([4 * ui, 4 * ui]);
+      ctx.beginPath();
+      ctx.moveTo(ex, ey);
+      ctx.lineTo(px2, py2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
     const nearPin = view.waypoint && Math.hypot(dest[0] - view.waypoint[0], dest[1] - view.waypoint[1]) < 60;
     if (!nearPin) {
       const [dx, dy] = project(dest);

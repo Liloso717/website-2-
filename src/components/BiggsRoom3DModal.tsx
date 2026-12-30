@@ -156,6 +156,7 @@ import { publishCareerToBoard } from '../services/careerLeaderboard';
 import { watchVillaAds } from '../services/villaAds';
 import { resolveVisibleVillaAds } from '../config/advertise';
 import type { VillaAd, VillaAdSpaceId } from '../room3d/adSpaces';
+import type { RadioAdSlot, SiteSponsor } from '../types';
 import { watchBtcPrice, type BtcPrice } from '../services/btcPrice';
 import { CITY_PLACES } from '../room3d/city/places';
 import { IPOD_GLASS, VillaIpod } from './room/VillaIpod';
@@ -288,6 +289,9 @@ export interface BiggsRoom3DModalProps {
   memberHandle?: string;
   memberDisplayName?: string;
   profileWinsCount?: number;
+  /** Other ad surfaces, so a $3,000 takeover there suppresses villa ads too. */
+  adSiteSponsors?: SiteSponsor[];
+  adRadioSlots?: RadioAdSlot[];
 }
 
 const ACTIVITY_ITEMS: { id: BiggsActivityMode; label: string; shortLabel: string; floorHint?: string }[] = [
@@ -415,6 +419,8 @@ export function BiggsRoom3DModal({
   memberHandle,
   memberDisplayName,
   profileWinsCount = 0,
+  adSiteSponsors,
+  adRadioSlots,
 }: BiggsRoom3DModalProps) {
   const mountRef = useRef<HTMLDivElement | null>(null);
   const controllerRef = useRef<VillaSceneController | null>(null);
@@ -427,6 +433,9 @@ export function BiggsRoom3DModal({
   onOpenIpodWidgetRef.current = onOpenIpodWidget;
   const onSyncAudioModeRef = useRef<((mode: 'ipod' | 'radio') => void) | undefined>(onSyncAudioMode);
   onSyncAudioModeRef.current = onSyncAudioMode;
+  const adContextRef = useRef<{ siteSponsors?: SiteSponsor[]; radioAdSlots?: RadioAdSlot[] }>({});
+  adContextRef.current = { siteSponsors: adSiteSponsors, radioAdSlots: adRadioSlots };
+  const allVillaAdsRef = useRef<VillaAd[]>([]);
   const [activeAudioDevice, setActiveAudioDevice] = useState<VillaAudioDeviceMode | null>(null);
   const [carRadioOpen, setCarRadioOpen] = useState(false);
   const [gpsOpen, setGpsOpen] = useState(false);
@@ -450,6 +459,16 @@ export function BiggsRoom3DModal({
   useEffect(() => {
     controllerRef.current?.setAudioWidgetOpen?.(isIpodWidgetExpanded);
   }, [isIpodWidgetExpanded]);
+
+  useEffect(() => {
+    if (allVillaAdsRef.current.length === 0) return;
+    const up = resolveVisibleVillaAds(allVillaAdsRef.current, Date.now(), {
+      siteSponsors: adSiteSponsors,
+      radioAdSlots: adRadioSlots,
+    });
+    setVillaAds(up);
+    controllerRef.current?.setAds(up);
+  }, [adSiteSponsors, adRadioSlots]);
 
   /** A job being worked, on the runway out back; `run` changes on "Again" to start the mini-game over */
   const [showtime, setShowtime] = useState<{ job: CareerJob; run: number; fit: JobFit } | null>(null);
@@ -1652,7 +1671,8 @@ export function BiggsRoom3DModal({
       });
       // Expired ads come down automatically; an active $3,000 takeover owns all spaces with zero competing ads
       stopAds = watchVillaAds((all) => {
-        const up = resolveVisibleVillaAds(all);
+        allVillaAdsRef.current = all;
+        const up = resolveVisibleVillaAds(all, Date.now(), adContextRef.current);
         setVillaAds(up);
         if (controllerRef.current === ctrl) ctrl.setAds(up);
       });
@@ -2252,7 +2272,7 @@ export function BiggsRoom3DModal({
     },
     {
       id: 'studio',
-      label: 'UGC Studio',
+      label: 'TheWclubbiggs VIP',
       icon: Camera,
       onPick: () => {
         setClothingHudActive(false);

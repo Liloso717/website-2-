@@ -117,6 +117,7 @@ const AdSpaceCard: React.FC<{ space: VillaAdSpace; ad?: VillaAd }> = ({ space, a
         tierUsd,
         exclusiveTakeover: tierUsd === AD_TAKEOVER_TIER_USD,
         durationHours: clampedHours,
+        startsAt: new Date().toISOString().slice(0, 40),
         expiresAt,
       })
     );
@@ -141,12 +142,12 @@ const AdSpaceCard: React.FC<{ space: VillaAdSpace; ad?: VillaAd }> = ({ space, a
                   ? over
                     ? ` · ended ${ad.endsOn}, no longer showing`
                     : ` · up until ${ad.endsOn}`
-                  : ' · up until you take it down'}
+                  : ' · no expiry set — not showing (put it up again to set a 2 hr window)'}
             </p>
           ) : (
             <p className="text-xs text-slate-400">Open. It shows a “Your brand here” ad.</p>
           )}
-          {ad?.websiteUrl && (
+          {ad?.websiteUrl && /^https?:\/\//i.test(ad.websiteUrl) && (
             <a href={ad.websiteUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-[13px] text-sky-300 hover:underline break-all">
               <span>{ad.websiteUrl}</span>
               <ExternalLink className="w-3 h-3 shrink-0" />

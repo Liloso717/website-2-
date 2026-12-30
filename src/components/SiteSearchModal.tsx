@@ -462,7 +462,7 @@ export function SiteSearchModal({
             <div>
               <div className="px-2 pb-1.5 flex items-center justify-between">
                 <span className="text-[11px] font-black uppercase tracking-[0.14em] text-[#5D564E]">
-                  Songs · Play on iPod ({matchedTracks.length})
+                  Songs · Play in Music ({matchedTracks.length})
                 </span>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">

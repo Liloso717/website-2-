@@ -22,9 +22,16 @@ import {
 import { db, handleFirestoreError, OperationType, ensureGuestAuth } from '../firebase';
 import {
   AD_MAX_HOURS,
+  AD_MAX_PRICE_USD,
+  AD_MIN_PRICE_USD,
   AD_TAKEOVER_TIER_USD,
-  isAdWindowExpired,
+  adTierForBudget,
+  cleanAdBrandLink,
+  computeAdWindow,
+  isAdWindowLive,
+  isHttpsUrl,
   isTakeoverSiteSponsor,
+  sponsorTierLabel,
   type AdTierUsd,
 } from '../config/advertise';
 import {
@@ -1376,7 +1383,11 @@ export async function postWallNote(params: {
     payload.trackTag = params.trackTag.trim().slice(0, 120);
   }
   if (params.mediaUrl && params.mediaUrl.trim()) {
-    payload.mediaUrl = params.mediaUrl.trim().slice(0, 350000);
+    // https-only: a javascript:/data: link must never reach the wall.
+    if (!isHttpsUrl(params.mediaUrl.trim())) {
+      throw new Error('That link needs to be a full https:// link.');
+    }
+    payload.mediaUrl = params.mediaUrl.trim().slice(0, 300);
   }
   if (Array.isArray(params.taggedHandles) && params.taggedHandles.length > 0) {
     const cleanTags = Array.from(
@@ -2661,6 +2672,65 @@ export function clearLocalMemberProfile(): void {
   }
 }
 
+export const PENDING_MEMBER_STORAGE_KEY = 'thewclubbiggs_pending_member_v1';
+
+/** A VIP request waiting on payment confirmation — never treated as active VIP. */
+export function loadLocalPendingMember(): MemberEnrollment | null {
+  try {
+    const raw = localStorage.getItem(PENDING_MEMBER_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as MemberEnrollment;
+    if (parsed && parsed.memberId && parsed.email && parsed.status === 'pending') return parsed;
+  } catch {
+    // ignore storage errors
+  }
+  return null;
+}
+
+export function saveLocalPendingMember(member: MemberEnrollment): void {
+  try {
+    localStorage.setItem(PENDING_MEMBER_STORAGE_KEY, JSON.stringify(member));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function clearLocalPendingMember(): void {
+  try {
+    localStorage.removeItem(PENDING_MEMBER_STORAGE_KEY);
+  } catch {
+    // ignore storage errors
+  }
+}
+
+/** Watches one membership doc so a pending request unlocks when the owner activates it. */
+export function subscribeMembership(
+  memberId: string,
+  onData: (member: MemberEnrollment | null) => void
+) {
+  return onSnapshot(
+    doc(db, 'memberships', memberId),
+    (snap) => onData(snap.exists() ? ({ ...(snap.data() as MemberEnrollment), memberId: snap.id }) : null),
+    () => onData(null)
+  );
+}
+
+/** Owner-only: activate a pending membership after payment is confirmed (rules enforce admin). */
+export async function activateMembership(memberId: string): Promise<void> {
+  await updateDoc(doc(db, 'memberships', memberId), { status: 'active' });
+}
+
+/** Owner-only list for the inbox (rules: admin read). */
+export function subscribeMemberships(onData: (members: MemberEnrollment[]) => void) {
+  const q = query(collection(db, 'memberships'), orderBy('createdAt', 'desc'), limit(50));
+  return onSnapshot(
+    q,
+    (snap) =>
+      onData(snap.docs.map((d) => ({ ...(d.data() as MemberEnrollment), memberId: d.id }))),
+    () => onData([])
+  );
+}
+
 export async function enrollOfficialMember(params: {
   fullName: string;
   email: string;
@@ -2680,17 +2750,21 @@ export async function enrollOfficialMember(params: {
     .replace(/[^a-z0-9_.-]/g, '')
     .slice(0, 30) || 'member';
 
+  // Bind to the caller's account (Google or silent guest) when available so
+  // rules can tie the record to its owner; guest flow still works without it.
+  const boundUid = (params.uid && params.uid.trim()) || (await ensureGuestAuth()) || undefined;
   const record: Record<string, unknown> = {
     memberId,
     fullName: params.fullName.trim().slice(0, 100),
     email: params.email.trim().toLowerCase().slice(0, 150),
     handle: cleanHandle,
     tier: params.tier,
-    status: 'active',
+    // Pending until payment is confirmed and the owner activates it — no free VIP.
+    status: 'pending',
     createdAt: nowIso,
   };
-  if (params.uid && params.uid.trim()) {
-    record.uid = params.uid.trim().slice(0, 128);
+  if (boundUid) {
+    record.uid = boundUid.slice(0, 128);
   }
   if (params.accountType) {
     record.accountType = params.accountType;
@@ -2714,10 +2788,10 @@ export async function enrollOfficialMember(params: {
       accountType: params.accountType,
       billingCycle: params.billingCycle,
       priceUsd: record.priceUsd as number | undefined,
-      status: 'active',
+      status: 'pending',
       createdAt: nowIso,
     };
-    saveLocalMemberProfile(enrollment);
+    saveLocalPendingMember(enrollment);
     return enrollment;
   } catch (error) {
     handleFirestoreError(error, OperationType.CREATE, `memberships/${memberId}`);
@@ -2725,7 +2799,7 @@ export async function enrollOfficialMember(params: {
 }
 
 // =============================================================================
-// SITE SPONSORS (Booked via Book Me -> Displayed Live in Main Page Top Frame)
+// SITE SPONSORS (Booked via Book Me -> pending until paid + owner-activated)
 // =============================================================================
 
 export const SITE_SPONSORS_STORAGE_KEY = 'thewclubbiggs_site_sponsors_v1';
@@ -2739,24 +2813,25 @@ export const FEATURED_SITE_SPONSOR: SiteSponsor = {
   accentTone: 'gold',
   logoDataUrl: '/assets/aistudio/thewclubbiggs_logo.webp',
   slotTier: 'Season Partner',
+  // House sponsor: explicit far-future expiry so fail-closed expiry keeps it up.
+  startsAt: '2020-01-01T00:00:00.000Z',
+  expiresAt: '2099-01-01T00:00:00.000Z',
   active: true,
   createdAt: '2099-01-01T00:00:00.000Z',
 };
 
 export function withFeaturedSiteSponsor(list: SiteSponsor[]): SiteSponsor[] {
-  const live = list.filter(
-    (item) =>
-      item &&
-      item.active !== false &&
-      !isAdWindowExpired(item.expiresAt)
-  );
+  const live = list.filter((item) => item && item.active === true && isAdWindowLive(item));
   // $3,000 Ad-Block Takeover: zero competing ads — no other tiers or sponsors (not even default featured) can appear
   const activeTakeover = live.find(isTakeoverSiteSponsor);
   if (activeTakeover) {
-    return [activeTakeover];
+    // Pending sponsors ride along (invisible to display resolvers) so the
+    // owner inbox can activate them; they never render in the frame.
+    return [activeTakeover, ...list.filter((item) => item && item.active !== true)];
   }
-  const rest = live.filter(
+  const rest = list.filter(
     (item) =>
+      item &&
       item.sponsorId !== FEATURED_SITE_SPONSOR.sponsorId &&
       item.brandName.trim().toLowerCase() !== 'thewclubbiggs llc'
   );
@@ -2777,7 +2852,7 @@ export function loadLocalSiteSponsors(): SiteSponsor[] {
             typeof item.sponsorId === 'string' &&
             typeof item.brandName === 'string' &&
             item.sponsorId !== FEATURED_SITE_SPONSOR.sponsorId &&
-            item.active !== false
+            item.active === true
         )
     );
   } catch {
@@ -2788,28 +2863,14 @@ export function loadLocalSiteSponsors(): SiteSponsor[] {
 function saveLocalSiteSponsors(list: SiteSponsor[]): void {
   if (typeof window === 'undefined') return;
   try {
+    // Only active sponsors persist locally; pending ones must not publish from cache.
     const persistable = list.filter(
-      (item) => item.sponsorId !== FEATURED_SITE_SPONSOR.sponsorId
+      (item) => item.sponsorId !== FEATURED_SITE_SPONSOR.sponsorId && item.active === true
     );
     localStorage.setItem(SITE_SPONSORS_STORAGE_KEY, JSON.stringify(persistable.slice(0, 20)));
   } catch {
     // ignore storage quota errors
   }
-}
-
-function normalizeSponsorWebsiteUrl(raw?: string): string | undefined {
-  const trimmed = (raw || '').trim();
-  if (!trimmed) return undefined;
-  const candidate = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
-  try {
-    const parsed = new URL(candidate);
-    if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
-      return parsed.toString().slice(0, 240);
-    }
-  } catch {
-    // invalid URL ignored cleanly
-  }
-  return undefined;
 }
 
 export async function submitSiteSponsorBooking(params: {
@@ -2832,6 +2893,7 @@ export async function submitSiteSponsorBooking(params: {
   contactEmail: string;
   contactPhone?: string;
   budget?: string;
+  budgetUsd?: number;
   notes?: string;
 }): Promise<{ sponsor: SiteSponsor; bookingRef: string }> {
   const sponsorId = `spn_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
@@ -2839,22 +2901,30 @@ export async function submitSiteSponsorBooking(params: {
   const nowIso = new Date(nowMs).toISOString().slice(0, 40);
   const cleanBrandName = params.brandName.trim().slice(0, 60);
   const cleanTagline = params.tagline.trim().slice(0, 110);
-  const cleanUrl = normalizeSponsorWebsiteUrl(params.websiteUrl);
-  const isTakeover = Boolean(
-    params.exclusiveTakeover ||
-      params.tierUsd === AD_TAKEOVER_TIER_USD ||
-      params.slotTier === '$3,000 Takeover'
-  );
+  const cleanUrl = cleanAdBrandLink(params.websiteUrl);
+  if (params.websiteUrl?.trim() && !cleanUrl) {
+    throw new Error('That website link doesn’t look right — use a full link like https://yourbrand.com.');
+  }
+  // $500 floor / $50,000 cap, tier derived from budget (Advertise tiers).
+  const parsedBudget =
+    typeof params.budgetUsd === 'number' && Number.isFinite(params.budgetUsd)
+      ? Math.round(params.budgetUsd)
+      : Math.round(Number((params.budget || '').replace(/[^0-9.]/g, '')) || 0);
+  const tierUsd = adTierForBudget(parsedBudget);
+  if (!tierUsd || parsedBudget > AD_MAX_PRICE_USD) {
+    throw new Error(
+      parsedBudget > AD_MAX_PRICE_USD
+        ? `Top amount is $${AD_MAX_PRICE_USD.toLocaleString()} — enter that or less.`
+        : `Sponsorship starts at $${AD_MIN_PRICE_USD} firm — enter a budget of $${AD_MIN_PRICE_USD} or more.`
+    );
+  }
+  const isTakeover = tierUsd === AD_TAKEOVER_TIER_USD;
+  const slotTier = sponsorTierLabel(tierUsd);
   const cleanBadge = (params.badgeText || (isTakeover ? 'TAKEOVER' : '')).trim().toUpperCase().slice(0, 18);
   const cleanLogo =
     params.logoDataUrl && params.logoDataUrl.length <= 90000 ? params.logoDataUrl : undefined;
-  const clampedHours =
-    typeof params.durationHours === 'number' && Number.isFinite(params.durationHours) && params.durationHours > 0
-      ? Math.min(AD_MAX_HOURS, Math.max(0.5, params.durationHours))
-      : undefined;
-  const expiresAt = clampedHours
-    ? new Date(nowMs + clampedHours * 60 * 60 * 1000).toISOString().slice(0, 40)
-    : undefined;
+  // Requested window, capped at 2 hours; activation recomputes it.
+  const adWindow = computeAdWindow(params.startDate, params.durationHours, nowMs);
 
   const chosenZones = (params.placementZones || [])
     .map((z) => z.trim())
@@ -2869,36 +2939,28 @@ export async function submitSiteSponsorBooking(params: {
   const includesTopFrame =
     chosenZones.length === 0 || chosenZones.includes('Main Page Top Frame');
 
+  // Pending/inactive: nothing publishes until payment is confirmed and the
+  // owner activates it from the inbox (rules enforce public create inactive).
   const publicRecord: Record<string, unknown> = {
     sponsorId,
     brandName: cleanBrandName,
     tagline: cleanTagline,
     accentTone: params.accentTone,
-    slotTier: params.slotTier,
-    active: true,
+    slotTier,
+    tierUsd,
+    rateUsd: parsedBudget,
+    exclusiveTakeover: isTakeover,
+    durationHours: adWindow.durationHours,
+    startsAt: adWindow.startsAt,
+    expiresAt: adWindow.expiresAt,
+    startsAtMs: adWindow.startsAtMs,
+    expiresAtMs: adWindow.expiresAtMs,
+    active: false,
     createdAt: nowIso,
   };
-  if (cleanUrl) {
-    publicRecord.websiteUrl = cleanUrl;
-  }
-  if (cleanBadge) {
-    publicRecord.badgeText = cleanBadge;
-  }
-  if (cleanLogo) {
-    publicRecord.logoDataUrl = cleanLogo;
-  }
-  if (params.tierUsd) {
-    publicRecord.tierUsd = params.tierUsd;
-  }
-  if (isTakeover) {
-    publicRecord.exclusiveTakeover = true;
-  }
-  if (clampedHours) {
-    publicRecord.durationHours = clampedHours;
-  }
-  if (expiresAt) {
-    publicRecord.expiresAt = expiresAt;
-  }
+  if (cleanUrl) publicRecord.websiteUrl = cleanUrl;
+  if (cleanBadge) publicRecord.badgeText = cleanBadge;
+  if (cleanLogo) publicRecord.logoDataUrl = cleanLogo;
 
   const sponsorObj: SiteSponsor = {
     sponsorId,
@@ -2908,30 +2970,22 @@ export async function submitSiteSponsorBooking(params: {
     badgeText: cleanBadge || undefined,
     accentTone: params.accentTone,
     logoDataUrl: cleanLogo,
-    slotTier: params.slotTier,
-    tierUsd: params.tierUsd,
-    exclusiveTakeover: isTakeover || undefined,
-    durationHours: clampedHours,
-    expiresAt,
-    active: true,
+    slotTier,
+    tierUsd,
+    rateUsd: parsedBudget,
+    exclusiveTakeover: isTakeover,
+    durationHours: adWindow.durationHours,
+    startsAt: adWindow.startsAt,
+    expiresAt: adWindow.expiresAt,
+    startsAtMs: adWindow.startsAtMs,
+    expiresAtMs: adWindow.expiresAtMs,
+    active: false,
     createdAt: nowIso,
   };
 
   if (includesTopFrame) {
-    // Persist locally immediately so the top frame updates even before network confirms
-    const existingLocal = loadLocalSiteSponsors().filter((s) => s.sponsorId !== sponsorId);
-    saveLocalSiteSponsors([sponsorObj, ...existingLocal]);
-
-    // Write public display record (zero PII) to site_sponsors
-    try {
-      await setDoc(doc(db, 'site_sponsors', sponsorId), publicRecord);
-    } catch (error) {
-      try {
-        handleFirestoreError(error, OperationType.CREATE, `site_sponsors/${sponsorId}`);
-      } catch {
-        // keep optimistic local publish resilient
-      }
-    }
+    // Public pending record (zero PII). A failure must surface, not publish locally.
+    await setDoc(doc(db, 'site_sponsors', sponsorId), publicRecord);
   }
 
   // Write private booking contact & invoice details to PII-protected event_bookings (admin-only read)
@@ -2939,12 +2993,12 @@ export async function submitSiteSponsorBooking(params: {
   try {
     bookingRef = await submitEventTicketBooking({
       tourId: `sponsor-${sponsorId}`,
-      eventTitle: `Sponsor Placement: ${cleanBrandName} (${params.dateRangeLabel || params.slotTier})`.slice(0, 120),
+      eventTitle: `Sponsor Placement (PENDING payment): ${cleanBrandName} (${slotTier})`.slice(0, 120),
       city: placementSummary.slice(0, 80),
       fullName: params.contactName.trim() || cleanBrandName,
       email: params.contactEmail.trim() || BIZ_CONTACT.email,
       phone: params.contactPhone?.trim() || undefined,
-      ticketTier: `${params.dateRangeLabel || params.slotTier}${params.budget?.trim() ? ` · ${params.budget.trim()}` : ''}`.slice(0, 50),
+      ticketTier: `${slotTier} · $${parsedBudget} · pending`.slice(0, 50),
       quantity: Math.max(1, allPlacements.length || 1),
       notes: [
         `Brand: ${cleanBrandName}`,
@@ -2985,9 +3039,9 @@ export function subscribeSiteSponsors(
           ...(d.data() as SiteSponsor),
           sponsorId: d.id,
         }))
-        .filter((item) => item.active !== false);
+;
 
-      // Merge any locally added sponsors not yet echoed back
+      // Merge any locally cached active sponsors not yet echoed back
       const localList = loadLocalSiteSponsors();
       const seen = new Set(remoteList.map((s) => s.sponsorId));
       const merged = [
@@ -3004,6 +3058,28 @@ export function subscribeSiteSponsors(
       if (onError) onError(error);
     }
   );
+}
+
+/**
+ * Owner-only: activate a pending sponsor after payment is confirmed. The run
+ * window is recomputed from activation (or the requested future start) so it
+ * always gets its full capped run. Rules enforce admin-only update.
+ */
+export async function activateSiteSponsor(sponsor: SiteSponsor): Promise<void> {
+  const requestedStartMs = sponsor.startsAt ? Date.parse(sponsor.startsAt) : NaN;
+  const startDate =
+    Number.isFinite(requestedStartMs) && requestedStartMs > Date.now()
+      ? new Date(requestedStartMs).toLocaleDateString('en-CA')
+      : undefined;
+  const adWindow = computeAdWindow(startDate, sponsor.durationHours);
+  await updateDoc(doc(db, 'site_sponsors', sponsor.sponsorId), {
+    active: true,
+    startsAt: adWindow.startsAt,
+    expiresAt: adWindow.expiresAt,
+    startsAtMs: adWindow.startsAtMs,
+    expiresAtMs: adWindow.expiresAtMs,
+    durationHours: adWindow.durationHours,
+  });
 }
 
 // =============================================================================
@@ -3178,7 +3254,7 @@ export const RADIO_AD_PLANS: {
     cadenceHint: 'Per Day',
     maxUnits: 14,
     unitMs: 24 * 60 * 60 * 1000,
-    summary: 'Full 24-hour radio rotation across every listener session',
+    summary: 'Pick your start date — runs up to 2 hours once paid & approved',
   },
   {
     id: 'Weekly',
@@ -3188,7 +3264,7 @@ export const RADIO_AD_PLANS: {
     cadenceHint: 'Per Week',
     maxUnits: 8,
     unitMs: 7 * 24 * 60 * 60 * 1000,
-    summary: '7-day flagship radio rotation with priority placement',
+    summary: 'Flagship placement — runs up to 2 hours once paid & approved',
   },
 ];
 
@@ -3198,11 +3274,10 @@ function loadLocalRadioAdSlots(): RadioAdSlot[] {
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
-    const now = Date.now();
     return parsed.filter(
       (item): item is RadioAdSlot =>
-        Boolean(item && typeof item.slotId === 'string' && item.active !== false) &&
-        (!item.expiresAt || Date.parse(item.expiresAt) > now)
+        Boolean(item && typeof item.slotId === 'string' && item.active === true) &&
+        isAdWindowLive(item)
     );
   } catch {
     return [];
@@ -3211,7 +3286,9 @@ function loadLocalRadioAdSlots(): RadioAdSlot[] {
 
 function saveLocalRadioAdSlots(slots: RadioAdSlot[]) {
   try {
-    localStorage.setItem(LOCAL_RADIO_ADS_KEY, JSON.stringify(slots.slice(0, 20)));
+    // Only active slots persist locally; pending ones must not publish from cache.
+    const persistable = slots.filter((slot) => slot.active === true);
+    localStorage.setItem(LOCAL_RADIO_ADS_KEY, JSON.stringify(persistable.slice(0, 20)));
   } catch {
     // ignore storage quota errors
   }
@@ -3237,29 +3314,21 @@ export async function submitRadioAdSlotBooking(params: {
   const planMeta =
     RADIO_AD_PLANS.find((p) => p.id === params.slotPlan) || RADIO_AD_PLANS[0];
   const safeUnits = Math.max(1, Math.min(24, Math.min(planMeta.maxUnits, Math.round(params.durationUnits || 1))));
-  const rawBudget = Number(params.budgetUsd);
-  const safeBudgetUsd = Number.isFinite(rawBudget)
-    ? Math.max(1, Math.min(50000, Math.round(rawBudget * 100) / 100))
-    : 1;
+  // $500 floor / $50,000 cap, same as the Advertise tiers. No $1 on-air ads.
+  const safeBudgetUsd = Math.round(Number(params.budgetUsd));
+  if (!adTierForBudget(safeBudgetUsd) || safeBudgetUsd > AD_MAX_PRICE_USD) {
+    throw new Error(
+      safeBudgetUsd > AD_MAX_PRICE_USD
+        ? `Top amount is $${AD_MAX_PRICE_USD.toLocaleString()} — enter that or less.`
+        : `Radio ads start at $${AD_MIN_PRICE_USD} firm — enter a budget of $${AD_MIN_PRICE_USD} or more.`
+    );
+  }
 
   const slotId = `rad_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
   const nowMs = Date.now();
-  const parsedStartMs =
-    params.startDate && /^\d{4}-\d{2}-\d{2}$/.test(params.startDate)
-      ? Date.parse(`${params.startDate}T00:00:00`)
-      : NaN;
-  const parsedEndMs =
-    params.endDate && /^\d{4}-\d{2}-\d{2}$/.test(params.endDate)
-      ? Date.parse(`${params.endDate}T23:59:59`)
-      : NaN;
-  const startsAtMs =
-    Number.isFinite(parsedStartMs) && parsedStartMs > nowMs ? parsedStartMs : nowMs;
-  const expiresAtMs =
-    Number.isFinite(parsedEndMs) && parsedEndMs > startsAtMs
-      ? parsedEndMs
-      : startsAtMs + safeUnits * planMeta.unitMs;
-  const startsAt = new Date(startsAtMs).toISOString();
-  const expiresAt = new Date(expiresAtMs).toISOString();
+  // Plan/units are the requested cadence; the actual run is capped at 2 hours.
+  const durationHours = planMeta.id === 'Hourly' ? Math.min(AD_MAX_HOURS, safeUnits) : AD_MAX_HOURS;
+  const adWindow = computeAdWindow(params.startDate, durationHours, nowMs);
   const cleanBrand = params.stationOrBrand.trim().slice(0, 60) || 'Ad Sponsor';
   const cleanCopy = params.adCopy.trim().slice(0, 140) || 'Live Ad Placement';
 
@@ -3276,12 +3345,13 @@ export async function submitRadioAdSlotBooking(params: {
   const includesRadio =
     chosenZones.length === 0 || chosenZones.includes('Live Radio On-Air');
 
-  let cleanUrl = (params.websiteUrl || '').trim();
-  if (cleanUrl && !/^https?:\/\//i.test(cleanUrl)) {
-    cleanUrl = `https://${cleanUrl}`;
+  const cleanUrl = cleanAdBrandLink(params.websiteUrl);
+  if (params.websiteUrl?.trim() && !cleanUrl) {
+    throw new Error('That website link doesn’t look right — use a full link like https://yourbrand.com.');
   }
-  cleanUrl = cleanUrl.slice(0, 240);
 
+  // Pending/inactive: nothing goes on-air until payment is confirmed and the
+  // owner activates it from the inbox (rules enforce public create inactive).
   const slotObj: RadioAdSlot = {
     slotId,
     stationOrBrand: cleanBrand,
@@ -3289,34 +3359,28 @@ export async function submitRadioAdSlotBooking(params: {
     ...(cleanUrl ? { websiteUrl: cleanUrl } : {}),
     slotPlan: planMeta.id,
     durationUnits: safeUnits,
+    durationHours: adWindow.durationHours,
     rateUsd: safeBudgetUsd,
-    startsAt,
-    expiresAt,
+    startsAt: adWindow.startsAt,
+    expiresAt: adWindow.expiresAt,
+    startsAtMs: adWindow.startsAtMs,
+    expiresAtMs: adWindow.expiresAtMs,
     accentTone: params.accentTone,
-    active: true,
-    createdAt: startsAt,
+    exclusiveTakeover: safeBudgetUsd >= AD_TAKEOVER_TIER_USD,
+    active: false,
+    createdAt: new Date(nowMs).toISOString().slice(0, 40),
   };
 
   if (includesRadio) {
-    const existingLocal = loadLocalRadioAdSlots();
-    saveLocalRadioAdSlots([slotObj, ...existingLocal.filter((s) => s.slotId !== slotId)]);
-
-    try {
-      await setDoc(doc(db, 'radio_ad_slots', slotId), slotObj);
-    } catch (error) {
-      try {
-        handleFirestoreError(error, OperationType.CREATE, `radio_ad_slots/${slotId}`);
-      } catch {
-        // Keep optimistic local publish resilient
-      }
-    }
+    // Public pending record (zero PII). A failure must surface, not publish locally.
+    await setDoc(doc(db, 'radio_ad_slots', slotId), slotObj);
   }
 
   let bookingRef = slotId.toUpperCase();
   try {
     bookingRef = await submitEventTicketBooking({
       tourId: `ad-slot-${slotId}`,
-      eventTitle: `Ad Placement (${params.dateRangeLabel || `${planMeta.id} x${safeUnits}`}): ${cleanBrand}`.slice(0, 120),
+      eventTitle: `Ad Placement (PENDING payment, ${planMeta.id} x${safeUnits}): ${cleanBrand}`.slice(0, 120),
       city: placementSummary.slice(0, 80),
       fullName: params.contactName.trim() || cleanBrand,
       email: params.contactEmail.trim() || BIZ_CONTACT.email,
@@ -3359,16 +3423,11 @@ export function subscribeRadioAdSlots(
   return onSnapshot(
     q,
     (snapshot) => {
-      const now = Date.now();
-      const remoteList: RadioAdSlot[] = snapshot.docs
-        .map((d) => ({
-          ...(d.data() as RadioAdSlot),
-          slotId: d.id,
-        }))
-        .filter(
-          (item) =>
-            item.active !== false && (!item.expiresAt || Date.parse(item.expiresAt) > now)
-        );
+      // Pending slots ride along for the owner inbox; display resolvers filter them out.
+      const remoteList: RadioAdSlot[] = snapshot.docs.map((d) => ({
+        ...(d.data() as RadioAdSlot),
+        slotId: d.id,
+      }));
 
       const localList = loadLocalRadioAdSlots();
       const seen = new Set(remoteList.map((s) => s.slotId));
@@ -3385,6 +3444,27 @@ export function subscribeRadioAdSlots(
       if (onError) onError(error);
     }
   );
+}
+
+/**
+ * Owner-only: activate a pending radio slot after payment is confirmed. The
+ * run window is recomputed from activation (or the requested future start).
+ */
+export async function activateRadioAdSlot(slot: RadioAdSlot): Promise<void> {
+  const requestedStartMs = slot.startsAt ? Date.parse(slot.startsAt) : NaN;
+  const startDate =
+    Number.isFinite(requestedStartMs) && requestedStartMs > Date.now()
+      ? new Date(requestedStartMs).toLocaleDateString('en-CA')
+      : undefined;
+  const adWindow = computeAdWindow(startDate, slot.durationHours);
+  await updateDoc(doc(db, 'radio_ad_slots', slot.slotId), {
+    active: true,
+    startsAt: adWindow.startsAt,
+    expiresAt: adWindow.expiresAt,
+    startsAtMs: adWindow.startsAtMs,
+    expiresAtMs: adWindow.expiresAtMs,
+    durationHours: adWindow.durationHours,
+  });
 }
 
 // =============================================================================

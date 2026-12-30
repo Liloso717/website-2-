@@ -18,6 +18,7 @@ import {
   Tag,
   X,
 } from 'lucide-react';
+import { cashAppLink } from '../../config/advertise';
 import { submitEventTicketBooking } from '../../services/community';
 import {
   createUgcTransfer,
@@ -673,6 +674,7 @@ export function QuickBookingSheet({
         .slice(0, 26);
       const tx = await createUgcTransfer({
         transferType: 'pay',
+        pledge: true,
         amountUsd,
         note: payMemoInput.trim() || `Book Me: ${lockedBookingCard.service}`,
         fromProfileId: `booker_${slug || 'client'}_${Date.now().toString(36).slice(-4)}`,
@@ -686,7 +688,7 @@ export function QuickBookingSheet({
       setPaidArtistTransfer(tx);
     } catch (err) {
       setPayArtistError(
-        err instanceof Error ? err.message : 'Payment could not be completed right now.'
+        err instanceof Error ? err.message : 'Could not log that pledge right now.'
       );
     } finally {
       setPayingArtist(false);
@@ -745,7 +747,7 @@ export function QuickBookingSheet({
                 </button>
               ) : (
                 <span className="text-xs font-semibold uppercase tracking-[0.14em] text-[#78716C]">
-                  {step === 'pay' ? 'Step 2 · Pay Mrbiggs717o' : 'Step 1 · Quick Booking'}
+                  {step === 'pay' ? 'Step 2 · Pledge + Cash App' : 'Step 1 · Quick Booking'}
                 </span>
               )}
 
@@ -1496,11 +1498,23 @@ export function QuickBookingSheet({
                         ${paidArtistTransfer.amountUsd.toLocaleString()}
                       </div>
                       <div className="text-sm font-bold text-emerald-200">
-                        Paid Mrbiggs717o (@mrbiggs717o)
+                        Pledge logged — not paid yet
+                      </div>
+                      <div className="text-xs text-white/75">
+                        Booking is not locked until your Cash App payment to $thewclubbiggsllc is confirmed.
                       </div>
                       {paidArtistTransfer.note && (
                         <div className="text-xs text-white/75">{paidArtistTransfer.note}</div>
                       )}
+                      <a
+                        href={cashAppLink(paidArtistTransfer.amountUsd)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="w-full min-h-[48px] rounded-2xl bg-[#00D632] hover:bg-[#00BE2C] text-[#052E16] font-black text-sm inline-flex items-center justify-center gap-1.5 no-underline"
+                      >
+                        <DollarSign className="w-5 h-5 stroke-[2.75]" />
+                        {`Pay on Cash App · $${paidArtistTransfer.amountUsd.toLocaleString()}`}
+                      </a>
                       <button
                         type="button"
                         onClick={onClose}
@@ -1513,8 +1527,11 @@ export function QuickBookingSheet({
                     <div className="rounded-[22px] bg-[#0B1220] text-white p-5 space-y-4">
                       <div className="text-center space-y-1">
                         <div className="text-[11px] font-black uppercase tracking-[0.14em] text-[#00D632]">
-                          Pay Mrbiggs717o (@mrbiggs717o)
+                          Pledge, then pay Mrbiggs717o on Cash App
                         </div>
+                        <p className="text-xs text-white/70">
+                          Logging a pledge does not pay or lock anything — pay $thewclubbiggsllc on Cash App and the booking locks once confirmed.
+                        </p>
                         <div className="inline-flex items-center justify-center gap-1 border-b border-white/15 pb-1">
                           <span className="text-3xl font-black text-[#00D632]">$</span>
                           <input
@@ -1577,7 +1594,7 @@ export function QuickBookingSheet({
                       >
                         <DollarSign className="w-5 h-5 stroke-[2.75]" />
                         <span>
-                          {payingArtist ? 'Sending Payment...' : 'Pay Mrbiggs717o'}
+                          {payingArtist ? 'Logging Pledge...' : 'Log Pledge for Mrbiggs717o'}
                         </span>
                       </button>
 
@@ -1586,7 +1603,7 @@ export function QuickBookingSheet({
                         onClick={onClose}
                         className="w-full py-2 text-xs font-semibold text-white/70 hover:text-white cursor-pointer"
                       >
-                        Skip for Now · Pay Later
+                        Skip for Now · Pledge Later
                       </button>
                     </div>
                   )}

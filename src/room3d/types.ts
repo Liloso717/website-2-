@@ -199,6 +199,8 @@ export interface DriveHudState {
   isNight: boolean;
   destinationId: string | null;
   destinationName: string | null;
+  /** The place itself in city coords; the route line ends at its street */
+  destinationPin?: [number, number] | null;
   instruction: string | null;
   instructionIn: number;
   remaining: number;

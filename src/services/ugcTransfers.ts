@@ -97,6 +97,11 @@ export interface CreateUgcTransferInput {
   toProfileId: string;
   toName: string;
   toHandle: string;
+  /**
+   * A pledge to pay outside the app (e.g. Cash App): recorded as pending,
+   * never completed/settled until the recipient confirms real payment.
+   */
+  pledge?: boolean;
 }
 
 export async function createUgcTransfer(
@@ -124,7 +129,7 @@ export async function createUgcTransfer(
   const now = new Date().toISOString();
   const transferId = `tx_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
   const cleanNote = (input.note || '').trim().slice(0, MAX_TRANSFER_NOTE_LEN);
-  const isInstantPay = input.transferType === 'pay';
+  const isInstantPay = input.transferType === 'pay' && !input.pledge;
 
   const record: UgcTransfer = {
     transferId,

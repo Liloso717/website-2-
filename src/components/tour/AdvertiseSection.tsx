@@ -13,10 +13,12 @@ import {
   AD_MAX_HOURS,
   AD_MIN_COUNT,
   AD_MIN_HOURS,
+  AD_MAX_PRICE_USD,
   AD_MIN_PRICE_USD,
   AD_PACKAGES,
   adCashAppLink,
   adMinTotalUsd,
+  cleanAdBrandLink,
   formatAdHours,
   type AdPackage,
 } from '../../config/advertise';
@@ -45,12 +47,22 @@ export function AdvertiseSection() {
   const adsValid = isTakeover || (Number.isFinite(adsCount) && adsCount >= AD_MIN_COUNT && adsCount <= AD_MAX_COUNT);
   const minTotalUsd = adMinTotalUsd(pkg.tierUsd, adsValid ? adsCount : AD_DEFAULT_COUNT);
   const amountUsd = Math.round(Number(amount));
-  const amountValid = Number.isFinite(amountUsd) && adsValid && amountUsd >= minTotalUsd;
+  const amountValid =
+    Number.isFinite(amountUsd) && adsValid && amountUsd >= minTotalUsd && amountUsd <= AD_MAX_PRICE_USD;
   const hoursValid = Number.isFinite(durationHours) && durationHours >= AD_MIN_HOURS && durationHours <= AD_MAX_HOURS;
+  const brandLinkValid = Boolean(cleanAdBrandLink(brandLink));
+  const todayKey = new Date().toLocaleDateString('en-CA');
+  const startInPast =
+    (startDate !== '' && startDate < todayKey) ||
+    (startDate === todayKey && startTime !== '' &&
+      new Date(`${startDate}T${startTime}:00`).getTime() < Date.now()) ||
+    (startDate === '' && startTime !== '' &&
+      new Date(`${todayKey}T${startTime}:00`).getTime() < Date.now());
   const valid =
     name.trim().length > 0 &&
     contact.trim().length > 3 &&
-    brandLink.trim().length > 3 &&
+    brandLinkValid &&
+    !startInPast &&
     amountValid &&
     adsValid &&
     hoursValid;
@@ -187,7 +199,7 @@ export function AdvertiseSection() {
             Request in (Ref {ref}) — {pkg.name}, {formatAdHours(durationHours)}
             {isTakeover ? ' (exclusive takeover, zero competing ads)' : `, ${adsCount} ${adsCount === 1 ? 'ad' : 'ads'}`}
             {startDate ? ` on ${startDate}` : ''}
-            {startTime ? ` at ${startTime}` : ''}. Pay ${amountUsd.toLocaleString()} on Cash App to lock your spot:
+            {startTime ? ` at ${startTime}` : ''}. This is a request, not live yet — pay ${amountUsd.toLocaleString()} on Cash App ($thewclubbiggsllc) and Biggs activates it once payment is confirmed:
           </div>
           <a
             href={adCashAppLink(amountUsd, pkg.tierUsd, adsCount)}
@@ -205,7 +217,12 @@ export function AdvertiseSection() {
             <input required maxLength={100} value={name} onChange={(e) => setName(e.target.value)} placeholder="Your name / artist / brand *" aria-label="Your name or brand" className={inputCls} />
             <input required maxLength={150} value={contact} onChange={(e) => setContact(e.target.value)} placeholder="Email or phone *" aria-label="Contact email or phone" className={inputCls} />
           </div>
-          <input required maxLength={240} value={brandLink} onChange={(e) => setBrandLink(e.target.value)} placeholder="Link to your music / brand *" aria-label="Link to your music or brand" className={inputCls} />
+          <div>
+            <input required maxLength={240} value={brandLink} onChange={(e) => setBrandLink(e.target.value)} placeholder="Link to your music / brand *" aria-label="Link to your music or brand" className={inputCls} />
+            {brandLink.trim() !== '' && !brandLinkValid && (
+              <span className="text-xs font-semibold text-rose-800">That link doesn’t look right — use a full link like https://yourbrand.com.</span>
+            )}
+          </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             {isTakeover ? (
               <div className="rounded-xl bg-[#141311] text-white px-3.5 py-2.5 flex flex-col justify-center">
@@ -229,10 +246,12 @@ export function AdvertiseSection() {
               <span className="text-xs font-bold text-[#141311]">
                 Total price (USD) — ${minTotalUsd.toLocaleString()} minimum for this tier
               </span>
-              <input required type="number" inputMode="numeric" min={minTotalUsd} max={50000} step={50} value={amount} onChange={(e) => setAmount(e.target.value)} placeholder={String(minTotalUsd)} aria-label={`Total price in US dollars, ${minTotalUsd} minimum`} className={`${inputCls} mt-1`} />
+              <input required type="number" inputMode="numeric" min={minTotalUsd} max={AD_MAX_PRICE_USD} step={50} value={amount} onChange={(e) => setAmount(e.target.value)} placeholder={String(minTotalUsd)} aria-label={`Total price in US dollars, ${minTotalUsd} minimum, ${AD_MAX_PRICE_USD} maximum`} className={`${inputCls} mt-1`} />
               {!amountValid && amount !== '' && (
                 <span className="text-xs font-semibold text-rose-800">
-                  Minimum for {pkg.name} is ${minTotalUsd.toLocaleString()} firm.
+                  {amountUsd > AD_MAX_PRICE_USD
+                    ? `Top amount is $${AD_MAX_PRICE_USD.toLocaleString()} — enter that or less.`
+                    : `Minimum for ${pkg.name} is $${minTotalUsd.toLocaleString()} firm.`}
                 </span>
               )}
             </label>
@@ -265,13 +284,16 @@ export function AdvertiseSection() {
             </div>
             <label className="block">
               <span className="text-xs font-bold text-[#141311]">Start date</span>
-              <input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} aria-label="Start date" className={`${inputCls} mt-1`} />
+              <input type="date" min={todayKey} value={startDate} onChange={(e) => setStartDate(e.target.value)} aria-label="Start date" className={`${inputCls} mt-1`} />
             </label>
             <label className="block">
               <span className="text-xs font-bold text-[#141311]">Start time</span>
               <input type="time" value={startTime} onChange={(e) => setStartTime(e.target.value)} aria-label="Start time" className={`${inputCls} mt-1`} />
             </label>
           </div>
+          {startInPast && (
+            <div className="text-xs font-semibold text-rose-800">That start is in the past — pick a future date/time.</div>
+          )}
           <textarea rows={2} maxLength={500} value={message} onChange={(e) => setMessage(e.target.value)} placeholder="What should the ad say? (optional)" aria-label="Ad message" className={`${inputCls} py-2.5 resize-y`} />
           <button
             type="button"

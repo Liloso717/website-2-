@@ -1,4 +1,4 @@
-import type { Dispatch, SetStateAction } from 'react';
+import { useState, type Dispatch, type SetStateAction } from 'react';
 import type { User as FirebaseUser } from 'firebase/auth';
 import {
   ArrowUpRight,
@@ -6,6 +6,7 @@ import {
   Plus,
   Radio,
 } from 'lucide-react';
+import { AD_MAX_PRICE_USD, AD_MIN_PRICE_USD, adCashAppLink, adTierForBudget } from '../../config/advertise';
 import { BIZ_CONTACT, RADIO_AD_PLANS, submitRadioAdSlotBooking } from '../../services/community';
 import { type RadioAdSlot, RadioAdSlotAccent, type RadioAdSlotPlan } from '../../types';
 import { playIpodSound } from '../../utils/ipodSounds';
@@ -103,6 +104,9 @@ export function RadioAdsView({
   setRadioUnits,
   setRadioUrl,
 }: RadioAdsViewProps) {
+  const [formError, setFormError] = useState<string | null>(null);
+  const [pendingAmountUsd, setPendingAmountUsd] = useState<number | null>(null);
+  const budgetValid = Boolean(adTierForBudget(parsedRadioBudget)) && parsedRadioBudget <= AD_MAX_PRICE_USD;
   return (
     <WoodWritingDesk>
       {/* Live Flexible Ad Slot Preview */}
@@ -116,7 +120,7 @@ export function RadioAdsView({
             {clampedRadioUnits === 1
               ? selectedRadioPlanMeta.unitLabel
               : selectedRadioPlanMeta.unitPlural}
-            {parsedRadioBudget >= 1 ? ` · $${parsedRadioBudget.toLocaleString()}` : ' · Your Budget'}
+            {parsedRadioBudget >= 1 ? ` · $${parsedRadioBudget.toLocaleString()}` : ` · $${AD_MIN_PRICE_USD} minimum`}
           </span>
         </div>
 
@@ -151,7 +155,7 @@ export function RadioAdsView({
             </div>
             <div className="text-right shrink-0">
               <div className="text-base sm:text-lg font-bold text-[#F3D98B] tabular-nums">
-                {parsedRadioBudget >= 1 ? `$${parsedRadioBudget.toLocaleString()}` : 'Your Budget'}
+                {parsedRadioBudget >= 1 ? `$${parsedRadioBudget.toLocaleString()}` : `$${AD_MIN_PRICE_USD}+`}
               </div>
               <div className="text-[12px] font-mono text-white/75 uppercase">
                 {radioPlan === 'Daily'
@@ -174,20 +178,20 @@ export function RadioAdsView({
             actionLabel="Book Another Ad Placement"
             onAction={() => setRadioReceipt(null)}
           />
-          {onOpenMusicPlayer && radioPlacementZones.includes('Live Radio On-Air') && (
-            <div className="flex justify-center">
-              <button
-                type="button"
-                onClick={() => {
-                  playIpodSound('confirm');
-                  onOpenMusicPlayer();
-                }}
-                className="px-5 py-2.5 rounded-lg bg-[#F14C1A] hover:bg-[#FF6B35] text-white text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 cursor-pointer border-0 shadow-lg transition-colors"
+          {pendingAmountUsd !== null && (
+            <div className="space-y-2">
+              <p className="text-center text-xs font-semibold text-white/85">
+                Pending payment/approval — not on-air yet. Pay on Cash App ($thewclubbiggsllc), then Biggs activates your slot (up to 2 hrs run).
+              </p>
+              <a
+                href={adCashAppLink(pendingAmountUsd)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="w-full min-h-[48px] rounded-2xl bg-[#00D632] hover:bg-[#00BE2C] text-[#052E16] text-sm font-black inline-flex items-center justify-center gap-1.5 no-underline"
               >
-                <Radio className="w-4 h-4" strokeWidth={2.3} />
-                <span>View Live On-Air in Music Player</span>
+                <span>Pay on Cash App · ${pendingAmountUsd.toLocaleString()}</span>
                 <ArrowUpRight className="w-4 h-4" strokeWidth={2.4} />
-              </button>
+              </a>
             </div>
           )}
         </div>
@@ -206,7 +210,7 @@ export function RadioAdsView({
             Book Flexible Ad Placement
           </h3>
           <p className="text-xs sm:text-[13px] font-medium text-[#2C2823] mt-1 leading-relaxed">
-            Choose where your ad runs, pick Hourly, Daily, or Weekly rotation, and set your own budget. Radio On-Air selections publish straight into the Music Player.
+            Choose where your ad runs and your requested start. Radio ads are $500 / $1,500 / $3,000 tiers, run up to 2 hours, and go on-air only after payment is confirmed and Biggs approves — submitting alone does not publish anything.
           </p>
         </div>
 
@@ -217,11 +221,19 @@ export function RadioAdsView({
               !radioBrand.trim() ||
               !radioCopy.trim() ||
               !radioContactEmail.trim() ||
-              parsedRadioBudget < 1 ||
               radioSubmitting
             ) {
               return;
             }
+            if (!budgetValid) {
+              setFormError(
+                parsedRadioBudget > AD_MAX_PRICE_USD
+                  ? `Top amount is $${AD_MAX_PRICE_USD.toLocaleString()} — enter that or less.`
+                  : `Radio ads start at $${AD_MIN_PRICE_USD} firm — enter a budget of $${AD_MIN_PRICE_USD} or more ($500 / $1,500 / $3,000 tiers).`
+              );
+              return;
+            }
+            setFormError(null);
             setRadioSubmitting(true);
             try {
               const chosenLabel = radioPlacementSummary || 'Live Radio On-Air';
@@ -255,6 +267,7 @@ export function RadioAdsView({
                   ...prev.filter((item) => item.slotId !== slot.slotId),
                 ]);
               }
+              setPendingAmountUsd(slot.rateUsd);
               setRadioReceipt({
                 receiptNumber: bookingRef,
                 title: 'AD PLACEMENT RECEIPT',
@@ -266,7 +279,7 @@ export function RadioAdsView({
                   {
                     label: slot.stationOrBrand,
                     detail: slot.adCopy,
-                    amount: includesRadio ? 'ON-AIR' : 'BOOKED',
+                    amount: 'PENDING',
                   },
                   {
                     label: 'Chosen Placement(s)',
@@ -274,11 +287,9 @@ export function RadioAdsView({
                     amount: `$${slot.rateUsd.toLocaleString()}`,
                   },
                 ],
-                totalLabel: 'YOUR BUDGET',
-                totalAmount: `$${slot.rateUsd.toLocaleString()}`,
-                statusLabel: includesRadio
-                  ? 'Live in Radio Rotation + Chosen Placements Logged'
-                  : 'Custom Ad Placement Logged · Management Notified',
+                totalLabel: 'SLOT STATUS',
+                totalAmount: 'PENDING PAYMENT',
+                statusLabel: 'Request logged · not on-air until payment is confirmed + approved',
                 notes: slot.websiteUrl ? `Link: ${slot.websiteUrl}` : undefined,
               });
               setRadioBrand('');
@@ -286,6 +297,8 @@ export function RadioAdsView({
               setRadioUrl('');
               setRadioBudgetInput('');
               setRadioCustomPlacement('');
+            } catch (err) {
+              setFormError(err instanceof Error ? err.message : 'Could not send that right now — try again.');
             } finally {
               setRadioSubmitting(false);
             }
@@ -501,7 +514,7 @@ export function RadioAdsView({
                 htmlFor="radio-ad-budget-input"
                 className="block text-[13px] font-semibold text-[#141311] mb-1.5"
               >
-                Your Budget (USD) *
+                Your Budget (USD) * — $500 minimum
               </label>
               <div className="flex items-center gap-1.5 px-3 h-[46px] rounded-xl bg-[#F5F4F0] border border-black/8 focus-within:border-[#141311] focus-within:ring-2 focus-within:ring-[#141311]/15">
                 <span aria-hidden="true" className="text-sm font-bold text-[#57534E] select-none">
@@ -511,13 +524,13 @@ export function RadioAdsView({
                   id="radio-ad-budget-input"
                   required
                   type="number"
-                  min={1}
-                  max={50000}
+                  min={AD_MIN_PRICE_USD}
+                  max={AD_MAX_PRICE_USD}
                   step="any"
                   inputMode="decimal"
                   value={radioBudgetInput}
                   onChange={(e) => setRadioBudgetInput(e.target.value)}
-                  placeholder="Type your budget..."
+                  placeholder="500, 1500 or 3000"
                   className="w-full bg-transparent border-0 text-sm font-bold text-[#141311] placeholder:text-[#A8A29E] placeholder:font-normal focus:outline-none tabular-nums"
                 />
               </div>
@@ -663,36 +676,39 @@ export function RadioAdsView({
             </div>
           </div>
 
+          {formError && (
+            <div role="alert" className="text-xs font-semibold text-rose-800 bg-rose-50 border border-rose-300 rounded-xl px-3 py-2">{formError}</div>
+          )}
           <button
             type="submit"
-            disabled={radioSubmitting || parsedRadioBudget < 1}
+            disabled={radioSubmitting}
             className="w-full py-3 px-5 min-h-[46px] rounded-xl bg-[#141311] hover:bg-[#292524] text-white text-xs sm:text-sm font-bold cursor-pointer inline-flex items-center justify-center gap-2 disabled:opacity-60 transition-colors"
           >
             <Radio className="w-4 h-4 shrink-0" />
             <span className="tabular-nums">
               {radioSubmitting
-                ? 'Booking Ad Placement...'
-                : parsedRadioBudget >= 1
-                ? `Book ${radioPlan} Ad (${radioPlacementZones.length} ${
+                ? 'Sending Ad Request...'
+                : budgetValid
+                ? `Request ${radioPlan} Ad (${radioPlacementZones.length} ${
                     radioPlacementZones.length === 1 ? 'Placement' : 'Placements'
-                  }) · $${parsedRadioBudget.toLocaleString()}`
-                : `Enter Your Budget to Book ${radioPlan} Ad Placement`}
+                  }) · $${parsedRadioBudget.toLocaleString()} · Pending Payment`
+                : `Enter $${AD_MIN_PRICE_USD}+ Budget to Request ${radioPlan} Ad`}
             </span>
           </button>
         </form>
       </CrinkledNotebookScrap>
 
       {/* Active Live Radio Ad Slots */}
-      {activeRadioAds.length > 0 && (
+      {activeRadioAds.some((slot) => slot.active === true) && (
         <CrinkledNotebookScrap className="space-y-3">
           <div className="flex items-center justify-between text-[13px] font-mono uppercase tracking-wider text-[#57534E]">
             <span className="inline-flex items-center gap-1.5 font-semibold">
               <Radio className="w-3.5 h-3.5 text-[#141311]" />
-              <span>Currently On-Air ({activeRadioAds.length})</span>
+              <span>Currently On-Air ({activeRadioAds.filter((slot) => slot.active === true).length})</span>
             </span>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-[220px] overflow-y-auto pr-1">
-            {activeRadioAds.slice(0, 10).map((slot) => (
+            {activeRadioAds.filter((slot) => slot.active === true).slice(0, 10).map((slot) => (
               <div
                 key={slot.slotId}
                 className="px-3.5 py-2.5 rounded-xl border border-black/8 bg-[#F5F4F0] flex items-center justify-between gap-2"

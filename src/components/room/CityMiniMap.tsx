@@ -127,9 +127,18 @@ export const CityMiniMap = React.memo(function CityMiniMap({
 
       const wp = waypointRef.current;
       const view = viewRef.current;
+      // Route fingerprint, not just its length: a reroute with the same
+      // point count must still repaint the line
+      const rp = hud.routePoints;
+      const routeKey = rp.length
+        ? `${rp.length}:${rp
+            .filter((_, i) => i % Math.max(1, Math.floor(rp.length / 6)) === 0 || i === rp.length - 1)
+            .map((p) => `${Math.round(p[0])},${Math.round(p[1])}`)
+            .join(';')}`
+        : '';
       const drawKey = expanded
-        ? `E|${Math.round(hud.x * 2)}|${Math.round(hud.z * 2)}|${Math.round(hud.yaw * 20)}|${hud.destinationId ?? ''}|${hud.routePoints.length}|${hud.isNight ? 1 : 0}|${wp ? `${Math.round(wp[0])},${Math.round(wp[1])}` : ''}|${Math.round(view.centre[0])},${Math.round(view.centre[1])},${Math.round(view.span)}`
-        : `M|${Math.round(hud.x * 2)}|${Math.round(hud.z * 2)}|${Math.round(hud.yaw * 20)}|${hud.destinationId ?? ''}|${hud.routePoints.length}|${hud.isNight ? 1 : 0}|${hud.inCity ? 1 : 0}`;
+        ? `E|${Math.round(hud.x * 2)}|${Math.round(hud.z * 2)}|${Math.round(hud.yaw * 20)}|${hud.destinationId ?? ''}|${routeKey}|${hud.isNight ? 1 : 0}|${wp ? `${Math.round(wp[0])},${Math.round(wp[1])}` : ''}|${Math.round(view.centre[0])},${Math.round(view.centre[1])},${Math.round(view.span)}`
+        : `M|${Math.round(hud.x * 2)}|${Math.round(hud.z * 2)}|${Math.round(hud.yaw * 20)}|${hud.destinationId ?? ''}|${routeKey}|${hud.isNight ? 1 : 0}|${hud.inCity ? 1 : 0}`;
 
       if (force || drawKey !== lastDrawKey) {
         lastDrawKey = drawKey;
@@ -140,6 +149,7 @@ export const CityMiniMap = React.memo(function CityMiniMap({
                   id: hud.destinationId,
                   name: hud.destinationName ?? '',
                   at: hud.routePoints[hud.routePoints.length - 1],
+                  pin: hud.destinationPin ?? hud.routePoints[hud.routePoints.length - 1],
                 },
                 points: hud.routePoints,
                 length: hud.remaining,

@@ -280,6 +280,7 @@ export const VillaExhibitLightbox = React.memo(function VillaExhibitLightbox({
               poster={posterUrl}
               controls
               autoPlay
+              muted
               loop
               playsInline
               className="max-h-[54dvh] sm:max-h-[58dvh] max-w-full rounded-lg border border-white/10 bg-black shadow-[0_14px_36px_rgba(0,0,0,0.55)]"
@@ -288,7 +289,7 @@ export const VillaExhibitLightbox = React.memo(function VillaExhibitLightbox({
             <div className="w-full max-w-[340px] sm:max-w-[380px] aspect-[9/16] max-h-[56dvh] rounded-xl overflow-hidden border border-white/15 bg-black shadow-[0_14px_36px_rgba(0,0,0,0.55)]">
               <iframe
                 key={activeChannel.id}
-                src={`https://www.youtube-nocookie.com/embed/${encodeURIComponent(activeChannel.id)}?autoplay=1&rel=0&modestbranding=1`}
+                src={`https://www.youtube-nocookie.com/embed/${encodeURIComponent(activeChannel.id)}?autoplay=1&mute=1&rel=0&modestbranding=1`}
                 title={activeChannel.title}
                 allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                 allowFullScreen

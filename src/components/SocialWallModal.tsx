@@ -18,6 +18,7 @@ import {
 } from '../dressup/career/careerNotifications';
 import { WClubSocialLooksGrid } from './WClubSocialLooksGrid';
 import { CrayonTileButton, type CrayonTileColor } from '../dressup/components/CrayonTileButton';
+import { isHttpsUrl } from '../config/advertise';
 import { ensureGuestAuth } from '../firebase';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -641,6 +642,7 @@ export function SocialWallModal({
   const [noteTone, setNoteTone] = useState<ToyTone>('teal');
   const [notePinType, setNotePinType] = useState<WallPinType>('note');
   const [noteMediaUrl, setNoteMediaUrl] = useState('');
+  const [noteError, setNoteError] = useState<string | null>(null);
   const [attachTrackTag, setAttachTrackTag] = useState(true);
   const [sendingNote, setSendingNote] = useState(false);
   const [votingBattleId, setVotingBattleId] = useState<string | null>(null);
@@ -1058,6 +1060,7 @@ export function SocialWallModal({
     e.preventDefault();
     if (!listenerProfile || !noteDraft.trim() || sendingNote) return;
     const text = noteDraft;
+    setNoteError(null);
     setSendingNote(true);
     try {
       await postWallNote({
@@ -1075,6 +1078,8 @@ export function SocialWallModal({
       await onRecordCommunityAction('leave_note');
       await onAwardEngagementPoints?.('post_ugc', 'Posted UGC on Social Wall', 60);
       onTriggerHaptic([8, 18]);
+    } catch (err) {
+      setNoteError(err instanceof Error ? err.message : 'Could not pin that note right now.');
     } finally {
       setSendingNote(false);
     }
@@ -2811,6 +2816,9 @@ export function SocialWallModal({
                   placeholder="Optional TikTok / YouTube / X link (https://...)"
                   className="w-full rounded-full border border-slate-200 bg-[#F7F9FC] px-4 py-2 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#007AFF] focus:bg-white transition-colors"
                 />
+                {noteError && (
+                  <p role="alert" className="text-xs font-semibold text-rose-700">{noteError}</p>
+                )}
 
                 <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
                   {/* Authentic Liquid Glass Switch from IMG_3664.jpeg */}
@@ -2910,7 +2918,7 @@ export function SocialWallModal({
                       {renderTextWithMentions(item.note, isDarkBubble)}
                     </p>
 
-                    {item.mediaUrl && (
+                    {item.mediaUrl && isHttpsUrl(item.mediaUrl) && (
                       <a
                         href={item.mediaUrl}
                         target="_blank"

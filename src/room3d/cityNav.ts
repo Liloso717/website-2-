@@ -30,32 +30,72 @@ import type { Spot } from './city/river';
 export interface NavDestination {
   id: string;
   name: string;
-  /** City coordinates of the place itself (may sit inside a building) */
+  /**
+   * Street-edge endpoint the route actually drives to: on a drivable
+   * street by the place, never its middle. The polyline ends here (or at
+   * the goal street node), so the final leg never cuts through a
+   * building, lawn or plaza to reach the landmark centre.
+   */
   at: Spot;
+  /** City coordinates of the place itself, for the map pin only */
+  pin: Spot;
 }
 
 /** Where the GPS can take you: the telescope places, plus home */
 /**
- * GPS ends at the street by places whose middle is lawn or plaza, so the
- * route never drives through Centennial Park or the Nashville Yards plaza.
+ * Every destination's street-edge endpoint. Places already on a street
+ * (Broadway, Jefferson, Printer's Alley) keep their own spot; the rest
+ * end on the street in front of them, the way a real GPS drops you at
+ * the kerb. Verified drivable headlessly for every entry.
  */
 const NAV_STREET_EDGE: Record<string, Spot> = {
-  'centennial-park': [-366, 526], // 25th Ave S at the park entrance
+  broadway: [-6, 350], // Broadway itself
+  songteller: [72, 370], // Church Street by the hotel
+  'printers-alley': [189, 331], // the alley mouth off Church
+  fifth: [-6, 526], // Broadway at 5th
+  courthouse: [228, 292], // 2nd Ave by Public Square
+  batman: [72, 370], // Church Street under the tower
+  arena: [-84, 526], // 5th Ave S beside the arena (West End frontage is not drivable)
   'nashville-yards': [-210, 448], // street at the plaza entrance
+  'centennial-park': [-366, 526], // 25th Ave S at the park entrance
+  church: [228, 370], // Church Street
+  library: [306, 370], // Church Street by the library
+  amphitheater: [-84, 214], // riverfront street by the amphitheater lawn
+  bridge: [-6, 214], // bottom of Broadway, at the walking bridge landing
+  'music-city-loop': [618, 682], // Rosa L. Parks Blvd by Lot 16
+  'interstate-loop': [306, 292], // 2nd Ave under the loop's east side
+  'bus-station': [228, 448], // 4th Ave in front of WeGo Central
+  'wego-star': [72, 292], // 2nd Ave by Riverfront Station
+  'old-stadium': [150, 24], // riverfront drive at the east-bank avenue
+  'new-stadium': [306, -176], // east-bank street south of the new stadium
+  'east-bank': [118, 24], // riverfront drive in front of the East Bank
+  campus: [618, 214], // east-bank avenue toward the Oracle campus
+  sounds: [462, 604], // street south of First Horizon Park
+  capitol: [618, 604], // Rosa L. Parks Blvd below Capitol Hill
+  'bicentennial-mall': [618, 760], // Rosa L. Parks Blvd beside the mall
+  jefferson: [1008, 980], // Jefferson Street itself
+  fisk: [1008, 1040], // Jefferson Street at the Fisk gate
   'locker-room': [1242, 1194], // Buchanan Street in front of the club
+  'tennessee-state': [1008, 1384], // Jefferson Street at TSU
   'war-memorial': [579, 604], // 6th Ave in front of Legislative Plaza
   symphony: [-78, 448], // 4th Ave by the Symphony Center
   'music-city-center': [-162, 600], // Korean Veterans Blvd in front of the center
-  'municipal-auditorium': [345, 448], // 4th Ave in front of the marquee
+  'municipal-auditorium': [384, 448], // 4th Ave in front of the marquee
   'farmers-market': [618, 799], // Rosa L. Parks Blvd in front of the market
+  bna: [982, -282], // terminal drive in front of BNA
 };
 
 export const NAV_DESTINATIONS: NavDestination[] = [
-  { id: 'home', name: 'Back to the house', at: [9.28, 24] },
+  { id: 'home', name: 'Back to the house', at: [9.28, 24], pin: [9.28, 24] },
   ...CITY_PLACES.filter((p) => p.id !== 'downtown').map((p) => ({
     id: p.id,
     name: p.name,
+    // A place with no street-edge entry yet routes to its centre's
+    // nearest street node only — the planner never appends a final leg
+    // through a building (see planRouteInternal), and the pin still
+    // marks the place itself.
     at: NAV_STREET_EDGE[p.id] ?? ([p.to[0], p.to[2]] as Spot),
+    pin: [p.to[0], p.to[2]] as Spot,
   })),
 ];
 
@@ -181,6 +221,10 @@ function highwayName(label: NavSegmentLabel, heading: Spot): string {
   const shields = label.shields ?? [];
   if (shields.length !== 1 || /loop/i.test(label.id)) return 'the Downtown Loop';
   const shield = shields[0];
+  // SR-155 is Briley Parkway, not an interstate: name it like the signs do
+  if (shield === 'SR-155' || label.id === 'briley') {
+    return `Briley Parkway ${heading[0] >= 0 ? 'East' : 'West'}`;
+  }
   const num = Number(shield.replace(/[^0-9]/g, ''));
   // Even interstates sign East/West, odd ones North/South
   const cardinal =
@@ -640,7 +684,7 @@ export function planRouteToPoint(fromState: { x: number; z: number; y: number },
   const snapped = g.nodes[goal];
   return planRouteInternal(
     fromState,
-    { id: 'waypoint', name: 'Waypoint', at: [snapped[0], snapped[1]] },
+    { id: 'waypoint', name: 'Waypoint', at: [snapped[0], snapped[1]], pin: [snapped[0], snapped[1]] },
     goal
   );
 }
@@ -776,7 +820,26 @@ function planRouteInternal(
   pathIds.forEach((id, i) => {
     raw.push({ p: g.nodes[id], label: i === 0 ? g.nodeLabel[id] : stepLabel(pathIds[i - 1], id) });
   });
-  raw.push({ p: destination.at, label: pathIds.length ? g.nodeLabel[pathIds[pathIds.length - 1]] : null });
+  // Final leg: only onto the street-edge endpoint, and only when the
+  // whole leg stays on drivable street. Otherwise the polyline ends at
+  // the goal street node and the pin (destination.pin) marks the place
+  // itself — the line never cuts through a building or lawn to it.
+  const endNode = pathIds.length ? g.nodes[pathIds[pathIds.length - 1]] : from;
+  const finalLegClear = (() => {
+    const len = dist(endNode, destination.at);
+    if (len <= 4) return false; // already there; the node is the end
+    const steps = Math.max(2, Math.ceil(len / 5));
+    for (let s = 1; s <= steps; s += 1) {
+      const r = endNode[0] + ((destination.at[0] - endNode[0]) * s) / steps;
+      const o = endNode[1] + ((destination.at[1] - endNode[1]) * s) / steps;
+      const st = toState(r, o);
+      if (!isCityDrivable(st.x, st.z, 1)) return false;
+    }
+    return true;
+  })();
+  if (finalLegClear) {
+    raw.push({ p: destination.at, label: pathIds.length ? g.nodeLabel[pathIds[pathIds.length - 1]] : null });
+  }
   const points: RoutePoint[] = [];
   for (const rp of raw) {
     const last = points[points.length - 1];
@@ -839,7 +902,7 @@ export function routeProgress(route: NavRoute, fromState: { x: number; z: number
   if (pts.length < 2) {
     return {
       remaining: 0,
-      offRoute: dist(at, route.destination.at),
+      offRoute: dist(at, route.destination.pin ?? route.destination.at),
       instruction: `Arrive at ${route.destination.name}`,
       instructionIn: 0,
       turn: 0,
@@ -847,7 +910,7 @@ export function routeProgress(route: NavRoute, fromState: { x: number; z: number
     };
   }
   const remaining = Math.max(0, route.length - travelledAtBest);
-  const toDest = dist(at, route.destination.at);
+  const toDest = dist(at, route.destination.pin ?? route.destination.at);
   const arrived = remaining < 45 || toDest < 30;
 
   // Segment labels: from the planner when present, else matched against the

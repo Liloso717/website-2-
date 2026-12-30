@@ -54,6 +54,13 @@ export interface CityTrafficHandle {
   ) => void;
   /** Moving/highway/parked cars currently inside the radius, for checks */
   activeCounts: () => { moving: number; highway: number; parked: number; total: number };
+  /**
+   * Moving traffic near the player as solid rects in vehicle state
+   * coordinates, so Biggs's car pushes out of traffic instead of
+   * ghosting through it. Nearby + same height only; traffic brakes for
+   * him, this is the last-resort bodywork.
+   */
+  solidsNear: (x: number, z: number, yAboveStreet: number) => { x0: number; x1: number; z0: number; z1: number }[];
   dispose: () => void;
 }
 
@@ -1232,10 +1239,37 @@ export function buildCityTraffic(light = false): CityTrafficHandle {
     };
   });
 
+  const solidsNear = (px: number, pz: number, yAboveStreet: number) => {
+    // Player in vehicle state coords; traffic scene z = state z - DEEPER
+    const sceneZ = pz - DEEPER;
+    const out: { x0: number; x1: number; z0: number; z1: number }[] = [];
+    const addCar = (x: number, z: number, ux: number, uz: number) => {
+      if (Math.hypot(x - px, z - sceneZ) > 34) return;
+      // Three body rects along the car, like the other driveable cars
+      for (const along of [-1.55, 0, 1.55]) {
+        const cx = x + ux * along;
+        const cz = z + uz * along + DEEPER;
+        const ext = 0.92;
+        out.push({ x0: cx - ext, x1: cx + ext, z0: cz - ext, z1: cz + ext });
+      }
+    };
+    for (const car of movingCars) {
+      if (!car.active || Math.abs(car.yNow - yAboveStreet) > 3.2) continue;
+      const t = car.dist / car.length;
+      addCar(car.ax + (car.bx - car.ax) * t, car.az + (car.bz - car.az) * t, car.ux, car.uz);
+    }
+    for (const car of highwayCars) {
+      if (!car.active || Math.abs(car.yNow - yAboveStreet) > 3.2) continue;
+      addCar(car.x, car.z, car.ux, car.uz);
+    }
+    return out;
+  };
+
   return {
     group,
     parkedColliders,
     update,
+    solidsNear,
     activeCounts: () => ({
       moving: movingCars.filter((c) => c.active).length,
       highway: highwayCars.filter((c) => c.active).length,

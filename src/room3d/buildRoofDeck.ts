@@ -22,8 +22,10 @@ export interface RoofDeckHandle {
   sofa: THREE.Object3D;
   /** The hydration bar, for tapping */
   bar: THREE.Object3D;
-  /** The glass floor over the fish tank */
+  /** The walk-on glass floor window in the deck (no tank up here) */
   pond: THREE.Group;
+  /** The one staircase fish tank, built into the wall and floor */
+  aquarium: THREE.Group;
   /** The cushion on the front edge */
   ledge: THREE.Object3D;
 }
@@ -47,7 +49,7 @@ export function buildRoofDeck(): RoofDeckHandle {
   const midX = (x0 + x1) / 2;
 
   // One seamless sheet of Mike's teal epoxy, and a black edge. No boards.
-  // Laid in four pieces round the fish window; the pour is mapped in house
+  // Laid in four pieces round the glass floor window; the pour is mapped in house
   // metres, so the joins don't show.
   const P = ROOF_POND;
   const pieces: [number, number, number, number][] = [
@@ -97,8 +99,8 @@ export function buildRoofDeck(): RoofDeckHandle {
   // and round the hatch, open where he steps off
   const h = ROOF.hatch;
   rail(h.x0, h.z1, h.x1, h.z1);
-  // Side rails stop where the aquarium tunnel dome comes through the hatch;
-  // the curved tank itself is the barrier there
+  // Side rails stop where the tank's dry glass straw comes through the hatch;
+  // the straw itself is the barrier there
   rail(h.x0, h.z0, h.x0, 1.8);
 
   // The sofa: an L of deep cushions, open to the view
@@ -224,8 +226,10 @@ export function buildRoofDeck(): RoofDeckHandle {
   const climbMesh = new THREE.Mesh(climb.build(), paint);
   climbMesh.castShadow = climbMesh.receiveShadow = true;
   steps.add(climbMesh);
-  // The reef aquarium wall and curved tunnel over the climb
-  steps.add(buildAquarium());
+  // The one staircase fish tank, built into the wall and floor, with its
+  // dry glass straw over the climb
+  const aquarium = buildAquarium();
+  steps.add(aquarium);
 
   const finish = (joiner: Joiner, mat: THREE.Material, shadow: boolean) => {
     const mesh = new THREE.Mesh(joiner.build(), mat);
@@ -235,5 +239,5 @@ export function buildRoofDeck(): RoofDeckHandle {
   finish(solid, paint, true);
   finish(green, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.86, side: THREE.DoubleSide }), true);
   finish(glow, new THREE.MeshBasicMaterial({ vertexColors: true }), false);
-  return { top, steps, sofa, bar, pond, ledge };
+  return { top, steps, sofa, bar, pond, aquarium, ledge };
 }

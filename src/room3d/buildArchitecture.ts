@@ -173,6 +173,33 @@ function shadowBox(
   return m;
 }
 
+/**
+ * One face of a see-through epoxy sheet. These used to be thin transparent
+ * boxes, whose far face blended through the near one and flickered at
+ * grazing angles (the showroom floor glitch). A sheet that shows from both
+ * sides is two single-face planes at the old box's top and bottom, so from
+ * either side exactly one face draws — same heights, same pattern, which
+ * the shader pours in house metres either way.
+ */
+function sheetPlane(
+  w: number,
+  d: number,
+  mat: THREE.Material,
+  x: number,
+  y: number,
+  z: number,
+  down: boolean,
+  order: number,
+  receive = false
+): THREE.Mesh {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), mat);
+  m.rotation.x = down ? Math.PI / 2 : -Math.PI / 2;
+  m.position.set(x, y, z);
+  m.receiveShadow = receive;
+  m.renderOrder = order;
+  return m;
+}
+
 export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectureHandle {
   const group = new THREE.Group();
   const cutawayRoofGroup = new THREE.Group();
@@ -306,6 +333,59 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
     roughness: 0.3,
   });
   emissiveWarmMaterials.push(warmGlowMat);
+
+  // Clear glass sections cut into walls and floors so every room sees the
+  // ONE staircase fish tank (Mike: "Tank only at the staircase", visible
+  // from inside each room). The tank stays at the staircase; these are
+  // only sightline windows toward it — no water leaves the tank.
+  const sightGlassMat = new THREE.MeshStandardMaterial({
+    color: 0xa9dde0, // clear, tinted to match the teal epoxy floor/wall, blended in
+    transparent: true,
+    opacity: 0.06,
+    roughness: 0.03,
+    metalness: 0.1,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
+  /** A flush clear-glass window in a wall: axis 'x' = wall plane x=at spanning z c0..c1; 'z' = wall plane z=at spanning x c0..c1 */
+  const sightWindow = (axis: 'x' | 'z', at: number, c0: number, c1: number, y0: number, y1: number, name: string, parent: THREE.Object3D = cutawayWallsGroup) => {
+    const pane =
+      axis === 'x'
+        ? shadowBox(0.03, y1 - y0, c1 - c0, sightGlassMat, at, (y0 + y1) / 2, (c0 + c1) / 2, false, false)
+        : shadowBox(c1 - c0, y1 - y0, 0.03, sightGlassMat, (c0 + c1) / 2, (y0 + y1) / 2, at, false, false);
+    pane.name = name;
+    pane.renderOrder = 6;
+    pane.raycast = () => {};
+    parent.add(pane);
+    const frame = (w: number, h: number, d: number, x: number, y: number, z: number) => parent.add(shadowBox(w, h, d, mullionMat, x, y, z, false, false));
+    if (axis === 'x') {
+      frame(0.07, 0.07, c1 - c0 + 0.07, at, y0, (c0 + c1) / 2);
+      frame(0.07, 0.07, c1 - c0 + 0.07, at, y1, (c0 + c1) / 2);
+      frame(0.07, y1 - y0, 0.07, at, (y0 + y1) / 2, c0);
+      frame(0.07, y1 - y0, 0.07, at, (y0 + y1) / 2, c1);
+      frame(0.05, y1 - y0, 0.05, at, (y0 + y1) / 2, (c0 + c1) / 2);
+    } else {
+      frame(c1 - c0 + 0.07, 0.07, 0.07, (c0 + c1) / 2, y0, at);
+      frame(c1 - c0 + 0.07, 0.07, 0.07, (c0 + c1) / 2, y1, at);
+      frame(0.07, y1 - y0, 0.07, c0, (y0 + y1) / 2, at);
+      frame(0.07, y1 - y0, 0.07, c1, (y0 + y1) / 2, at);
+      frame(0.05, y1 - y0, 0.05, (c0 + c1) / 2, (y0 + y1) / 2, at);
+    }
+  };
+  /** A flush clear-glass section in a floor, walk-on, with a steel frame */
+  const sightFloor = (x0: number, x1: number, z0: number, z1: number, y: number, name: string, parent: THREE.Object3D = group) => {
+    const pane = shadowBox(x1 - x0, 0.045, z1 - z0, sightGlassMat, (x0 + x1) / 2, y, (z0 + z1) / 2, false, false);
+    pane.name = name;
+    pane.renderOrder = 6;
+    pane.raycast = () => {};
+    parent.add(pane);
+    parent.add(
+      shadowBox(x1 - x0 + 0.06, 0.055, 0.07, mullionMat, (x0 + x1) / 2, y, z0, false, false),
+      shadowBox(x1 - x0 + 0.06, 0.055, 0.07, mullionMat, (x0 + x1) / 2, y, z1, false, false),
+      shadowBox(0.07, 0.055, z1 - z0, mullionMat, x0, y, (z0 + z1) / 2, false, false),
+      shadowBox(0.07, 0.055, z1 - z0, mullionMat, x1, y, (z0 + z1) / 2, false, false)
+    );
+  };
 
   // =========================================================
   // 1. ARCHITECTURAL DIORAMA PLINTH & LANDSCAPING (y <= 0)
@@ -519,12 +599,19 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   // Partition pillar between entrance & glass showroom
   cutawayWallsGroup.add(shadowBox(0.45, 3.18, 0.52, concreteMidMat, -0.62, 1.61, 1.62 + DEEPER));
   // With a doorway behind the stairs to the UGC studio, right under the museum's
+  // A clear glass section in this wall (z 1.35..2.7) so the entry hall and
+  // the man cave see through the showroom to the staircase tank's low
+  // segment and its glass floor, not only through the doorway
   cutawayWallsGroup.add(
-    shadowBox(0.26, 3.18, HALL_DOORWAY.z0 - BACK_WAY.z1, interiorWallMat, -0.68, 1.61, (HALL_DOORWAY.z0 + BACK_WAY.z1) / 2),
+    shadowBox(0.26, 3.18, 1.35 - BACK_WAY.z1, interiorWallMat, -0.68, 1.61, (1.35 + BACK_WAY.z1) / 2),
+    shadowBox(0.26, 3.18, HALL_DOORWAY.z0 - 2.7, interiorWallMat, -0.68, 1.61, (HALL_DOORWAY.z0 + 2.7) / 2),
+    shadowBox(0.26, 0.95, 2.7 - 1.35, interiorWallMat, -0.68, 0.475, (1.35 + 2.7) / 2),
+    shadowBox(0.26, 3.18 - 2.55, 2.7 - 1.35, interiorWallMat, -0.68, (3.18 + 2.55) / 2, (1.35 + 2.7) / 2),
     shadowBox(0.26, 3.18, 1.5 + DEEPER - HALL_DOORWAY.z1, interiorWallMat, -0.68, 1.61, (1.5 + DEEPER + HALL_DOORWAY.z1) / 2),
     shadowBox(0.26, 3.2 - HALL_DOORWAY.top, HALL_DOORWAY.z1 - HALL_DOORWAY.z0, interiorWallMat, -0.68, (3.2 + HALL_DOORWAY.top) / 2, (HALL_DOORWAY.z0 + HALL_DOORWAY.z1) / 2),
     shadowBox(0.26, 0.85, BACK_WAY.z1 + 3.725, interiorWallMat, -0.68, 2.775, (BACK_WAY.z1 - 3.725) / 2)
   );
+  sightWindow('x', -0.68, 1.35, 2.7, 0.95, 2.55, 'entry/man-cave to showroom sightline glass, toward staircase tank');
 
   // =========================================================
   // 3. GROUND FLOOR — BIGGS PRIVATE FASHION SHOWROOM
@@ -1150,7 +1237,8 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   tagInteractable(roofDeck.sofa, { action: 'roof', label: 'Roof deck' }, interactables);
   tagInteractable(roofDeck.ledge, { action: 'roof', label: 'Roof ledge' }, interactables);
   tagInteractable(roofDeck.bar, { action: 'bar', label: 'Hydration bar' }, interactables);
-  tagInteractable(roofDeck.pond, { action: 'feed', label: 'Roof fish tank' }, interactables);
+  tagInteractable(roofDeck.pond, { action: 'roof', label: 'Roof glass floor' }, interactables);
+  tagInteractable(roofDeck.aquarium, { action: 'feed', label: 'Staircase fish tank' }, interactables);
   const telescope = buildTelescope();
   tagInteractable(telescope, { action: 'city', label: 'Telescope' }, interactables);
   cutawayRoofGroup.add(telescope);
@@ -1255,13 +1343,19 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
     ...wallPieces({ x0: -0.64, x1: 5.84, y0: 3.555, y1: 6.605 }, [BACK_WINDOWS.landing]).map((p) =>
       shadowBox(p.x1 - p.x0, p.y1 - p.y0, 0.26, interiorWallMat, (p.x0 + p.x1) / 2, (p.y0 + p.y1) / 2, -3.76)
     ),
-    // Left divider wall, with a doorway to the museum at the back
-    shadowBox(0.24, 3.05, LANDING_DOORWAY.z0 - LANDING_WAY.z1, interiorWallMat, -0.68, 5.08, (LANDING_DOORWAY.z0 + LANDING_WAY.z1) / 2),
+    // Left divider wall, with a doorway to the museum at the back and a big
+    // clear glass section (z 0.1..2.3) so the museum looks straight at the
+    // staircase tank's west face from anywhere along the gallery
+    shadowBox(0.24, 3.05, 0.1 - LANDING_WAY.z1, interiorWallMat, -0.68, 5.08, (0.1 + LANDING_WAY.z1) / 2),
+    shadowBox(0.24, 3.05, LANDING_DOORWAY.z0 - 2.3, interiorWallMat, -0.68, 5.08, (LANDING_DOORWAY.z0 + 2.3) / 2),
+    shadowBox(0.24, 4.15 - 3.555, 2.3 - 0.1, interiorWallMat, -0.68, (3.555 + 4.15) / 2, (0.1 + 2.3) / 2),
+    shadowBox(0.24, 6.605 - 6.25, 2.3 - 0.1, interiorWallMat, -0.68, (6.25 + 6.605) / 2, (0.1 + 2.3) / 2),
     shadowBox(0.24, 3.05, 1.6 + DEEPER - LANDING_DOORWAY.z1, interiorWallMat, -0.68, 5.08, (1.6 + DEEPER + LANDING_DOORWAY.z1) / 2),
     shadowBox(0.24, 0.72, LANDING_DOORWAY.z1 - LANDING_DOORWAY.z0, interiorWallMat, -0.68, 6.245, (LANDING_DOORWAY.z0 + LANDING_DOORWAY.z1) / 2),
     shadowBox(0.24, 0.86, 3.8 + LANDING_WAY.z1, interiorWallMat, -0.68, 6.175, (LANDING_WAY.z1 - 3.8) / 2),
     shadowBox(0.32, 3.05, 1.25, concreteMidMat, 5.76, 5.08, -3.15)
   );
+  sightWindow('x', -0.68, 0.1, 2.3, 4.15, 6.25, 'museum to staircase tank sightline glass');
   // The backing under Biggs's room floor: the same pour sampled a few
   // metres over and darker (createEpoxyFloorBacking), top at y = 3.57.
   // It used to be the plain pour flush under the sheet, pattern aligned,
@@ -1269,13 +1363,20 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   // Biggs's room floor, the museum floor exactly: the same see-through sheet
   // with the strong tiger print, nothing under it but the room below.
   // Same top he has always walked on; the walk-in closet sits on it too.
-  around({ x0: -0.39, x1: 5.8, z0: -3.76, z1: 1.8 + DEEPER }, STAIRWELL).forEach((r) => {
-    // A slab like the museum's, not a flat sheet: it shows from the showroom below too
-    const sheet = shadowBox(r.x1 - r.x0, 0.05, r.z1 - r.z0, createEpoxyTigerFloor(), (r.x0 + r.x1) / 2, 3.578, (r.z0 + r.z1) / 2, false, false);
-    sheet.name = "Biggs's room and closet floor, see-through epoxy tiger";
-    sheet.renderOrder = 2;
-    group.add(sheet);
-  });
+around({ x0: -0.39, x1: 5.8, z0: -3.76, z1: 1.8 + DEEPER }, STAIRWELL)
+    // Cut out for the clear glass floor section the staircase tank is built
+    // into: under its low segment and beside it, so the showroom below sees
+    // the fish through its ceiling and Biggs's room sees down beside the tank
+    .flatMap((r) => around(r, { x0: 0.57, x1: 1.75, z0: 1.82, z1: 4.6 }))
+    .forEach((r) => {
+      // Single faces each way, never one transparent box (glitch)
+      const top = sheetPlane(r.x1 - r.x0, r.z1 - r.z0, createEpoxyTigerFloor(), (r.x0 + r.x1) / 2, 3.603, (r.z0 + r.z1) / 2, false, 2);
+      top.name = "Biggs's room and closet floor, see-through epoxy tiger";
+      const under = sheetPlane(r.x1 - r.x0, r.z1 - r.z0, createEpoxyTigerFloor(), (r.x0 + r.x1) / 2, 3.553, (r.z0 + r.z1) / 2, true, 2);
+      under.name = "Showroom ceiling, see-through epoxy tiger";
+      group.add(top, under);
+    });
+  sightFloor(0.57, 1.75, 1.82, 4.6, 3.578, 'clear glass floor section under staircase tank, showroom ceiling sightline');
   // Low glass round the stairwell, open at the back where the stairs come up. From across the room everything on the
   // wall behind it is above it
   const guard = (w: number, d: number, x: number, z: number) => {
@@ -1560,12 +1661,16 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
     ...around({ x0: -3.955, x1: 6.195, z0: -3.995, z1: 2.355 + DEEPER }, ROOF.hatch)
       .flatMap((r) => around(r, { x0: TRAP_DOOR.x - TRAP_DOOR.half, x1: TRAP_DOOR.x + TRAP_DOOR.half, z0: TRAP_DOOR.z - TRAP_DOOR.half, z1: TRAP_DOOR.z + TRAP_DOOR.half }))
       .flatMap((r) => around(r, ROOF_POND))
+      // Cut out over the staircase tank's top segment: it is built into the
+      // roof floor, with a walk-on glass section over it (below)
+      .flatMap((r) => around(r, { x0: 0.57, x1: 1.78, z0: -1.01, z1: 1.78 }))
       .map((r) =>
       shadowBox(r.x1 - r.x0, 0.48, r.z1 - r.z0, concreteLightMat, (r.x0 + r.x1) / 2, 6.84, (r.z0 + r.z1) / 2)
     ),
     ...around({ x0: -3.73, x1: 5.97, z0: -3.77, z1: 2.13 + DEEPER }, ROOF.hatch)
       .flatMap((r) => around(r, { x0: TRAP_DOOR.x - TRAP_DOOR.half, x1: TRAP_DOOR.x + TRAP_DOOR.half, z0: TRAP_DOOR.z - TRAP_DOOR.half, z1: TRAP_DOOR.z + TRAP_DOOR.half }))
       .flatMap((r) => around(r, ROOF_POND))
+      .flatMap((r) => around(r, { x0: 0.57, x1: 1.78, z0: -1.01, z1: 1.78 }))
       .map((r) =>
       shadowBox(r.x1 - r.x0, 0.05, r.z1 - r.z0, roofMembraneMat, (r.x0 + r.x1) / 2, 7.1, (r.z0 + r.z1) / 2, false, true)
     ),
@@ -1583,14 +1688,21 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   // as it was; in the cutaway roof group, so it hides with the roof
   around({ x0: -0.39, x1: 5.8, z0: -3.76, z1: 1.8 + DEEPER }, ROOF.hatch)
     .flatMap((r) => around(r, { x0: 3.58, x1: 5.46, z0: -3.66, z1: -1.58 }))
+    .flatMap((r) => around(r, { x0: 0.57, x1: 1.78, z0: -1.01, z1: 1.78 }))
     .forEach((r) => {
-      const sheet = shadowBox(r.x1 - r.x0, 0.02, r.z1 - r.z0, createEpoxyTigerFloor(), (r.x0 + r.x1) / 2, 6.585, (r.z0 + r.z1) / 2, false, true);
+      // Single faces, not thin boxes: the sheet at the old box's underside
+      // (6.575), the offset pour behind it at its old underside (6.596)
+      const sheet = sheetPlane(r.x1 - r.x0, r.z1 - r.z0, createEpoxyTigerFloor(), (r.x0 + r.x1) / 2, 6.575, (r.z0 + r.z1) / 2, true, 1, true);
       sheet.name = "Biggs's ceiling, see-through epoxy tiger";
-      sheet.renderOrder = 1;
       // The pour behind it, so the glass has the same depth and not bare concrete
-      const behind = shadowBox(r.x1 - r.x0, 0.004, r.z1 - r.z0, createEpoxyFloorBacking(true), (r.x0 + r.x1) / 2, 6.598, (r.z0 + r.z1) / 2, false, false);
+      const behind = sheetPlane(r.x1 - r.x0, r.z1 - r.z0, createEpoxyFloorBacking(true), (r.x0 + r.x1) / 2, 6.596, (r.z0 + r.z1) / 2, true, 0);
       cutawayRoofGroup.add(sheet, behind);
     });
+
+  // Walk-on clear glass floor section in the roof over the staircase tank's
+  // top segment, flush with the roof surface: rooftop and hydration bar see
+  // the fish through the deck, down into the one tank
+  sightFloor(0.57, 1.78, -1.01, 1.78, 7.1, 'clear glass roof floor over staircase tank top, rooftop sightline', cutawayRoofGroup);
 
   // Warm recessed ceiling downlight discs with machined dark trim bezels (upper ceiling)
   const recessedCoords: [number, number, number][] = [

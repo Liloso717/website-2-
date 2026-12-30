@@ -18,11 +18,17 @@ const smooth = (edge0: number, edge1: number, x: number) => {
   return t * t * (3 - 2 * t);
 };
 
-/** Azimuth/elevation (degrees, azimuth from north) to a scene direction. */
+/**
+ * Azimuth/elevation (degrees, azimuth from north) to a scene direction.
+ * City axes: east is -x (city right r = -x) and north is +z (city out
+ * o = z - DEEPER), so azimuth 0 (north) points +z and azimuth 90
+ * (east, sunrise) points -x. The old x=+sin/z=-cos mapping mirrored
+ * the sky: sunrise showed in the west.
+ */
 function bearing(azimuthDeg: number, elevationDeg: number, out: THREE.Vector3) {
   const az = (azimuthDeg * Math.PI) / 180;
   const el = (elevationDeg * Math.PI) / 180;
-  return out.set(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el));
+  return out.set(-Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el));
 }
 
 function radialTexture(size: number, stops: [number, string][]): THREE.CanvasTexture {

@@ -5,15 +5,16 @@
 
 import { doc, setDoc } from 'firebase/firestore';
 import { db } from '../firebase';
-import { cleanAdLink } from './villaAds';
 import {
   AD_MAX_COUNT,
   AD_MAX_HOURS,
+  AD_MAX_PRICE_USD,
   AD_MIN_COUNT,
   AD_MIN_HOURS,
   AD_TAKEOVER_TIER_USD,
   AD_TIERS,
   adMinTotalUsd,
+  cleanAdBrandLink,
   type AdTierUsd,
 } from '../config/advertise';
 
@@ -44,13 +45,49 @@ export async function submitAdRequest(input: AdRequestInput): Promise<string> {
     throw new Error(`Pick ${AD_MIN_COUNT}–${AD_MAX_COUNT} ads.`);
   }
   const minTotal = adMinTotalUsd(input.tierUsd, adCount);
-  if (!Number.isFinite(input.priceUsd) || input.priceUsd < minTotal) {
-    throw new Error(`Minimum for the $${input.tierUsd.toLocaleString()} tier is $${minTotal.toLocaleString()} firm.`);
+  const priceUsd = Math.round(input.priceUsd);
+  if (!Number.isFinite(priceUsd) || priceUsd < minTotal || priceUsd > AD_MAX_PRICE_USD) {
+    throw new Error(
+      priceUsd > AD_MAX_PRICE_USD
+        ? `Top amount is $${AD_MAX_PRICE_USD.toLocaleString()} — enter that or less.`
+        : `Minimum for the $${input.tierUsd.toLocaleString()} tier is $${minTotal.toLocaleString()} firm.`
+    );
+  }
+  const brandLink = cleanAdBrandLink(input.brandLink);
+  if (!brandLink) {
+    throw new Error('That brand link doesn’t look right — use a full link like https://yourbrand.com.');
   }
   const durationHours = Number(input.durationHours);
   if (!Number.isFinite(durationHours) || durationHours < AD_MIN_HOURS || durationHours > AD_MAX_HOURS) {
     throw new Error(`Ad space duration is ${AD_MAX_HOURS} hours maximum.`);
   }
+  // Requested start must not be in the past; the stored window is what the
+  // owner activates once payment is confirmed (expiresAt = start + duration).
+  const startDate = input.startDate.trim();
+  const startTime = input.startTime.trim();
+  const hasStartDate = /^\d{4}-\d{2}-\d{2}$/.test(startDate);
+  const hasStartTime = /^\d{2}:\d{2}$/.test(startTime);
+  if (startDate && !hasStartDate) throw new Error('Pick a valid start date.');
+  if (startTime && !hasStartTime) throw new Error('Pick a valid start time.');
+  const nowMs = Date.now();
+  let startsAtMs = nowMs;
+  if (hasStartDate) {
+    startsAtMs = Date.parse(`${startDate}T${hasStartTime ? startTime : '00:00'}:00`);
+    if (!Number.isFinite(startsAtMs)) throw new Error('Pick a valid start date and time.');
+    // A date with no time means sometime that day, so only a past day is rejected.
+    const pastLimitMs = hasStartTime ? nowMs : nowMs - 24 * 60 * 60 * 1000;
+    if (startsAtMs < pastLimitMs) {
+      throw new Error('That start is in the past — pick a future date/time.');
+    }
+    if (!hasStartTime && startsAtMs < nowMs) startsAtMs = nowMs;
+  } else if (hasStartTime) {
+    const today = new Date(nowMs);
+    const [hh, mm] = startTime.split(':').map(Number);
+    const candidate = new Date(today.getFullYear(), today.getMonth(), today.getDate(), hh, mm).getTime();
+    if (candidate < nowMs) throw new Error('That start time today has passed — pick a later time or a future date.');
+    startsAtMs = candidate;
+  }
+  const expiresAtMs = startsAtMs + Math.round(durationHours * 60 * 60 * 1000);
   const requestId = `ad_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
   const record: Record<string, unknown> = {
     requestId,
@@ -59,17 +96,20 @@ export async function submitAdRequest(input: AdRequestInput): Promise<string> {
     packageId: input.packageId.slice(0, 40),
     packageName: input.packageName.slice(0, 80),
     tierUsd: input.tierUsd,
-    priceUsd: Math.max(minTotal, Math.min(50000, Math.round(input.priceUsd))),
+    priceUsd,
     adCount,
     durationHours,
     exclusiveTakeover,
+    startsAt: new Date(startsAtMs).toISOString().slice(0, 40),
+    expiresAt: new Date(expiresAtMs).toISOString().slice(0, 40),
+    startsAtMs,
+    expiresAtMs,
     status: 'pending-payment',
-    createdAt: new Date().toISOString().slice(0, 40),
+    createdAt: new Date(nowMs).toISOString().slice(0, 40),
   };
-  const link = cleanAdLink(input.brandLink);
-  if (link) record.brandLink = link;
-  if (/^\d{4}-\d{2}-\d{2}$/.test(input.startDate.trim())) record.startDate = input.startDate.trim();
-  if (/^\d{2}:\d{2}$/.test(input.startTime.trim())) record.startTime = input.startTime.trim();
+  record.brandLink = brandLink;
+  if (hasStartDate) record.startDate = startDate;
+  if (hasStartTime) record.startTime = startTime;
   if (input.message.trim()) record.message = input.message.trim().slice(0, 500);
   await setDoc(doc(db, 'ad_requests', requestId), record);
   return requestId;

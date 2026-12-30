@@ -27,9 +27,10 @@ import { buildVillaArchitecture } from './buildArchitecture';
 import { buildDrivewayCars } from './buildCars';
 import type { CarInteriorHandle } from './buildCarInterior';
 import { pauseCarStation, stationNow } from '../services/stationPlayer';
-import { CAR_BAYS, CITY_EXIT_SPOT, elevatorBusy, footprintOf, footprintSeparation, resolveVehicleCollision, sameDriveLevel, SPARE_BAYS, stepVehicle, type CarBay, type DriveBoundary, type SolidRect, type VehicleSpec, type VehicleState } from './driveVehicles';
+import { CAR_BAYS, CITY_BAY, CITY_EXIT_SPOT, CITY_SPARE_BAYS, elevatorBusy, footprintOf, footprintSeparation, PICKUP_SPOT, planValet, PLATFORM_SPOT, resolveVehicleCollision, sameDriveLevel, SPARE_BAYS, stepValet, stepVehicle, type CarBay, type DriveBoundary, type SolidRect, type ValetRun, type VehicleSpec, type VehicleState } from './driveVehicles';
 import { NAV_DESTINATIONS, planRoute, planRouteToPoint, routeProgress, TELEPORT_DESTINATIONS, type NavProgress, type NavRoute } from './cityNav';
 import { buildCarElevator } from './buildCarElevator';
+import { buildValet } from './buildValet';
 import {
   buildCitySolidIndex,
   cityGroundY,
@@ -70,7 +71,7 @@ import type { IpodColorTheme } from '../utils/ipodColors';
 import { LOFT_SOFA, SEAT_HEIGHT, SEATS, type Seat } from './seats';
 import { SHOP_CLOCK } from './buildShopClock';
 import { CAVE_SOFA, DONUT, IRON_MERIDIAN, POOL, STUDIO_ROOM, TREADMILL } from './buildUgcStudio';
-import { BAR, GARAGE, GLOBE, LEDGE, SCOPE, TRUCK, JEWELRY_CASE, LANDING_WAY, SCHEDULE_WALL, STAIRS, STAIRWELL, LIBRARY, LOOKBOOK_SHELF, SHOP_RACK_AT, BOWL, CLOSET, DEEPER, DIVE, FRONT_DOOR, HALL, ROOF, ROOF_POND, TALL_HALL, TRAP_DOOR } from './houseSize';
+import { BAR, GARAGE, GLOBE, LEDGE, SCOPE, TRUCK, JEWELRY_CASE, LANDING_WAY, SCHEDULE_WALL, STAIRS, STAIRWELL, LIBRARY, LOOKBOOK_SHELF, SHOP_RACK_AT, BOWL, CLOSET, DEEPER, DIVE, FRONT_DOOR, HALL, ROOF, TALL_HALL, TRAP_DOOR } from './houseSize';
 import { lightAllForGallery, PERSON_IN_GALLERY } from './galleryLight';
 import { JEWELRY_PIECES, MUSEUM_PHOTOS, type VillaExhibitSelection } from './museumCatalog';
 import type {
@@ -771,7 +772,7 @@ const STUDIO_STOP: PoseTarget = {
   pos: new THREE.Vector3(-3.95, LOWER_Y, -1.5),
   facingY: 0.1,
   clip: 'showroom',
-  label: 'In the UGC studio',
+  label: 'In TheWclubbiggs VIP',
 };
 
 /** Out the back door, with the river on his right */
@@ -1543,6 +1544,9 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   }
   const carElevator = buildCarElevator();
   scene.add(carElevator.group);
+  const valetPerson = buildValet();
+  scene.add(valetPerson.group);
+  scene.add(valetPerson.post);
   const carShade = createContactShadows();
   const carShadows = cars.carClickTargets.map((car) => carShade.under(car, 0.045, 0.72, -0.1));
   scene.add(carShade.group);
@@ -1885,6 +1889,12 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     t: 0,
     rails: 0,
     walkRider: false,
+    /** The valet standing on the platform corner, riding down/up to fetch a car */
+    valetRider: false,
+    /** A car riding without Biggs in it (valet bringing the chosen car up) */
+    passenger: null as DriveVehicle | null,
+    /** The car assigned to the platform; never reset/move the platform under it */
+    occupant: null as DriveVehicle | null,
     /** Turntable the car round on the ride, so it always faces the way out */
     turntable: false,
     fromYaw: 0,
@@ -1893,6 +1903,55 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     quiet: false,
   };
   let cityWalk = false;
+  /**
+   * ONE valet, ONE job at a time, ONE car moving at a time. A job is a
+   * single car move with the valet person in it: he walks to the car,
+   * gets in, drives it to a reserved spot, gets out. Spots (each car's
+   * bay, pickup, platform) are single-occupancy reservations checked by
+   * full footprint — a car only settles in a spot reserved for it and
+   * verified empty, so two cars can never end up stacked.
+   */
+  interface ValetJob {
+    vehicle: DriveVehicle;
+    why: string;
+    dest: CarBay;
+    onDone?: () => void;
+    quiet?: boolean;
+    /** Who is in the driver's seat for this move */
+    driver: 'valet' | 'biggs' | 'none';
+    /** Where the valet goes after parking: back to post, stand at the door, stay seated */
+    valetAfter: 'post' | 'door' | 'seated';
+    phase: 'toCar' | 'enter' | 'drive' | 'exit';
+    run?: ValetRun;
+    t: number;
+    overlapFor: number;
+  }
+  let valet: ValetJob | null = null;
+  const valetQueue: ValetJob[] = [];
+  /** The valet person: at his post by the garage door unless he's on a job */
+  const VALET_POST = { x: -7.85, z: 8.35 };
+  const valetMan = {
+    x: VALET_POST.x,
+    z: VALET_POST.z,
+    y: 0,
+    yaw: Math.PI * 0.85,
+    mode: 'post' as 'post' | 'walk' | 'seated' | 'door' | 'ridePlatform',
+    path: [] as { x: number; z: number }[],
+    onArrive: null as (() => void) | null,
+    vehicle: null as DriveVehicle | null,
+    t: 0,
+    blend: null as { t: number; from: THREE.Vector3; fromYaw: number; toDoor: boolean } | null,
+  };
+  type PickupPhase =
+    | 'bringing'
+    | 'ready'
+    | 'toPlatform'
+    | 'descending'
+    | 'exitTunnel'
+    | 'returnToPlatform'
+    | 'ascending'
+    | 'parkBay';
+  let pickupTrip: { vehicle: DriveVehicle; phase: PickupPhase; age: number; status: string; step?: string } | null = null;
   /** How fast he's falling after stepping off something high in Nashville */
   let cityFallSpeed = 0;
   /**
@@ -3295,7 +3354,8 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   /** Beside the roof sofa, where he sits down from */
   /** Just behind the cushion on the front edge */
   const LEDGE_SIDE: NavPoint = { x: LEDGE.x, z: LEDGE.z - 0.62 };
-  const POND_SIDE: NavPoint = { x: ROOF_POND.x0 - 0.05, z: ROOF_POND.z0 - 0.3 };
+  // Beside the clear glass roof floor over the one staircase tank's top segment
+  const TANK_ROOF_SIDE: NavPoint = { x: 1.45, z: 0.4 };
   const ROOF_SEAT_SIDE: NavPoint = { x: ROOF.seat.x - 0.25, z: ROOF.seat.z - 0.62 };
 
   /** Gets him on his feet up on the roof, to be walked anywhere on it. He stays up there until he takes the hatch or is sent somewhere else. */
@@ -3352,7 +3412,16 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     releasePhone();
     const { x, z } = biggs.root.position;
     const from = offSeat ?? nav.nearest('roof', x, z);
-    roofWalk.route = [...(Math.hypot(from.x - x, from.z - z) > 0.05 ? [from] : []), ...nav.path('roof', from, spot)];
+    const route = nav.path('roof', from, spot);
+    if (!route.length && Math.hypot(spot.x - from.x, spot.z - from.z) > 0.25) {
+      // No way there without crossing something solid: he stays put
+      options.onToast?.("Can't get there from here");
+      roofWalk.route = [];
+      roofWalk.then = 'stand';
+      emitStateSnapshot(true);
+      return;
+    }
+    roofWalk.route = [...(Math.hypot(from.x - x, from.z - z) > 0.05 ? [from] : []), ...route];
     roofWalk.then = then;
     menuNext = false;
     emitStateSnapshot(true);
@@ -4313,6 +4382,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     seat = null;
     satDown = false;
     const path: Waypoint[] = [];
+    let roofNoRoute = false;
     const inDiveBowl = act?.set === 'dive' && biggs.root.position.y < 1.85;
     const stepOff = offSeat
       ? ([offSeat.x, offSeat.z] as const)
@@ -4331,7 +4401,9 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       // In by the hatch first, and down the steps to the loft
       if (offRoof) {
         const from = offSeat ?? nav.nearest('roof', start.x, start.z);
-        [from, ...nav.path('roof', from, ROOF_HATCH)].forEach(({ x, z }) => path.push({ x, y: groundAt('roof', x, z), z }));
+        const roofRoute = nav.path('roof', from, ROOF_HATCH);
+        if (!roofRoute.length && Math.hypot(ROOF_HATCH.x - from.x, ROOF_HATCH.z - from.z) > 0.25) roofNoRoute = true;
+        [from, ...roofRoute].forEach(({ x, z }) => path.push({ x, y: groundAt('roof', x, z), z }));
         path.push({ x: ROOF.steps.x, y: ROOF.y, z: ROOF.steps.head });
       }
       start.set(STUDIO_SETS.roof.stand[0], UPPER_Y, STUDIO_SETS.roof.stand[1]);
@@ -4350,37 +4422,46 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     }
     onSteps = null;
     const startFloor: 'upstairs' | 'downstairs' = start.y > 1.85 ? 'upstairs' : 'downstairs';
+    // A leg with no route (a sealed-off patch of floor) stops the whole trip:
+    // walking the remaining legs anyway would cut straight through walls
+    let noRoute = roofNoRoute;
+    const leg = (floor: NavFloor, a: NavPoint, b: NavPoint) => {
+      const route = nav.path(floor, a, b);
+      if (!route.length && Math.hypot(a.x - b.x, a.z - b.z) > 0.25) noRoute = true;
+      return route;
+    };
 
     if (startFloor === destination.floor) {
-      nav
-        .path(startFloor, { x: start.x, z: start.z }, { x: destination.pos.x, z: destination.pos.z })
+      leg(startFloor, { x: start.x, z: start.z }, { x: destination.pos.x, z: destination.pos.z })
         .forEach(({ x, z }) => path.push({ x, y: destination.pos.y, z }));
     } else if (startFloor === 'upstairs' && destination.floor === 'downstairs') {
       const topEntry = start.x < MUSEUM_EDGE_X ? LANDING : INTO_LOFT;
-      nav
-        .path('upstairs', { x: start.x, z: start.z }, topEntry)
+      leg('upstairs', { x: start.x, z: start.z }, topEntry)
         .forEach(({ x, z }) => path.push({ x, y: UPPER_Y, z }));
       path.push({ x: sx, y: sty, z: stz - 0.35 });
       path.push({ x: sx, y: sby, z: sbz + 0.25, isStair: true });
       const bottomExit = STAIR_FOOT;
       path.push({ x: bottomExit.x, y: LOWER_Y, z: bottomExit.z });
-      nav
-        .path('downstairs', bottomExit, { x: destination.pos.x, z: destination.pos.z })
+      leg('downstairs', bottomExit, { x: destination.pos.x, z: destination.pos.z })
         .forEach(({ x, z }) => path.push({ x, y: destination.pos.y, z }));
     } else {
       const bottomEntry = STAIR_FOOT;
-      nav
-        .path('downstairs', { x: start.x, z: start.z }, bottomEntry)
+      leg('downstairs', { x: start.x, z: start.z }, bottomEntry)
         .forEach(({ x, z }) => path.push({ x, y: LOWER_Y, z }));
       path.push({ x: sx, y: sby, z: sbz + 0.25 });
       path.push({ x: sx, y: sty, z: stz - 0.35, isStair: true });
       const topExit = destination.pos.x < MUSEUM_EDGE_X ? LANDING : INTO_LOFT;
       path.push({ x: topExit.x, y: UPPER_Y, z: topExit.z });
-      nav
-        .path('upstairs', topExit, { x: destination.pos.x, z: destination.pos.z })
+      leg('upstairs', topExit, { x: destination.pos.x, z: destination.pos.z })
         .forEach(({ x, z }) => path.push({ x, y: destination.pos.y, z }));
     }
 
+    if (noRoute) {
+      waypoints = [];
+      arrivalFacingY = biggs.root.rotation.y;
+      options.onToast?.("Can't get there from here");
+      return;
+    }
     if (destination.floor === 'downstairs') path.forEach((spot) => !spot.isStair && spot.y === LOWER_Y && (spot.y = groundAt('downstairs', spot.x, spot.z)));
     waypoints = path;
     arrivalClip = destination.clip;
@@ -5409,7 +5490,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       ['sofa', 'Roof deck', 'Sit down', new THREE.Vector3(ROOF_SEAT_SIDE.x, ROOF.y, ROOF_SEAT_SIDE.z), [ROOF.seat.x - 0.25, ROOF.y + 1.05, ROOF.seat.z + 0.2]],
       ['sofa', 'Roof ledge', 'Sit on the ledge', new THREE.Vector3(LEDGE_SIDE.x, ROOF.y, LEDGE_SIDE.z), [LEDGE.x, ROOF.y + 0.55, LEDGE.z - 0.16]],
       ['telescope', 'Telescope', 'See the city', new THREE.Vector3(SCOPE_SIDE.x, ROOF.y, SCOPE_SIDE.z), [SCOPE.x, SCOPE.y + 1.78, SCOPE.z]],
-      ['waves', 'Roof fish tank', 'Feed the fish', new THREE.Vector3(POND_SIDE.x, ROOF.y, POND_SIDE.z), [(ROOF_POND.x0 + ROOF_POND.x1) / 2, ROOF.y + 0.7, (ROOF_POND.z0 + ROOF_POND.z1) / 2]],
+      ['waves', 'Staircase fish tank', 'Feed the fish', new THREE.Vector3(1.55, UPPER_Y, 3.35), [1.15, 4.65, 3.35]],
       ['cup', 'Hydration bar', 'See the menu', new THREE.Vector3(BAR_SPOT.x, ROOF.y, BAR_SPOT.z), [BAR.x - 0.2, ROOF.y + 1.98, BAR.menuZ]],
       ['slide', 'Trap door slide', 'Trap door slide', new THREE.Vector3(TRAP_DOOR.stand.x, ROOF.y, TRAP_DOOR.stand.z), [TRAP_DOOR.x, ROOF.y + 1.5, TRAP_DOOR.z]],
       ['calendar', 'Live Calendar', 'Live Calendar', SCHEDULE_STOPS.calendar.pos, [SCHEDULE_WALL.x - 0.12, 5.95, SCHEDULE_WALL.calendarZ]],
@@ -5483,7 +5564,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
           : (() => {
               const v = driveVehicles.find((car) => `Drive the ${car.name}` === drivePrompt);
               if (!v) return { x: Math.round(w / 2), y: Math.round(h - 132) };
-              promptVec.set(v.state.x, v.state.y + 1.5, v.state.z - DEEPER).project(cam);
+              promptVec.set(v.state.x, v.state.y + 1.5, v.state.z).project(cam);
               return {
                 x: Math.round(((promptVec.x * 0.5 + 0.5) * w) * 2) / 2,
                 y: Math.round(((-promptVec.y * 0.5 + 0.5) * h) * 2) / 2,
@@ -6132,9 +6213,18 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
         return true;
       }
       if (rawAction === 'feed') {
-        prop('Roof fish tank')?.userData.feed?.();
-        if (onRoof()) walkRoofTo(POND_SIDE);
-        else goToRoof('stand');
+        // The one tank is at the staircase: feed it there, beside its low
+        // segment in the loft, or from the glass roof floor over its top
+        prop('Staircase fish tank')?.userData.feed?.();
+        if (onRoof()) walkRoofTo(TANK_ROOF_SIDE);
+        else
+          buildPathTo({
+            floor: 'upstairs',
+            pos: new THREE.Vector3(1.55, UPPER_Y, 3.35),
+            facingY: -Math.PI / 2,
+            clip: 'window',
+            label: 'Feeding the staircase fish',
+          });
         return true;
       }
       if (rawAction === 'city') {
@@ -6317,6 +6407,8 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
 
   /** Sends him to the spot on the floor under the pointer. */
   const walkToTap = (): boolean => {
+    // Waiting on the valet: taps don't walk him into the lane
+    if (pickupTrip && (pickupTrip.phase === 'bringing' || pickupTrip.phase === 'ready')) return false;
     const { origin, direction } = raycaster.ray;
     if (direction.y >= -0.02 || (currentFloor === 'stairs' && !onSteps)) return false;
     if (onRoof()) {
@@ -6480,8 +6572,9 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       }
       carFlashTimer = 1.2;
       const tappedCar = driveVehicles.find((car) => car.group === obj);
-      const canBoard =
-        tappedCar &&
+      // A wall/furniture in front of the car means the tap never reached it
+      const occluded = !!furnHit && furnHit.distance < carHits[0].distance - 0.3;
+      const handsFree =
         !driving &&
         !elevatorBusy(elevator.phase) &&
         !holdingFolder &&
@@ -6489,13 +6582,38 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
         !usingPhone &&
         !act &&
         !seat &&
-        !satDown &&
+        !satDown;
+      const sameLevel =
+        !!tappedCar &&
         (cityWalk ? tappedCar.state.y < -10 : currentFloor === 'downstairs' && tappedCar.state.y > -10);
-      if (canBoard && tappedCar) {
-        enterVehicle(tappedCar);
-      } else {
-        options.onToast?.(`${obj?.userData.carName || 'Whip'} · Headlights flashed`);
+      // Boarding needs Biggs beside the car (footprint edge, not centre)
+      const edgeGap = tappedCar
+        ? Math.hypot(tappedCar.state.x - biggs.root.position.x, tappedCar.state.z - biggs.root.position.z) -
+          footprintOf(tappedCar.name, tappedCar.state).halfLength
+        : Infinity;
+      const inReach = edgeGap < 1.6;
+      if (tappedCar && !occluded && handsFree && sameLevel && valet?.vehicle !== tappedCar) {
+        if (pickupTrip?.phase === 'ready' && pickupTrip.vehicle === tappedCar && inReach) {
+          hopIn();
+          return;
+        }
+        if (!pickupTrip && inReach) {
+          enterVehicle(tappedCar);
+          return;
+        }
+        if (!pickupTrip && tappedCar.state.y > -10 && canChooseCar()) {
+          // Too far to board: the valet brings this one to him instead
+          chooseCar(tappedCar);
+          return;
+        }
       }
+      options.onToast?.(
+        occluded
+          ? `${obj?.userData.carName || 'Whip'} · Headlights flashed`
+          : tappedCar && !inReach && !pickupTrip
+            ? `${tappedCar.name} · Walk closer, or choose your car and the valet brings it`
+            : `${obj?.userData.carName || 'Whip'} · Headlights flashed`
+      );
       return;
     }
 
@@ -6655,6 +6773,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   const targetSunColor = new THREE.Color(0xfff8ec);
   const targetRimColor = new THREE.Color(0xdbeaff);
   const targetSunPos = new THREE.Vector3(-9, 19, 14);
+  const citySunDir = new THREE.Vector3(-0.5, 0.62, 0.6);
 
   // Blend the four palettes by where the real sun is, so dawn and dusk
   // roll through smoothly instead of snapping between slots.
@@ -6719,7 +6838,9 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       exposure: num('exposure'),
       carLightsOn: sun.daylight < 0.45,
       starsOpacity: (1 - sun.daylight) * 0.96,
-      sunPos: [Math.sin(az) * Math.cos(el) * 24, Math.sin(el) * 24, -Math.cos(az) * Math.cos(el) * 24] as [number, number, number],
+      // Same bearing as the sun/moon discs (buildSunMoon): east is -x,
+      // north is +z in city axes, so shadows fall away from the disc
+      sunPos: [-Math.sin(az) * Math.cos(el) * 24, Math.sin(el) * 24, Math.cos(az) * Math.cos(el) * 24] as [number, number, number],
     };
   }
 
@@ -6834,7 +6955,8 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
                   ? isMobile ? 520 : 750
                   : isMobile ? 850 : 1250,
             };
-        s.setSky(currentBgTop, currentBgHorizon, player, trafficFocus);
+        citySunDir.set(pal.sunPos[0], pal.sunPos[1], pal.sunPos[2]);
+        s.setSky(currentBgTop, currentBgHorizon, player, trafficFocus, citySunDir);
       }
     } else if (skyline) {
       skyline.group.visible = false;
@@ -6897,10 +7019,14 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     cars.headlightSpots.forEach((sp) => {
       sp.intensity = pal.carLightsOn || flashPulse > 1 ? 3.6 : 0;
     });
+    // Beam lights at intensity 0 still cost every pixel, so they only exist
+    // while lit (after dark, fog, or a headlight flash) — all three toggle
+    // together, so the light count changes once, not per car. Same picture:
+    // off was intensity 0. On phones the outdoor lamps already did this.
+    cars.headlightSpots.forEach((l) => (l.visible = pal.carLightsOn || flashPulse > 1));
     if (isMobile && !cityVisit) {
       // Every lamp is worked out for every pixel, so phones only pay for the outdoor ones after dark
       villa.exteriorLights.forEach((l) => (l.visible = pal.carLightsOn));
-      cars.headlightSpots.forEach((l) => (l.visible = pal.carLightsOn));
     }
 
     villa.cobblestoneMat.roughness = THREE.MathUtils.lerp(
@@ -7323,9 +7449,36 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
         (v) =>
           v !== driving &&
           v !== exclude &&
+          valet?.vehicle !== v &&
+          v !== elevator.passenger &&
           Math.abs(v.state.y - levelY) < 4 &&
           onElevatorPlatform(v.state.x, v.state.z, -0.6)
       ) ?? null
+    );
+  }
+  /** Whoever physically sits on the platform at a level, valet's car included */
+  function platformOccupant(levelY: number, exclude?: DriveVehicle | null): DriveVehicle | null {
+    return (
+      driveVehicles.find(
+        (v) =>
+          v !== exclude &&
+          Math.abs(v.state.y - levelY) < 4 &&
+          onElevatorPlatform(v.state.x, v.state.z, -0.6)
+      ) ?? null
+    );
+  }
+  /** The car the platform is assigned to right now, tracked or physical */
+  function elevatorOccupant(): DriveVehicle | null {
+    return elevator.occupant ?? elevator.passenger ?? platformOccupant(elevator.y);
+  }
+  /** A parked car in the garage / tunnel exit, where an arriving car needs to be */
+  function arrivalBlocker(atCity: boolean, exclude?: DriveVehicle | null): DriveVehicle | null {
+    return (
+      driveVehicles.find((v) => {
+        if (v === driving || v === exclude || valet?.vehicle === v || v === elevator.passenger || v === pickupTrip?.vehicle) return false;
+        if (atCity) return v.state.y < -10 && Math.abs(v.state.x - ELEVATOR.x) < 3.4 && v.state.z > -2 && v.state.z < 24;
+        return v.state.y > -10 && v.state.x < -6.4 && v.state.z < 7.6 && v.state.z > -1;
+      }) ?? null
     );
   }
   /** Is this spot footprint-clear for this car right now (no other car in it)? */
@@ -7338,6 +7491,373 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
         footprintSeparation(fp, footprintOf(o.name, o.state)) > margin
     );
   }
+  /** The car sitting in a spot, if any (full footprint, not centre distance) */
+  function spotOccupant(v: DriveVehicle, spot: CarBay): DriveVehicle | null {
+    const fp = footprintOf(v.name, spot);
+    return (
+      driveVehicles.find(
+        (o) =>
+          o !== v &&
+          Math.abs(o.state.y - v.state.y) <= 4 &&
+          footprintSeparation(fp, footprintOf(o.name, o.state)) <= 0.02
+      ) ?? null
+    );
+  }
+  /** A clear bay for this car: its own first, then a verified-clear spare */
+  function freeBayFor(v: DriveVehicle): CarBay {
+    if (v.state.y < -10) {
+      return [CITY_BAY, ...CITY_SPARE_BAYS].find((bay) => spotClearFor(v, bay)) ?? CITY_BAY;
+    }
+    const own = CAR_BAYS[v.name];
+    if (own && spotClearFor(v, own)) return own;
+    return SPARE_BAYS.find((bay) => spotClearFor(v, bay)) ?? own ?? SPARE_BAYS[0];
+  }
+  /** Driver-door standing point beside a car (local +x side, where the seat is) */
+  function doorPoint(v: DriveVehicle): { x: number; z: number } {
+    const fp = footprintOf(v.name, v.state);
+    const rx = Math.cos(v.state.yaw);
+    const rz = -Math.sin(v.state.yaw);
+    return { x: v.state.x + rx * (fp.halfWidth + 0.42), z: v.state.z + rz * (fp.halfWidth + 0.42) };
+  }
+  /** Send the valet walking somewhere, round the pickup spot not through it */
+  function valetWalkTo(x: number, z: number, y: number, onArrive?: () => void) {
+    valetMan.mode = 'walk';
+    valetMan.y = y;
+    valetMan.onArrive = onArrive ?? null;
+    const path: { x: number; z: number }[] = [];
+    if (y > -10) {
+      // House level: use the corridor south of the lane, east of the pickup spot
+      const crossesPickup =
+        Math.min(valetMan.x, x) < -8.2 && Math.max(valetMan.x, x) > -10.4 && Math.min(valetMan.z, z) < 10.6;
+      if (crossesPickup && Math.abs(valetMan.x - x) > 1.2) {
+        path.push({ x: -7.7, z: 9.55 });
+        if (x < -8.2) path.push({ x: -10.9, z: 9.55 });
+      } else if (Math.abs(valetMan.z - z) > 0.8 && Math.max(valetMan.z, z) > 9.2) {
+        path.push({ x: valetMan.x, z: 9.55 }, { x, z: 9.55 });
+      }
+    }
+    path.push({ x, z });
+    valetMan.path = path.filter(
+      (pt, i) => Math.hypot(pt.x - valetMan.x, pt.z - valetMan.z) > 0.25 && (i === 0 || Math.hypot(pt.x - path[i - 1].x, pt.z - path[i - 1].z) > 0.25)
+    );
+    if (!valetMan.path.length) {
+      valetMan.mode = 'post';
+      const cb = valetMan.onArrive;
+      valetMan.onArrive = null;
+      cb?.();
+    }
+  }
+  function valetToPost() {
+    if (valetMan.y < -10) return; // he's in Nashville; he stays at the tunnel
+    valetMan.vehicle = null;
+    valetWalkTo(VALET_POST.x, VALET_POST.z, 0, () => {
+      valetMan.mode = 'post';
+      valetMan.yaw = Math.PI * 0.85;
+    });
+  }
+  /** Seat anchor world position for a person in this car (same fit as Biggs) */
+  function seatWorld(v: DriveVehicle): THREE.Vector3 {
+    const { state, seat } = v;
+    const cos = Math.cos(state.yaw);
+    const sin = Math.sin(state.yaw);
+    return new THREE.Vector3(
+      state.x + seat.x * cos + seat.z * sin,
+      state.y + seat.y,
+      state.z - seat.x * sin + seat.z * cos
+    );
+  }
+  /**
+   * Queue ONE car move. Jobs run strictly one at a time — a second car
+   * never moves while the first is moving, and the destination spot is
+   * reserved for this car from the moment the job is queued.
+   */
+  function startValet(
+    v: DriveVehicle,
+    why: string,
+    dest?: CarBay,
+    onDone?: () => void,
+    quiet = false,
+    opts?: { driver?: ValetJob['driver']; valetAfter?: ValetJob['valetAfter'] }
+  ): boolean {
+    if (v === driving && pickupTrip?.vehicle !== v && opts?.driver !== 'biggs') return false;
+    const spot = dest ?? freeBayFor(v);
+    // The valet can only drive a car on his own level; a car on the other
+    // level rolls itself clear (arrival clearing) rather than teleporting him
+    const sameLevel = Math.abs(v.state.y - valetMan.y) < 10;
+    const driver = opts?.driver ?? (sameLevel ? 'valet' : 'none');
+    const job: ValetJob = {
+      vehicle: v,
+      why,
+      dest: spot,
+      onDone,
+      quiet,
+      driver,
+      valetAfter: opts?.valetAfter ?? 'post',
+      phase: driver === 'valet' ? 'toCar' : 'drive',
+      t: 0,
+      overlapFor: 0,
+    };
+    if (valet) {
+      valetQueue.push(job);
+      return true;
+    }
+    beginValetJob(job);
+    return true;
+  }
+  function beginValetJob(job: ValetJob) {
+    valet = job;
+    job.t = 0;
+    if (!job.quiet && job.why) options.onToast?.(job.why);
+    if (job.phase === 'toCar') {
+      const door = doorPoint(job.vehicle);
+      valetMan.vehicle = job.vehicle;
+      valetWalkTo(door.x, door.z, job.vehicle.state.y, () => {
+        if (valet !== job) return;
+        job.phase = 'enter';
+        job.t = 0;
+        const seat = seatWorld(job.vehicle);
+        valetMan.blend = {
+          t: 0,
+          from: new THREE.Vector3(valetMan.x, valetMan.y, valetMan.z),
+          fromYaw: valetMan.yaw,
+          toDoor: false,
+        };
+        void seat;
+      });
+    } else {
+      job.run = planValet(job.vehicle.state, job.dest);
+    }
+    emitStateSnapshot(true);
+  }
+  function finishValetJob(job: ValetJob) {
+    if (valet === job) valet = null;
+    if (!job.quiet && !job.onDone) options.onToast?.(`${job.vehicle.name} parked in its bay — platform's clear`);
+    job.onDone?.();
+    const next = valetQueue.shift();
+    if (next) beginValetJob(next);
+    else if (job.driver === 'valet' && job.valetAfter === 'post') valetToPost();
+    emitStateSnapshot(true);
+  }
+  /** Drop all queued/active valet work (cancel). The car stops where it is. */
+  function cancelValetFor(v: DriveVehicle) {
+    for (let i = valetQueue.length - 1; i >= 0; i -= 1) {
+      if (valetQueue[i].vehicle === v) valetQueue.splice(i, 1);
+    }
+    if (valet?.vehicle === v) {
+      v.state.speed = 0;
+      const job = valet;
+      valet = null;
+      if (job.driver === 'valet' && (valetMan.mode === 'seated' || job.phase === 'enter' || job.phase === 'exit')) {
+        // He steps out where the car stopped, then heads back to post
+        const door = doorPoint(v);
+        valetMan.mode = 'door';
+        valetMan.x = door.x;
+        valetMan.z = door.z;
+        valetMan.y = v.state.y;
+        valetMan.blend = null;
+        valetToPost();
+      } else if (job.driver === 'valet') {
+        valetToPost();
+      }
+      const next = valetQueue.shift();
+      if (next) beginValetJob(next);
+    }
+  }
+  /** Clear whoever is sitting on the platform at this level, if anyone */
+  function valetClearPlatform(levelY: number): boolean {
+    const blocker = platformBlocker(levelY);
+    if (!blocker) return false;
+    return startValet(blocker, `Valet moving the ${blocker.name} to its bay`);
+  }
+  /**
+   * Jobs that must run before `v` can settle in `dest`: whoever is in the
+   * spot moves to ITS OWN bay first and fully arrives. Cycles (cars in
+   * each other's bays) break via a verified-clear spare.
+   */
+  function clearSpotJobs(v: DriveVehicle, dest: CarBay, seen = new Set<DriveVehicle>()): ValetJob[] {
+    const occupant = spotOccupant(v, dest);
+    if (!occupant || occupant === driving || seen.has(occupant)) return [];
+    seen.add(occupant);
+    const ownBay = occupant.state.y < -10 ? freeBayFor(occupant) : CAR_BAYS[occupant.name];
+    let target = ownBay && spotClearFor(occupant, ownBay) ? ownBay : null;
+    const jobs: ValetJob[] = [];
+    if (!target && ownBay) {
+      // Own bay taken too: clear that first, unless it's a cycle
+      const inner = clearSpotJobs(occupant, ownBay, seen);
+      if (inner.length && spotOccupant(occupant, ownBay) !== v) {
+        jobs.push(...inner);
+        target = ownBay;
+      }
+    }
+    if (!target) {
+      target =
+        [...SPARE_BAYS, ...CITY_SPARE_BAYS].find(
+          (bay) => Math.abs(bay.z - dest.z) > 0.1 && spotClearFor(occupant, bay)
+        ) ?? freeBayFor(occupant);
+    }
+    jobs.push({
+      vehicle: occupant,
+      why: '',
+      dest: target,
+      quiet: true,
+      driver: Math.abs(occupant.state.y - valetMan.y) < 10 ? 'valet' : 'none',
+      valetAfter: 'post',
+      phase: Math.abs(occupant.state.y - valetMan.y) < 10 ? 'toCar' : 'drive',
+      t: 0,
+      overlapFor: 0,
+    });
+    return jobs;
+  }
+  /** Queue blocker-clearing jobs, then the main job. One at a time, in order. */
+  function queueValetSequence(jobs: ValetJob[]) {
+    for (const job of jobs) {
+      if (valet) valetQueue.push(job);
+      else beginValetJob(job);
+    }
+  }
+  function updateValet(dt: number) {
+    if (!valet) return;
+    const job = valet;
+    const v = job.vehicle;
+    job.t += dt;
+    if (job.phase === 'toCar') return; // valetMan walking; his arrival flips the phase
+    if (job.phase === 'enter' || job.phase === 'exit') {
+      const blend = valetMan.blend;
+      if (!blend) {
+        job.phase = job.phase === 'enter' ? 'drive' : 'drive';
+        if (job.phase === 'drive' && !job.run) job.run = planValet(v.state, job.dest);
+        return;
+      }
+      blend.t = Math.min(1, blend.t + dt / 0.3);
+      const e = blend.t * blend.t * (3 - 2 * blend.t);
+      const door = doorPoint(v);
+      const seat = seatWorld(v);
+      const from = blend.toDoor ? seat : blend.from;
+      const to = blend.toDoor ? new THREE.Vector3(door.x, v.state.y, door.z) : seat;
+      valetMan.x = from.x + (to.x - from.x) * e;
+      valetMan.y = from.y + (to.y - from.y) * e;
+      valetMan.z = from.z + (to.z - from.z) * e;
+      valetMan.yaw = blend.fromYaw + shortestAngleDelta(blend.fromYaw, v.state.yaw) * e;
+      valetMan.mode = blend.t > 0.5 && !blend.toDoor ? 'seated' : 'door';
+      if (blend.t >= 1) {
+        valetMan.blend = null;
+        if (blend.toDoor) {
+          valetMan.mode = job.valetAfter === 'door' ? 'door' : 'walk';
+          finishValetJob(job);
+        } else {
+          valetMan.mode = 'seated';
+          valetMan.vehicle = v;
+          job.phase = 'drive';
+          job.run = planValet(v.state, job.dest);
+        }
+      }
+      return;
+    }
+    // drive phase: the one car moving
+    if (!job.run) job.run = planValet(v.state, job.dest);
+    const playerAt =
+      driving === v || job.driver === 'biggs'
+        ? null
+        : { x: biggs.root.position.x, z: biggs.root.position.z };
+    const sameLevel = Math.abs(v.state.y - biggs.root.position.y) < 8;
+    const done = stepValet(v.state, job.run, dt, sameLevel ? playerAt : null, () =>
+      spotClearFor(v, job.dest)
+    );
+    placeVehicle(v, dt, 0.4);
+    if (job.driver === 'valet') {
+      const seat = seatWorld(v);
+      valetMan.x = seat.x;
+      valetMan.y = seat.y;
+      valetMan.z = seat.z;
+      valetMan.yaw = v.state.yaw;
+      valetMan.mode = 'seated';
+      valetMan.vehicle = v;
+    }
+    // Anti-stack guard while moving: if we somehow end up overlapping
+    // another car, stop and hand back rather than shove through it
+    const overlapping = driveVehicles.some(
+      (o) =>
+        o !== v &&
+        Math.abs(o.state.y - v.state.y) <= 4 &&
+        footprintSeparation(footprintOf(v.name, v.state), footprintOf(o.name, o.state)) < -0.08
+    );
+    job.overlapFor = overlapping ? job.overlapFor + dt : 0;
+    if (job.run.blocked || job.overlapFor > 1.4) {
+      v.state.speed = 0;
+      const wasPickup = pickupTrip?.vehicle === v;
+      if (job.driver === 'valet') {
+        const door = doorPoint(v);
+        valetMan.mode = 'door';
+        valetMan.x = door.x;
+        valetMan.z = door.z;
+        valetMan.y = v.state.y;
+      }
+      valet = null;
+      valetQueue.length = 0;
+      if (wasPickup) {
+        pickupTrip = null;
+        if (driving === v) options.onToast?.("You're driving");
+        else options.onToast?.('Valet stopped — a car is in the way');
+      } else {
+        options.onToast?.('Valet stopped — a car is in the way');
+      }
+      valetToPost();
+      emitStateSnapshot(true);
+      return;
+    }
+    if (done) {
+      if (job.driver === 'valet' && job.valetAfter !== 'seated') {
+        job.phase = 'exit';
+        job.t = 0;
+        valetMan.blend = {
+          t: 0,
+          from: new THREE.Vector3(valetMan.x, valetMan.y, valetMan.z),
+          fromYaw: valetMan.yaw,
+          toDoor: true,
+        };
+      } else {
+        finishValetJob(job);
+      }
+    }
+  }
+  /** The valet person himself: walking, standing at post/door, seated, riding the platform */
+  function updateValetMan(dt: number) {
+    valetMan.t += dt;
+    if (valetMan.mode === 'walk' && valetMan.path.length) {
+      const target = valetMan.path[0];
+      const dx = target.x - valetMan.x;
+      const dz = target.z - valetMan.z;
+      const gap = Math.hypot(dx, dz);
+      const speed = valetMan.y < -10 ? 4.6 : 4.2;
+      if (gap < 0.12) {
+        valetMan.path.shift();
+        if (!valetMan.path.length) {
+          const cb = valetMan.onArrive;
+          valetMan.onArrive = null;
+          if (valetMan.mode === 'walk') valetMan.mode = 'post';
+          cb?.();
+        }
+      } else {
+        const step = Math.min(gap, speed * dt);
+        valetMan.x += (dx / gap) * step;
+        valetMan.z += (dz / gap) * step;
+        const targetYaw = Math.atan2(dx, dz);
+        valetMan.yaw += shortestAngleDelta(valetMan.yaw, targetYaw) * Math.min(1, dt * 10);
+      }
+    }
+    if (valetMan.mode === 'ridePlatform') {
+      valetMan.y = elevator.y;
+    }
+    const seated = valetMan.mode === 'seated' && valetMan.vehicle;
+    const scale = seated ? valetMan.vehicle!.seat.scale : 0.95;
+    valetPerson.group.position.set(valetMan.x, valetMan.y + (seated ? 0 : LOWER_Y), valetMan.z);
+    valetPerson.group.rotation.y = valetMan.yaw;
+    valetPerson.group.scale.setScalar(scale);
+    valetPerson.setPose(seated ? 'sit' : valetMan.mode === 'walk' ? 'walk' : 'stand', valetMan.t);
+    valetPerson.post.position.set(VALET_POST.x - 0.55, LOWER_Y, VALET_POST.z);
+    valetPerson.post.rotation.y = Math.PI * 0.85;
+  }
+
   /** A clear house-level bay for this car: its own first, then a verified-clear spare */
   function freeHouseBayFor(v: DriveVehicle): CarBay {
     const own = CAR_BAYS[v.name];
@@ -7355,6 +7875,8 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
 
   /** Roll the car straight onto Riverfront Drive at street level, ready to drive to any Nashville landmark */
   function deployToRiverfront(v: DriveVehicle) {
+    if (elevator.occupant === v) elevator.occupant = null;
+    if (elevator.passenger === v) elevator.passenger = null;
     v.state.y = CITY_STREET_Y;
     const spot = STREET_DEPLOY_SPOTS.find((bay) => spotClearFor(v, bay)) ?? CITY_EXIT_SPOT;
     v.state.x = spot.x;
@@ -7395,6 +7917,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     let best: DriveVehicle | null = null;
     let bestGap = 2.65;
     driveVehicles.forEach((v) => {
+      if (valet?.vehicle === v) return;
       // Same level only: a car in the garage is not driveable from the street
       // below it (or the other way round), however close it is on the map
       if (!sameDriveLevel(v.state.y, at.y, LOWER_Y)) return;
@@ -7404,68 +7927,161 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     return best;
   }
   /** Stopped in Nashville close enough to the tunnel for the direct ride home */
+  const shortCarName = (name: string) =>
+    name === 'Lifted Dually' ? 'Dually' : name === 'Maybach Two-Tone' ? 'Maybach' : 'Supercar';
+  /** On foot in/near the garage or on the grounds, where choosing a car makes sense */
+  function canChooseCar(): boolean {
+    if (driving || pickupTrip || cityWalk || elevator.phase !== 'idle') return false;
+    if (currentFloor !== 'downstairs' || waypoints.length > 0) return false;
+    if (holdingFolder || holdingItemSpec || usingPhone || act || seat || satDown) return false;
+    const at = biggs.root.position;
+    if (at.y > 1.2) return false;
+    return at.x < -6.4 || at.z > 6.6;
+  }
+  /** Stopped in Nashville close enough to the tunnel for the simple ride home */
   function nearTunnelMouth(): boolean {
     if (!driving || driving.state.y >= -10) return false;
     return Math.hypot(driving.state.x - ELEVATOR.x, driving.state.z - 18) < 55;
   }
   function drivePromptChoices(): string[] | null {
-    return null;
+    return drivePromptLabel() === 'Choose your car' ? ['Dually', 'Maybach', 'Supercar'] : null;
   }
   function drivePromptDisabled(): boolean {
-    return elevator.phase !== 'idle';
+    if (elevator.phase !== 'idle') return true;
+    if (!pickupTrip) return false;
+    return pickupTrip.phase !== 'ready';
   }
   function drivePromptLabel(): string | null {
+    if (pickupTrip && elevator.phase === 'idle') return pickupTrip.status;
     if (elevator.phase !== 'idle') {
+      // Closing, moving or opening: a status line, never a tappable action —
+      // getting out mid-shaft would strand him between floors
       if (elevator.phase === 'opening') return elevatorAtCity() ? 'Nashville…' : 'Garage…';
       return elevator.toY < elevator.fromY ? 'Going down to Nashville…' : 'Going up to the garage…';
     }
     if (driving) {
       const stopped = Math.abs(driving.state.speed) < 0.7;
-      if (stopped && onElevatorPlatform(driving.state.x, driving.state.z, 0.25)) {
+      if (stopped && elevator.phase === 'idle' && onElevatorPlatform(driving.state.x, driving.state.z, 0.25)) {
         if (elevatorAtHouse() && driving.state.y > -1) return 'Ride down to Nashville';
         if (elevatorAtCity() && driving.state.y < CITY_STREET_Y + 1) return 'Ride up to the garage';
       }
+      // Near the tunnel in Nashville, the simple way home is the main prompt:
+      // tap it and the garage takes him up and parks the car for him
       if (stopped && nearTunnelMouth()) return 'Back to the house';
+      // Platform occupied by another car and we're waiting at the garage /
+      // tunnel mouth: one tap and the valet clears it to its bay
+      if (stopped && !valet) {
+        const levelY = driving.state.y < -10 ? CITY_STREET_Y : 0;
+        const blocker = platformBlocker(levelY);
+        const nearGarage = driving.state.y > -10 && driving.state.x < -5.4 && driving.state.z > 5.5;
+        const nearTunnel = driving.state.y < -10 && Math.abs(driving.state.x - ELEVATOR.x) < 9 && driving.state.z < 36;
+        if (blocker && (nearGarage || nearTunnel)) return `Valet moving the ${blocker.name}…`;
+        // Half on the platform: tell him to centre up instead of hiding the ride
+        if (onElevatorPlatform(driving.state.x, driving.state.z, -1.1)) return 'Centre up on the platform';
+      }
+      if (valet && stopped) return `Valet moving the ${valet.vehicle.name}…`;
       if (!stopped) {
         const mph = Math.round(Math.abs(driving.state.speed) * (driving.state.y < -10 ? 2.24 : 6));
         return `${mph} mph · slow down to park`;
       }
+      // Stopped in Nashville: Park is the prompt; the way home is its own
+      // smaller second button (driveSecondaryPromptLabel), never a coin flip
       return 'Park · get out';
     }
-    if (onElevatorPlatform(biggs.root.position.x, biggs.root.position.z)) {
+    // On foot on the platform, he can ride it himself
+    if (elevator.phase === 'idle' && onElevatorPlatform(biggs.root.position.x, biggs.root.position.z)) {
       if (elevatorAtHouse() && !cityWalk && biggs.root.position.y < 1.2) return 'Ride down to Nashville';
       if (elevatorAtCity() && cityWalk) return 'Ride up to the garage';
     }
+    // The simple way to street level: choose a car, valet brings it to him.
+    // Manual driving stays one tap away as the second button by a car.
+    if (canChooseCar()) return 'Choose your car';
     const v = nearDriveVehicle();
     return v ? `Drive the ${v.name}` : null;
   }
   /** The prompt's smaller second button */
   function driveSecondaryPromptLabel(): string | null {
-    if (elevator.phase !== 'idle' || !driving) return null;
+    if (elevator.phase !== 'idle') return null;
+    if (pickupTrip) {
+      if (pickupTrip.phase === 'bringing' || pickupTrip.phase === 'ready' || pickupTrip.phase === 'toPlatform') return 'Cancel';
+      return "I'll drive";
+    }
+    if (!driving) {
+      // Manual driving, for when he wants the wheel himself
+      if (drivePromptLabel() === 'Choose your car') {
+        const v = nearDriveVehicle();
+        return v ? `Drive the ${v.name}` : null;
+      }
+      return null;
+    }
     if (Math.abs(driving.state.speed) >= 0.7) return null;
     const label = drivePromptLabel();
     if (label === 'Back to the house') return 'Park · get out';
-    if (driving.state.y >= -10) return null;
+    // Guidance/status prompts still leave Park one tap away
+    if (label && label !== 'Park · get out' && !label.startsWith('Ride')) return 'Park · get out';
+    if (driving.state.y >= -10) return driveStuckFor > 1.2 ? 'Back to the house' : null;
     if (onElevatorPlatform(driving.state.x, driving.state.z, 0.25)) return null;
     return 'Back to the house';
   }
 
   function startElevatorRide(opts?: {
+    passenger?: DriveVehicle | null;
     turntable?: boolean;
     onArrive?: () => void;
     quiet?: boolean;
+    valetRider?: boolean;
   }) {
     if (elevator.phase !== 'idle') return false;
     if (!opts?.quiet && performance.now() < levelLockUntil) return false;
     const down = elevatorAtHouse();
     if (!down && !elevatorAtCity()) return false;
+    const passenger = opts?.passenger ?? null;
+    if (passenger && driving && passenger !== driving) return false;
+    const aboard = driving ?? passenger;
+    // Sole occupancy: the aboard car must actually be on the platform,
+    // nobody else may be sitting on it at departure (a parked car left
+    // behind would float when the platform leaves), and the arrival
+    // spot must be clear BEFORE the rails close — blockers are valeted
+    // to their bay first and the caller retries, never landed on.
+    if (aboard && !onElevatorPlatform(aboard.state.x, aboard.state.z, -0.6)) return false;
+    const departureBlocker = platformOccupant(elevator.y, aboard);
+    if (departureBlocker) {
+      if (valet?.vehicle !== departureBlocker) valetClearPlatform(elevator.y);
+      if (!opts?.quiet) options.onToast?.(`Valet moving the ${departureBlocker.name} off the platform…`);
+      return false;
+    }
+    // The valet riding down to fetch the chosen car is the one exception:
+    // that car may be waiting in the tunnel spot for him to bring up
+    const arrivalCar =
+      opts?.valetRider && pickupTrip ? null : arrivalBlocker(down, aboard);
+    const arrivalValetCar =
+      valet?.vehicle && valet.vehicle !== aboard && arrivalBlocker(down, aboard) === null
+        ? driveVehicles.find(
+            (v) =>
+              v === valet?.vehicle &&
+              (down
+                ? v.state.y < -10 && Math.abs(v.state.x - ELEVATOR.x) < 3.4 && v.state.z > -2 && v.state.z < 24
+                : v.state.y > -10 && v.state.x < -6.4 && v.state.z < 7.6 && v.state.z > -1)
+          ) ?? null
+        : null;
+    if (arrivalCar || arrivalValetCar) {
+      const blocker = (arrivalCar ?? arrivalValetCar)!;
+      if (arrivalCar && Math.abs(blocker.state.y - valetMan.y) < 10) {
+        startValet(blocker, `Valet clearing the ${blocker.name} out of the way`, undefined, undefined, opts?.quiet);
+      }
+      if (!opts?.quiet) options.onToast?.(`Valet clearing the ${blocker.name} out of the way…`);
+      return false;
+    }
     if (down) ensureSkyline();
     elevator.phase = 'closing';
     elevator.t = 0;
     elevator.fromY = elevator.y;
     elevator.toY = down ? CITY_STREET_Y : 0;
+    elevator.passenger = passenger;
+    elevator.valetRider = Boolean(opts?.valetRider);
+    elevator.occupant = aboard;
     elevator.turntable = Boolean(opts?.turntable);
-    elevator.fromYaw = driving?.state.yaw ?? 0;
+    elevator.fromYaw = aboard?.state.yaw ?? 0;
     const gen = ++levelGen;
     const arrive = opts?.onArrive ?? null;
     elevator.onArrive = arrive
@@ -7474,13 +8090,17 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
         }
       : null;
     elevator.quiet = Boolean(opts?.quiet);
-    elevator.walkRider = !driving && onElevatorPlatform(biggs.root.position.x, biggs.root.position.z);
-    if (driving) {
-      driving.state.speed = 0;
-      driving.state.steer = 0;
-      driving.state.smoothThrottle = 0;
-      driving.state.yawRate = 0;
-      driving.state.longAccel = 0;
+    // Biggs aboard only if he's driving or standing on it himself — an empty
+    // platform fetching a car leaves him standing in the garage watching
+    elevator.walkRider =
+      !driving && !passenger && !opts?.valetRider &&
+      onElevatorPlatform(biggs.root.position.x, biggs.root.position.z);
+    if (aboard) {
+      aboard.state.speed = 0;
+      aboard.state.steer = 0;
+      aboard.state.smoothThrottle = 0;
+      aboard.state.yawRate = 0;
+      aboard.state.longAccel = 0;
     }
     if (driving || elevator.walkRider) {
       startCamBlend(0.35);
@@ -7540,12 +8160,20 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
             options.onToast?.(down ? 'Nashville street level' : 'Back in the garage');
           }
         }
-        if (driving) {
-          driving.state.y = elevator.y;
-          if (elevator.turntable) driving.state.yaw = 0;
-          placeVehicle(driving, dt, 0);
+        const aboardArrived = driving ?? elevator.passenger;
+        if (aboardArrived) {
+          aboardArrived.state.y = elevator.y;
+          if (elevator.turntable) aboardArrived.state.yaw = 0;
+          placeVehicle(aboardArrived, dt, 0);
+          elevator.occupant = aboardArrived;
         }
+        elevator.passenger = null;
         elevator.turntable = false;
+        if (elevator.valetRider) {
+          elevator.valetRider = false;
+          valetMan.y = elevator.y;
+          if (valetMan.mode === 'ridePlatform') valetMan.mode = 'door';
+        }
         const onArrive = elevator.onArrive;
         elevator.onArrive = null;
         elevator.quiet = false;
@@ -7556,14 +8184,23 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     carElevator.setPlatformY(elevator.y);
     carElevator.setRails(elevator.rails);
     carElevator.setIndicator(elevatorAtCity(), elevator.phase === 'moving');
-    if (driving && elevator.phase !== 'idle') {
-      driving.state.y = elevator.y;
+    const aboard = driving ?? elevator.passenger;
+    if (aboard && elevator.phase !== 'idle') {
+      aboard.state.y = elevator.y;
       if (elevator.turntable && elevator.phase === 'moving') {
         const k = Math.min(1, elevator.t / ELEVATOR_RIDE_SECONDS);
         const ease = k * k * (3 - 2 * k);
-        driving.state.yaw = elevator.fromYaw + shortestAngleDelta(elevator.fromYaw, 0) * ease;
+        aboard.state.yaw = elevator.fromYaw + shortestAngleDelta(elevator.fromYaw, 0) * ease;
       }
-      placeVehicle(driving, dt, 0);
+      placeVehicle(aboard, dt, 0);
+      if (valetMan.mode === 'seated' && valetMan.vehicle === aboard) {
+        const seatPos = seatWorld(aboard);
+        valetMan.x = seatPos.x;
+        valetMan.y = seatPos.y;
+        valetMan.z = seatPos.z;
+        valetMan.yaw = aboard.state.yaw;
+      }
+      if (driving) {
       const { state, seat } = driving;
       const cos = Math.cos(state.yaw);
       const sin = Math.sin(state.yaw);
@@ -7573,12 +8210,301 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
         state.z - seat.x * sin + seat.z * cos
       );
       biggs.root.rotation.y = state.yaw;
+      }
     } else if (elevator.walkRider && elevator.phase !== 'idle') {
       biggs.root.position.y = elevator.y + LOWER_Y;
     }
     updateEngine(0);
   }
 
+  // =========================================================
+  // VALET PICKUP: choose a car, the valet brings it, garage takes him down
+  // =========================================================
+  function setTrip(phase: PickupPhase, status: string, step?: string) {
+    if (!pickupTrip) return;
+    pickupTrip.phase = phase;
+    pickupTrip.status = status;
+    pickupTrip.step = step;
+    pickupTrip.age = 0;
+    emitStateSnapshot(true);
+  }
+  function makeJob(
+    v: DriveVehicle,
+    dest: CarBay,
+    opts?: { driver?: ValetJob['driver']; valetAfter?: ValetJob['valetAfter']; onDone?: () => void }
+  ): ValetJob {
+    const driver = opts?.driver ?? (Math.abs(v.state.y - valetMan.y) < 10 ? 'valet' : 'none');
+    return {
+      vehicle: v,
+      why: '',
+      dest,
+      quiet: true,
+      driver,
+      valetAfter: opts?.valetAfter ?? 'post',
+      phase: driver === 'valet' ? 'toCar' : 'drive',
+      t: 0,
+      overlapFor: 0,
+      onDone: opts?.onDone,
+    };
+  }
+  /**
+   * Everything in the way of a fetch, in order: platform occupant, lane
+   * blockers, pickup occupant — each valeted to its own bay and fully
+   * arrived before the chosen car moves. Normally empty: bays, lane,
+   * pickup and platform are footprint-clear of each other by layout.
+   */
+  function fetchClearJobs(chosen: DriveVehicle): ValetJob[] {
+    const jobs: ValetJob[] = [];
+    const seen = new Set<DriveVehicle>();
+    const addClear = (blocker: DriveVehicle | null) => {
+      if (!blocker || blocker === chosen || blocker === driving || seen.has(blocker)) return;
+      seen.add(blocker);
+      const dest = freeBayFor(blocker);
+      jobs.push(...clearSpotJobs(blocker, dest, new Set(seen)));
+      jobs.push(makeJob(blocker, dest));
+    };
+    addClear(spotOccupant(chosen, PLATFORM_SPOT));
+    const lane = { x: -4, z: 8.7, yaw: Math.PI / 2, halfLength: 6.6, halfWidth: 0.95 };
+    for (const o of driveVehicles) {
+      if (o === chosen || o.state.y < -10) continue;
+      if (footprintSeparation(lane, footprintOf(o.name, o.state)) <= 0) addClear(o);
+    }
+    addClear(spotOccupant(chosen, PICKUP_SPOT));
+    return jobs;
+  }
+  function pickupReady(v: DriveVehicle) {
+    if (pickupTrip?.vehicle !== v) return;
+    setTrip('ready', `Here it is — Hop in the ${shortCarName(v.name)}`);
+    options.onDriveBump?.();
+  }
+  /** Valet is down in Nashville: fetch the chosen car onto the platform, ride up with it */
+  function cityFetch(v: DriveVehicle) {
+    if (pickupTrip?.vehicle !== v) return;
+    valetMan.y = CITY_STREET_Y;
+    valetMan.mode = 'door';
+    const jobs: ValetJob[] = [];
+    const blocker = spotOccupant(v, PLATFORM_SPOT);
+    if (blocker && blocker !== v) jobs.push(makeJob(blocker, freeBayFor(blocker)));
+    jobs.push(
+      makeJob(v, PLATFORM_SPOT, {
+        driver: 'valet',
+        valetAfter: 'seated',
+        onDone: () => {
+          if (pickupTrip?.vehicle !== v) return;
+          setTrip('bringing', `Bringing the ${shortCarName(v.name)} up…`, 'ridingUp');
+          const started = startElevatorRide({
+            passenger: v,
+            turntable: true,
+            quiet: true,
+            onArrive: () => {
+              if (pickupTrip?.vehicle !== v) return;
+              valetMan.y = 0;
+              queueValetSequence([
+                ...fetchClearJobs(v),
+                makeJob(v, PICKUP_SPOT, { driver: 'valet', valetAfter: 'door', onDone: () => pickupReady(v) }),
+              ]);
+            },
+          });
+          if (!started) setTrip('bringing', `Bringing the ${shortCarName(v.name)} up…`, 'waitUpWithCar');
+        },
+      })
+    );
+    queueValetSequence(jobs);
+  }
+  /** Send the valet down on the platform to fetch a car from Nashville */
+  function valetRideDown(v: DriveVehicle) {
+    if (pickupTrip?.vehicle !== v) return;
+    const ride = () => {
+      valetWalkTo(-10.8, 5.8, 0, () => {
+        if (pickupTrip?.vehicle !== v) return;
+        valetMan.mode = 'ridePlatform';
+        startElevatorRide({ quiet: true, valetRider: true, onArrive: () => cityFetch(v) });
+      });
+    };
+    if (elevatorAtHouse()) ride();
+    else if (elevatorAtCity()) {
+      // Platform is down there: bring it up empty first, then he rides down
+      startElevatorRide({ quiet: true, onArrive: ride });
+    } else {
+      setTrip('bringing', `Valet getting the ${shortCarName(v.name)}…`, 'waitRideDown');
+    }
+  }
+  function chooseCar(v: DriveVehicle) {
+    if (pickupTrip || driving || elevator.phase !== 'idle' || valet) {
+      if (valet && !pickupTrip) options.onToast?.('Valet is busy — one car at a time');
+      return;
+    }
+    pickupTrip = {
+      vehicle: v,
+      phase: 'bringing',
+      age: 0,
+      status: `Valet getting the ${shortCarName(v.name)}…`,
+    };
+    waypoints = [];
+    steering = false;
+    if (v.state.y < -10) {
+      // Far away (BNA, Fisk): stage it at a clear riverfront bay first so
+      // the valet isn't jogging across the city. Verified-clear spot only.
+      if (Math.hypot(v.state.x - ELEVATOR.x, v.state.z - 30) > 80) {
+        const bay = freeBayFor(v);
+        if (spotClearFor(v, bay)) {
+          v.state.x = bay.x;
+          v.state.z = bay.z;
+          v.state.yaw = bay.yaw;
+          v.state.speed = 0;
+          placeVehicle(v, 0.016, 0);
+        }
+      }
+      valetRideDown(v);
+    } else {
+      // Platform down in Nashville? Send it up empty while the valet fetches
+      if (elevatorAtCity()) startElevatorRide({ quiet: true });
+      queueValetSequence([
+        ...fetchClearJobs(v),
+        makeJob(v, PICKUP_SPOT, { driver: 'valet', valetAfter: 'door', onDone: () => pickupReady(v) }),
+      ]);
+    }
+    emitStateSnapshot(true);
+  }
+  function startDescent(v: DriveVehicle) {
+    if (pickupTrip?.vehicle !== v) return;
+    if (!(elevator.phase === 'idle' && elevatorAtHouse())) {
+      setTrip('toPlatform', 'Elevator coming up…', 'waitDown');
+      return;
+    }
+    setTrip('descending', 'Going down to Nashville…');
+    const started = startElevatorRide({
+      turntable: true,
+      quiet: true,
+      onArrive: () => {
+        if (pickupTrip?.vehicle !== v) return;
+        pickupTrip = null;
+        deployToRiverfront(v);
+        emitStateSnapshot(true);
+      },
+    });
+    if (!started) setTrip('toPlatform', 'Elevator clearing…', 'waitDown');
+  }
+  function hopIn() {
+    if (!pickupTrip || pickupTrip.phase !== 'ready') return;
+    const v = pickupTrip.vehicle;
+    enterVehicle(v, true);
+    setTrip('toPlatform', 'Going down to Nashville…');
+    valetToPost();
+    const jobs: ValetJob[] = [];
+    const blocker = spotOccupant(v, PLATFORM_SPOT);
+    if (blocker && blocker !== v) jobs.push(makeJob(blocker, freeBayFor(blocker)));
+    jobs.push(makeJob(v, PLATFORM_SPOT, { driver: 'biggs', onDone: () => startDescent(v) }));
+    queueValetSequence(jobs);
+  }
+  function startAscent(v: DriveVehicle) {
+    if (pickupTrip?.vehicle !== v) return;
+    if (!(elevator.phase === 'idle' && elevatorAtCity())) {
+      setTrip('returnToPlatform', 'Elevator coming down…', 'waitAscent');
+      return;
+    }
+    setTrip('ascending', 'Going up to the garage…');
+    const started = startElevatorRide({
+      turntable: true,
+      quiet: true,
+      onArrive: () => {
+        if (pickupTrip?.vehicle !== v) return;
+        // Biggs steps out in the garage; the valet parks it in its bay
+        setTrip('parkBay', `Valet parking the ${shortCarName(v.name)}…`);
+        exitVehicle();
+        const dest = freeBayFor(v);
+        queueValetSequence([
+          ...clearSpotJobs(v, dest),
+          makeJob(v, dest, {
+            driver: 'valet',
+            valetAfter: 'post',
+            onDone: () => {
+              if (pickupTrip?.vehicle !== v) return;
+              pickupTrip = null;
+              emitStateSnapshot(true);
+            },
+          }),
+        ]);
+      },
+    });
+  }
+  /** Back to the house, the simple way: roll in, ride up, valet parks it */
+  function returnHome() {
+    if (!driving || pickupTrip || elevator.phase !== 'idle' || valet) return;
+    const v = driving;
+    pickupTrip = { vehicle: v, phase: 'returnToPlatform', age: 0, status: 'Taking you back to the house…' };
+    if (elevatorAtHouse()) startElevatorRide({ quiet: true });
+    const jobs: ValetJob[] = [];
+    const blocker = spotOccupant(v, PLATFORM_SPOT);
+    if (blocker && blocker !== v) jobs.push(makeJob(blocker, freeBayFor(blocker)));
+    jobs.push(makeJob(v, PLATFORM_SPOT, { driver: 'biggs', onDone: () => startAscent(v) }));
+    queueValetSequence(jobs);
+    emitStateSnapshot(true);
+  }
+  /** Valet stranded in Nashville (cancelled fetch): he rides back up to post */
+  function valetReturnHome() {
+    if (valetMan.y > -10) {
+      valetToPost();
+      return;
+    }
+    if (elevator.phase !== 'idle') return;
+    const ride = () => {
+      valetMan.mode = 'ridePlatform';
+      startElevatorRide({
+        quiet: true,
+        valetRider: true,
+        onArrive: () => {
+          valetMan.y = 0;
+          valetToPost();
+        },
+      });
+    };
+    if (elevatorAtCity()) {
+      valetWalkTo(-10.8, 5.8, CITY_STREET_Y, ride);
+    } else if (elevatorAtHouse()) {
+      startElevatorRide({ quiet: true, onArrive: () => valetWalkTo(-10.8, 5.8, CITY_STREET_Y, ride) });
+    }
+  }
+  function cancelPickup() {
+    if (!pickupTrip) return;
+    const v = pickupTrip.vehicle;
+    const phase = pickupTrip.phase;
+    pickupTrip = null;
+    valetQueue.length = 0;
+    cancelValetFor(v);
+    if (phase === 'bringing' || phase === 'ready') {
+      if (v.state.y > -10 && driving !== v) {
+        const dest = freeBayFor(v);
+        queueValetSequence([...clearSpotJobs(v, dest), makeJob(v, dest, { driver: 'valet' })]);
+      } else {
+        valetReturnHome();
+      }
+      options.onToast?.('Valet cancelled');
+    } else {
+      v.state.speed = 0;
+      options.onToast?.("You're driving");
+    }
+    emitStateSnapshot(true);
+  }
+  /** Poll elevator waits and the never-stuck watchdog (cancel clean, never teleport) */
+  function updatePickupTrip(dt: number) {
+    if (!pickupTrip) return;
+    const trip = pickupTrip;
+    trip.age += dt;
+    if (trip.step === 'waitUpWithCar' && elevator.phase === 'idle') cityFetch(trip.vehicle);
+    else if (trip.step === 'waitRideDown' && elevator.phase === 'idle') valetRideDown(trip.vehicle);
+    else if (trip.step === 'waitDown' && elevator.phase === 'idle') {
+      if (elevatorAtHouse()) startDescent(trip.vehicle);
+      else startElevatorRide({ quiet: true, onArrive: () => startDescent(trip.vehicle) });
+    } else if (trip.step === 'waitAscent' && elevator.phase === 'idle') {
+      if (elevatorAtCity()) startAscent(trip.vehicle);
+      else startElevatorRide({ quiet: true, onArrive: () => startAscent(trip.vehicle) });
+    }
+    const limit = trip.phase === 'bringing' ? 90 : 60;
+    if (trip.age > limit && elevator.phase === 'idle' && trip.phase !== 'ready') {
+      cancelPickup();
+    }
+  }
   /** Cancel anything from the level he just left that could move him again */
   function cancelStaleTransitions() {
     cancelSlideRide();
@@ -7611,6 +8537,9 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   function returnToHouse() {
     if (!driving) return;
     cancelStaleTransitions();
+    pickupTrip = null;
+    valetQueue.length = 0;
+    if (valet) cancelValetFor(valet.vehicle);
     const v = driving;
     const bay = freeHouseBayFor(v);
     v.state.x = bay.x;
@@ -7624,14 +8553,22 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     v.state.longAccel = 0;
     v.group.rotation.x = 0;
     v.group.rotation.z = 0;
-    elevator.y = 0;
-    elevator.phase = 'idle';
-    elevator.rails = 0;
-    elevator.onArrive = null;
-    elevator.turntable = false;
-    carElevator.setPlatformY(0);
-    carElevator.setRails(0);
-    carElevator.setIndicator(false, false);
+    // Never snap the platform home under another car: only reset it when
+    // no car is assigned to it or parked on it at either level
+    if (elevator.occupant === v) elevator.occupant = null;
+    if (elevator.passenger === v) elevator.passenger = null;
+    if (!elevatorOccupant() && !platformOccupant(0) && !platformOccupant(CITY_STREET_Y)) {
+      elevator.y = 0;
+      elevator.phase = 'idle';
+      elevator.rails = 0;
+      elevator.onArrive = null;
+      elevator.turntable = false;
+      elevator.walkRider = false;
+      elevator.valetRider = false;
+      carElevator.setPlatformY(0);
+      carElevator.setRails(0);
+      carElevator.setIndicator(false, false);
+    }
     navRoute = null;
     navProgress = null;
     cityWalk = false;
@@ -7833,10 +8770,9 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     // Just arrived inside: the tap that brought him home doesn't bounce
     // him straight back into a car and down to the street
     if (!quiet && performance.now() < levelLockUntil) return;
-    const fromHouse = v.state.y > -10;
     startCamBlend(0.4);
     biggsBlend =
-      calmMotion || fromHouse
+      calmMotion
         ? null
         : {
             t: 0,
@@ -7865,46 +8801,22 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     syncInteriorVisibility();
     biggs.playClip('work', 0.25);
     startEngine();
-    if (fromHouse) {
-      // Hopping into any car at the house immediately takes Biggs down to Nashville street level
-      ensureSkyline();
-      const blocker = platformBlocker(0, v);
-      if (blocker) {
-        const bay = freeHouseBayFor(blocker);
-        blocker.state.x = bay.x;
-        blocker.state.z = bay.z;
-        blocker.state.y = 0;
-        blocker.state.yaw = bay.yaw;
-        blocker.state.speed = 0;
-        placeVehicle(blocker, 0.016, 0);
+    // Another car on the platform? The valet takes it to its bay while you
+    // drive over, so the elevator is clear when you get there
+    if (!quiet && v.state.y > -10) {
+      valetClearPlatform(0);
+      // The parked row can seal the lane to the garage door (Supercar behind
+      // the Maybach): valet the blocker east, out of the way
+      if (v.state.x > -4) {
+        const lane = driveVehicles.find(
+          (o) => o !== v && o.state.y > -10 && o.state.x < v.state.x - 1 && o.state.x > -8 && o.state.z > 8.5
+        );
+        if (lane) {
+          const east = SPARE_BAYS[1];
+          const dest = Math.hypot(v.state.x - east.x, v.state.z - east.z) < 2.6 ? CAR_BAYS['Lifted Dually'] : east;
+          startValet(lane, `Valet moving the ${lane.name} so you can get to the garage`, dest);
+        }
       }
-      v.state.x = ELEVATOR.x;
-      v.state.z = ELEVATOR.z;
-      v.state.y = 0;
-      v.state.yaw = 0;
-      v.state.speed = 0;
-      v.state.steer = 0;
-      v.state.smoothThrottle = 0;
-      v.state.yawRate = 0;
-      v.state.longAccel = 0;
-      elevator.y = 0;
-      carElevator.setPlatformY(0);
-      carElevator.setIndicator(false, false);
-      placeVehicle(v, 0.016, 0);
-      const { state, seat } = v;
-      const cos = Math.cos(state.yaw);
-      const sin = Math.sin(state.yaw);
-      biggs.root.position.set(
-        state.x + seat.x * cos + seat.z * sin,
-        state.y + seat.y,
-        state.z - seat.x * sin + seat.z * cos
-      );
-      biggs.root.rotation.y = state.yaw;
-      startElevatorRide({
-        quiet,
-        onArrive: () => deployToRiverfront(v),
-      });
-      return;
     }
     if (!quiet) options.onToast?.(`Driving the ${v.name} · tap the map to pick a landmark`);
     emitStateSnapshot(true);
@@ -7913,6 +8825,8 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     if (!driving) return;
     // Never mid-elevator: he'd be stranded in the shaft between floors
     if (elevatorBusy(elevator.phase)) return;
+    // Mid valet trip the car is being driven for him; Cancel / I'll drive first
+    if (pickupTrip?.vehicle === driving && pickupTrip.phase !== 'ready') return;
     if (Math.abs(driving.state.speed) >= 0.7) {
       options.onToast?.('Slow right down first, then park');
       return;
@@ -8162,6 +9076,9 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     // Teleport is also the unstuck button: whatever stale transition was
     // half-finished, it stops here and he lands in a known-good state
     cancelStaleTransitions();
+    pickupTrip = null;
+    valetQueue.length = 0;
+    if (valet) cancelValetFor(valet.vehicle);
     navRoute = null;
     navProgress = null;
     cityFallSpeed = 0;
@@ -8182,8 +9099,9 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       cityWalk = false;
       currentFloor = 'downstairs';
       activityMode = targetPose = activePose = 'showroom';
-      // Platform back up in the garage, unless a car is parked on it
-      if (!platformBlocker(elevator.y)) {
+      // Platform back up in the garage, unless a car is assigned to it
+      // or parked on it at either level
+      if (!elevatorOccupant() && !platformOccupant(0) && !platformOccupant(CITY_STREET_Y)) {
         elevator.y = 0;
         elevator.rails = 0;
         elevator.walkRider = false;
@@ -8328,6 +9246,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       isNight: timeSlot === 'night' || timeSlot === 'sunset',
       destinationId: navRoute?.destination.id ?? null,
       destinationName: navRoute?.destination.name ?? null,
+      destinationPin: navRoute ? [navRoute.destination.pin[0], navRoute.destination.pin[1]] : null,
       instruction: navProgress?.instruction ?? null,
       instructionIn: navProgress?.instructionIn ?? 0,
       remaining: navProgress?.remaining ?? 0,
@@ -8341,13 +9260,27 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     // The garage door rolls up for a car coming or going, and shuts behind it
     const nearDoor = (c: DriveVehicle | null | undefined) =>
       !!c && Math.abs(c.state.x - TRUCK.x) < 3.4 && c.state.z > 0.2 && c.state.z < 11.4 && c.state.x < -5.9;
-    const doorWanted = nearDoor(driving) ? 1 : 0;
+    const doorWanted = nearDoor(driving) || nearDoor(valet?.vehicle) ? 1 : 0;
     if (garageDoorAmount !== doorWanted) {
       garageDoorAmount = THREE.MathUtils.clamp(garageDoorAmount + (doorWanted ? dt : -dt) * 0.55, 0, 1);
       villa.studio.setGarageDoor(garageDoorAmount);
     }
     if (!driving) return;
     if (elevator.phase !== 'idle') return;
+    // Valet trip auto-drive (hop-in roll, return roll): input locked, the
+    // valet job moves the car and Biggs rides seated in it
+    if (pickupTrip?.vehicle === driving && valet?.vehicle === driving && valet.driver === 'biggs') {
+      const { state, seat } = driving;
+      const cos = Math.cos(state.yaw);
+      const sin = Math.sin(state.yaw);
+      biggs.root.position.set(
+        state.x + seat.x * cos + seat.z * sin,
+        state.y + seat.y,
+        state.z - seat.x * sin + seat.z * cos
+      );
+      biggs.root.rotation.y = state.yaw;
+      return;
+    }
     const keySteer =
       (pressedKeys.has('KeyD') || pressedKeys.has('ArrowRight') ? 1 : 0) -
       (pressedKeys.has('KeyA') || pressedKeys.has('ArrowLeft') ? 1 : 0);
@@ -8389,6 +9322,13 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     if (inCity) {
       const nearby = getCitySolidsNear(driving.state.x, driving.state.z);
       for (let i = 0; i < nearby.length; i += 1) drivingSolids.push(nearby[i]);
+      // Moving traffic nearby is solid too: it brakes for Biggs, and if
+      // he still reaches it the collision push-out keeps bodies apart
+      if (skyline) {
+        for (const rect of skyline.trafficSolidsNear(driving.state.x, driving.state.z, yAboveStreet)) {
+          drivingSolids.push(rect);
+        }
+      }
     } else {
       for (let i = 0; i < DRIVE_SOLIDS.length; i += 1) drivingSolids.push(DRIVE_SOLIDS[i]);
     }
@@ -9188,7 +10128,9 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     if (spot && !spot.act) {
       // Not one that's through a wall
       let far = 0;
-      [{ x, z }, ...nav.path(floor, { x, z }, spot.from)].reduce((a, b) => {
+      const route = nav.path(floor, { x, z }, spot.from);
+      if (!route.length) far = Infinity;
+      [{ x, z }, ...route].reduce((a, b) => {
         far += Math.hypot(b.x - a.x, b.z - a.z);
         return b;
       });
@@ -9419,6 +10361,9 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   function updateSteering(dt: number): boolean {
     if (slideRide) return true; // the chute has him
     if (driving || elevator.phase !== 'idle') return false;
+    // Waiting on the valet: he stays put until the car arrives (Cancel
+    // on the prompt is the way out, not wandering into the lane)
+    if (pickupTrip && (pickupTrip.phase === 'bringing' || pickupTrip.phase === 'ready')) return false;
     const push = Math.hypot(joystick.x, joystick.y);
     if (cityWalk) {
       // Loose in Nashville: free walk on the streets, same stick, chase camera
@@ -9931,6 +10876,9 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     // 3. Multi-floor waypoint navigation with smooth acceleration, ease-out braking & stride sync
     let frameTurnRate = 0;
     updateElevator(dt);
+    updateValet(dt);
+    updateValetMan(dt);
+    updatePickupTrip(dt);
     updateDriving(dt);
     // Watchdogs (Mike's phone test: floating, missing car, stuck, camera):
     // feet on the floor and full size whenever he's on foot downstairs,
@@ -11257,6 +12205,15 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       if (now - promptSpamAt < 350) return;
       promptSpamAt = now;
       const label = drivePromptLabel();
+      if (pickupTrip) {
+        if (pickupTrip.phase === 'ready') hopIn();
+        return;
+      }
+      if (label === 'Choose your car') return; // the three big buttons do it
+      if (label === 'Back to the house' && driving && nearTunnelMouth()) {
+        returnHome();
+        return;
+      }
       if (label === 'Back to the house' && driving) {
         returnToHouse();
         return;
@@ -11265,18 +12222,29 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
         startElevatorRide();
         return;
       }
+      if (label === 'Centre up on the platform' || label?.startsWith('Valet moving')) {
+        options.onToast?.(label === 'Centre up on the platform' ? 'Pull right onto the lit platform, then ride' : 'Valet is on it — platform clears in a moment');
+        return;
+      }
       if (driving) { exitVehicle(); return; }
       const v = nearDriveVehicle();
       if (v) { enterVehicle(v); return; }
       if (promptMarker) interactWith(promptMarker.target);
     },
-    usePromptChoice: () => {
-      // No car-choice valet picker — Biggs hops directly into any car
+    usePromptChoice: (index: number) => {
+      if (drivePromptLabel() !== 'Choose your car') return;
+      const names = ['Lifted Dually', 'Maybach Two-Tone', 'Turquoise Supercar'];
+      const v = driveVehicles.find((car) => car.name === names[index]);
+      if (v) chooseCar(v);
     },
     useSecondaryPrompt: () => {
       if (elevatorBusy(elevator.phase)) return;
       const secondary = driveSecondaryPromptLabel();
-      if (secondary === 'Back to the house') returnToHouse();
+      if (secondary === 'Cancel' || secondary === "I'll drive") cancelPickup();
+      else if (secondary?.startsWith('Drive the ')) {
+        const v = nearDriveVehicle();
+        if (v) enterVehicle(v);
+      } else if (secondary === 'Back to the house') returnToHouse();
       else if (secondary === 'Park · get out') exitVehicle();
     },
     playRadio: () => {

@@ -643,6 +643,12 @@ export interface CitySolid {
   o: number;
   halfW: number;
   halfD: number;
+  /**
+   * Exempt from the street-corridor carve: curbside parked cars sit IN
+   * the street by design, and carving the corridor out of them made
+   * them ghost cars you could drive straight through.
+   */
+  noCarve?: boolean;
 }
 
 export interface CitySolidIndex {
@@ -844,7 +850,11 @@ export function buildCitySolidIndex(solids: CitySolid[]): CitySolidIndex {
   };
   for (const s of solids) {
     // The house tower pieces are handled explicitly below to match the physical elevator tunnel walls
-    if (s.r >= -9.5 && s.r <= 12.6 && s.o >= -32 && s.o <= 13) continue;
+    if (!s.noCarve && s.r >= -9.5 && s.r <= 12.6 && s.o >= -32 && s.o <= 13) continue;
+    if (s.noCarve) {
+      insertRect({ x0: -s.r - s.halfW, x1: -s.r + s.halfW, z0: s.o - s.halfD + DEEPER, z1: s.o + s.halfD + DEEPER });
+      continue;
+    }
     for (const rect of carve(s)) insertRect(rect);
   }
   // The tower under the house (r -9.2..12.4, o -31.5..12.6), matching the concrete tunnel walls

@@ -83,7 +83,7 @@ export const BACK_WINDOWS: Record<'shop' | 'studio' | 'landing', Opening> = {
   /** Over the indoor pool, onto the outdoor one */
   studio: { x0: -6.35, x1: -4.42, y0: 0.95, y1: 2.12 },
   /** At the top of the stairs */
-  landing: { x0: -0.36, x1: 0.84, y0: 4.3, y1: 6.3 },
+  landing: { x0: -0.36, x1: 1.35, y0: 3.9, y1: 6.3 }, // widened east so the pool/patio sees the staircase tank through it
 };
 
 /** A wall with openings cut out of it, as the fewest pieces that don't have to be clever */
@@ -120,7 +120,7 @@ export const ROOF = {
   seat: { x: 3.7, z: 0.35 },
 };
 
-/** The walk-on glass window in the roof deck, with the fish tank under it */
+/** The walk-on glass window in the roof deck (glass floor only; the one fish tank is at the staircase) */
 export const ROOF_POND = { x0: 1.65, x1: 3.15, z0: 1.35, z1: 3.15 };
 
 /**
