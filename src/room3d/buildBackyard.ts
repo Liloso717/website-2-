@@ -8,6 +8,7 @@ import { Joiner, leaves, paintGameSign, palm, place, seeded, TEAM_HEX, tint, typ
 import { BACK_WINDOWS, wallPieces } from './houseSize';
 import { buildPatio, PATIO, PATIO_SOLID, PATIO_Z, type PatioHandle } from './buildPatio';
 import { groundShapes, RIVER } from './buildRiver';
+import { buildCoatedLogo } from './buildStorefrontSign';
 import { softBox } from './softBox';
 
 /** The game in the yard, by the name its gate is tapped under */
@@ -437,6 +438,12 @@ export function buildBackyard(): BackyardHandle {
   const houseSign = new THREE.Mesh(new THREE.PlaneGeometry(3, 0.5625).rotateY(Math.PI), signMat);
   houseSign.position.set(2.75, 5.05, WALL_Z - 0.115);
   facade.add(houseSign);
+  // The W Club Biggs logo coated into the back wall, clear of the landing
+  // window, the lit panes and the game sign, facing the yard
+  const backLogo = buildCoatedLogo(2.5);
+  backLogo.rotation.y = Math.PI;
+  backLogo.position.set(-2.6, 5.05, WALL_Z - 0.05);
+  facade.add(backLogo);
   box(solid, 4.7, 0.98, 0.04, MID_X, 0.86, FAR + 0.09, black);
   const farSign = new THREE.Mesh(new THREE.PlaneGeometry(4.5, 0.844), signMat);
   farSign.position.set(MID_X, 0.86, FAR + 0.12);

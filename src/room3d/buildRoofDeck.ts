@@ -7,6 +7,8 @@ import * as THREE from 'three';
 import { Joiner, leaves, place, seeded, tint, type Tint } from '../squads/shapes';
 import { buildHydrationBar } from './buildHydrationBar';
 import { ROOF, LEDGE } from './houseSize';
+import { createEpoxyTigerWall } from './marble';
+import { buildCoatedLogo } from './buildStorefrontSign';
 import { softBox } from './softBox';
 
 export interface RoofDeckHandle {
@@ -136,6 +138,40 @@ export function buildRoofDeck(): RoofDeckHandle {
       }
     }
   });
+
+  // ---------- the ceiling over the lounge half of the deck ----------
+  // The same see-through teal epoxy and tiger print as the walls, so the sky
+  // and the string lights still show through it. It stops short of the bar,
+  // which keeps its own slatted roof, and of the hatch and ledge, so the
+  // telescope and the trap door stay under open sky.
+  const CEIL = { x0: x0 + 0.08, x1: x1 - 0.12, z0: z0 + 0.13, z1: 2.17, y: Y + POST + 0.02 };
+  const ceilCx = (CEIL.x0 + CEIL.x1) / 2;
+  const ceilCz = (CEIL.z0 + CEIL.z1) / 2;
+  // Two more posts at its front corners; the back corners land on the string-light posts
+  [CEIL.x0 + 0.02, CEIL.x1 - 0.02].forEach((x) => box(solid, 0.07, POST, 0.07, x, Y + POST / 2, CEIL.z1 - 0.02, ink, 0.01));
+  // Slim beams round its edge, carrying it
+  box(solid, CEIL.x1 - CEIL.x0 + 0.08, 0.07, 0.07, ceilCx, CEIL.y - 0.05, CEIL.z0, ink, 0.01);
+  box(solid, CEIL.x1 - CEIL.x0 + 0.08, 0.07, 0.07, ceilCx, CEIL.y - 0.05, CEIL.z1, ink, 0.01);
+  box(solid, 0.07, 0.07, CEIL.z1 - CEIL.z0, CEIL.x0, CEIL.y - 0.05, ceilCz, ink, 0.01);
+  box(solid, 0.07, 0.07, CEIL.z1 - CEIL.z0, CEIL.x1, CEIL.y - 0.05, ceilCz, ink, 0.01);
+  const ceiling = new THREE.Mesh(
+    new THREE.BoxGeometry(CEIL.x1 - CEIL.x0, 0.04, CEIL.z1 - CEIL.z0),
+    createEpoxyTigerWall()
+  );
+  ceiling.name = 'rooftop ceiling, see-through epoxy tiger';
+  ceiling.position.set(ceilCx, CEIL.y, ceilCz);
+  ceiling.renderOrder = 4;
+  top.add(ceiling);
+  // The W Club Biggs logo coated into the ceiling, reading from the deck
+  // below and from above, sealed under the epoxy like the museum floor
+  const logoUnder = buildCoatedLogo(2.5);
+  logoUnder.geometry.rotateX(Math.PI / 2).rotateY(Math.PI);
+  logoUnder.position.set(ceilCx, CEIL.y - 0.03, ceilCz);
+  top.add(logoUnder);
+  const logoOver = buildCoatedLogo(2.5);
+  logoOver.geometry.rotateX(-Math.PI / 2);
+  logoOver.position.set(ceilCx, CEIL.y + 0.03, ceilCz);
+  top.add(logoOver);
 
   // ---------- the steps up from the loft ----------
   const climb = new Joiner();
