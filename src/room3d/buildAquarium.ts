@@ -49,7 +49,17 @@ import { TAP_ONLY_LAYER } from './staticBatch';
  * the foot of the roof stairs, west leg in the big tank, east leg a
  * tank pillar joining the surround, fish swimming over the arch
  * while Biggs walks through the arched entrance onto the dry steps,
- * looking like he is inside the tank. The gallery stays
+ * looking like he is inside the tank. Mike then drew it bigger in
+ * His-eyes view looking up the roof stairs — "Should be arch tank":
+ * a big red ARCH tunnel outline over the WHOLE stair flight, legs
+ * down both sides. So the arch now runs the full flight as a tank
+ * canopy following the slope — the arch tank IS the staircase
+ * ceiling over the flight, fish overhead as the ceiling (west leg
+ * rising out of the big tank,
+ * east leg the surround raised to meet it), fish swimming over and
+ * around Biggs for the whole climb while he stays dry on the steps,
+ * head clearance the whole way and the roof exit open under the
+ * north arch end. The gallery stays
  * on the museum side, readable, never inside the coral; the museum
  * tank on that other side is the same connected water.
  *
@@ -142,6 +152,39 @@ export const entranceUnderY = (x: number) => {
   const t = Math.min(1, Math.max(0, (x - ENTRANCE_ARCH.x0) / (ENTRANCE_ARCH.x1 - ENTRANCE_ARCH.x0)));
   return ENTRANCE_ARCH.springY + ENTRANCE_ARCH.rise * Math.sin(Math.PI * t);
 };
+/**
+ * The ARCH TANK tunnel over the whole roof stair flight (Mike's
+ * His-eyes drawing: big red arch over the flight, legs both sides;
+ * then "Staircase ceiling" — this canopy is the staircase ceiling,
+ * fish swimming overhead as the ceiling for the whole climb).
+ * Canopy band spans x -0.5..0.7 (over the treads x -0.43..0.55,
+ * never attached), z 0.95 (roof head) .. 3.02 (entrance arch),
+ * following the slope: underside springs 1.95m over the tread line
+ * at both edges — matching the entrance arch spring at the foot —
+ * and crests +0.45m at the centre, so head clearance is >=1.95m
+ * the whole climb and the roof exit stays open under the north end.
+ * West leg x -0.84..-0.5 rises out of the big tank; east leg
+ * x 0.7..1.08 is the surround raised to the spring line.
+ */
+export const ARCH_TUNNEL = { x0: -0.5, x1: 0.7, z0: 0.95, z1: 3.02, spring: 1.95, rise: 0.45, band: 0.34, legX0: -0.84, legX1: 1.08 };
+export const tunnelUnderY = (x: number, z: number) => {
+  const t = Math.min(1, Math.max(0, (x - ARCH_TUNNEL.x0) / (ARCH_TUNNEL.x1 - ARCH_TUNNEL.x0)));
+  return stairSlopeY(z) + ARCH_TUNNEL.spring + ARCH_TUNNEL.rise * Math.sin(Math.PI * t);
+};
+function insideTunnel(x: number, y: number, z: number, margin = 0): boolean {
+  if (z < ARCH_TUNNEL.z0 + margin || z > ARCH_TUNNEL.z1 - margin) return false;
+  // Canopy band over the flight, fish over Biggs the whole climb
+  const canopy =
+    x >= ARCH_TUNNEL.x0 - margin &&
+    x <= ARCH_TUNNEL.x1 + margin &&
+    y >= tunnelUnderY(x, z) + margin &&
+    y <= tunnelUnderY(x, z) + ARCH_TUNNEL.band - margin;
+  // Legs both sides, from beside the flight up to the spring line:
+  // west leg out of the big tank, east leg the raised surround
+  const leg = (lx0: number, lx1: number) =>
+    x >= lx0 + margin && x <= lx1 - margin && y >= stairSlopeY(z) - 1.05 + margin && y <= stairSlopeY(z) + ARCH_TUNNEL.spring + ARCH_TUNNEL.band - margin;
+  return canopy || leg(ARCH_TUNNEL.legX0, ARCH_TUNNEL.x0) || leg(ARCH_TUNNEL.x1, ARCH_TUNNEL.legX1);
+}
 function insideEntrance(x: number, y: number, z: number, margin = 0): boolean {
   // Arch band over the entrance, west end open into the big tank
   const band =
@@ -208,7 +251,7 @@ export function insideTank(x: number, y: number, z: number, margin = 0): boolean
         y <= v.y1 - margin &&
         z >= v.z0 + (marginZ0 ? margin : 0) &&
         z <= v.z1 - (marginZ1 ? margin : 0)
-    ) || insideArch(x, y, z, margin) || insideSurround(x, y, z, margin) || insideEntrance(x, y, z, margin)
+    ) || insideArch(x, y, z, margin) || insideSurround(x, y, z, margin) || insideEntrance(x, y, z, margin) || insideTunnel(x, y, z, margin)
   );
 }
 
@@ -753,6 +796,130 @@ export function buildAquarium(): { museum: THREE.Group; biggs: THREE.Group } {
     entLight.position.set(0.3, 6.1, 3.35);
     museum.add(entLight);
   }
+
+  // The ARCH TANK tunnel over the whole roof stair flight (Mike's
+  // His-eyes drawing): arched water/glass canopy following the slope
+  // from the entrance arch to the roof exit, legs down both sides —
+  // west leg rising out of the big tank, east leg the surround
+  // raised to the spring line. Fish swim over/around Biggs for the
+  // whole climb; steps dry, nothing attached, head clearance
+  // >=1.95m over the tread line, roof exit open under the north end.
+  {
+    const T = ARCH_TUNNEL;
+    const archGlass = new THREE.MeshStandardMaterial({
+      color: 0x8fd4e2, transparent: true, opacity: 0.26, roughness: 0.05,
+      metalness: 0, depthWrite: false, side: THREE.DoubleSide,
+    });
+    const panel = (pts: THREE.Vector3[][], mat: THREE.Material, name: string, order = 7) => {
+      const pos: number[] = []; const idx: number[] = [];
+      pts.forEach((row) => row.forEach((pt) => pos.push(pt.x, pt.y, pt.z)));
+      const cols = pts[0].length;
+      for (let r = 0; r < pts.length - 1; r++)
+        for (let c = 0; c < cols - 1; c++) {
+          const a = r * cols + c;
+          idx.push(a, a + cols, a + 1, a + 1, a + cols, a + cols + 1);
+        }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3));
+      g.setIndex(idx); g.computeVertexNormals();
+      const m = new THREE.Mesh(g, mat);
+      m.name = name; m.renderOrder = order; m.raycast = () => {};
+      museum.add(m);
+    };
+    const grid = (nz: number, nx: number, f: (x: number, z: number) => THREE.Vector3) =>
+      Array.from({ length: nz + 1 }, (_, i) => {
+        const z = T.z0 + ((T.z1 - T.z0) * i) / nz;
+        return Array.from({ length: nx + 1 }, (_, j) => f(T.x0 + ((T.x1 - T.x0) * j) / nx, z));
+      });
+    // Staircase ceiling: canopy underside + top + mid water sheet,
+    // following the slope so fish are the ceiling over the flight
+    panel(grid(20, 12, (x, z) => new THREE.Vector3(x, tunnelUnderY(x, z), z)), archGlass, 'arch tank staircase ceiling underside over the whole roof stair flight, fish overhead, frameless clear teal, head clearance clear');
+    panel(grid(20, 12, (x, z) => new THREE.Vector3(x, tunnelUnderY(x, z) + T.band, z)), archGlass, 'arch tank tunnel top over the whole roof stair flight, frameless clear teal');
+    panel(grid(20, 8, (x, z) => new THREE.Vector3(x, tunnelUnderY(x, z) + T.band / 2, z)), waterMat, 'arch tank staircase ceiling water, fish overhead over Biggs on the climb, steps dry below', 4);
+    // Arch band end faces: south meets the entrance arch, north is
+    // the roof-exit arch Biggs walks out under
+    [T.z0, T.z1].forEach((z) => {
+      const shape = new THREE.Shape(); const N = 24;
+      for (let i = 0; i <= N; i++) {
+        const x = T.x0 + ((T.x1 - T.x0) * i) / N;
+        if (i === 0) shape.moveTo(x, tunnelUnderY(x, z)); else shape.lineTo(x, tunnelUnderY(x, z));
+      }
+      for (let i = N; i >= 0; i--) {
+        const x = T.x0 + ((T.x1 - T.x0) * i) / N;
+        shape.lineTo(x, tunnelUnderY(x, z) + T.band);
+      }
+      shape.closePath();
+      const face = new THREE.Mesh(new THREE.ShapeGeometry(shape), archGlass);
+      face.position.z = z;
+      face.name = z === T.z0
+        ? 'arch tank tunnel roof-exit arch end, frameless clear teal, exit open under it'
+        : 'arch tank tunnel entrance arch end, frameless clear teal';
+      face.renderOrder = 7; face.raycast = () => {};
+      museum.add(face);
+      // Glow outline round the arch end so it reads like the drawing
+      [0, T.band].forEach((dy) => {
+        for (let i = 0; i < N; i++) {
+          const xA = T.x0 + ((T.x1 - T.x0) * i) / N;
+          const xB = T.x0 + ((T.x1 - T.x0) * (i + 1)) / N;
+          const from = new THREE.Vector3(xA, tunnelUnderY(xA, z) + dy, z + (z === T.z1 ? 0.012 : -0.012));
+          const to = new THREE.Vector3(xB, tunnelUnderY(xB, z) + dy, z + (z === T.z1 ? 0.012 : -0.012));
+          const dir = to.clone().sub(from);
+          const seg = new THREE.Mesh(new THREE.BoxGeometry(0.02, dir.length(), 0.02), glowMat);
+          seg.position.copy(from).add(to).multiplyScalar(0.5);
+          seg.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+          seg.name = 'arch tank tunnel arch glow outline, frameless';
+          museum.add(seg);
+        }
+      });
+    });
+    // Glow rails along both spring lines + the apex, whole flight
+    [T.x0, (T.x0 + T.x1) / 2, T.x1].forEach((x) => {
+      for (let i = 0; i < 20; i++) {
+        const zA = T.z0 + ((T.z1 - T.z0) * i) / 20;
+        const zB = T.z0 + ((T.z1 - T.z0) * (i + 1)) / 20;
+        const from = new THREE.Vector3(x, tunnelUnderY(x, zA) + T.band + 0.01, zA);
+        const to = new THREE.Vector3(x, tunnelUnderY(x, zB) + T.band + 0.01, zB);
+        const dir = to.clone().sub(from);
+        const seg = new THREE.Mesh(new THREE.BoxGeometry(0.02, dir.length(), 0.02), glowMat);
+        seg.position.copy(from).add(to).multiplyScalar(0.5);
+        seg.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+        seg.name = 'arch tank tunnel glow rail following the stairs, frameless';
+        museum.add(seg);
+      }
+    });
+    // Legs both sides up to the spring line. West leg rises out of
+    // the big tank (drawn from its top line up, offset off its glass);
+    // east leg raises the surround, full height at both ends.
+    const legRows = (z0: number, z1: number, bot: (z: number) => number, top: (z: number) => number) =>
+      Array.from({ length: 17 }, (_, i) => {
+        const z = z0 + ((z1 - z0) * i) / 16;
+        return { z, bot: bot(z), top: top(z) };
+      });
+    const legFace = (x: number, rows: { z: number; bot: number; top: number }[], name: string) =>
+      panel(rows.map((r) => [new THREE.Vector3(x, r.bot, r.z), new THREE.Vector3(x, r.top, r.z)]), glassMat, name);
+    const springTop = (z: number) => stairSlopeY(z) + T.spring + T.band;
+    const westRows = legRows(T.z0, T.z1, (z) => Math.max(stairSlopeY(z) - 1.05, BIG_TANK.y1 - 0.02), springTop)
+      .filter((r) => r.top > r.bot + 0.05);
+    legFace(T.x0 + 0.005, westRows, 'arch tank tunnel west leg glass rising out of the big tank, frameless clear teal');
+    legFace(T.legX0 - 0.005, westRows, 'arch tank tunnel west leg museum-side glass, frameless clear teal');
+    panel(westRows.map((r) => [new THREE.Vector3(T.legX0, (r.bot + r.top) / 2, r.z), new THREE.Vector3(T.x0, (r.bot + r.top) / 2, r.z)]), waterMat, 'arch tank tunnel west leg water', 4);
+    const eastRows = legRows(T.z0, T.z1, (z) => (z < STAIR_SURROUND.z0 || z > STAIR_SURROUND.z1 ? stairSlopeY(z) - 1.05 : surroundTopY(z)), springTop);
+    legFace(T.x1 - 0.005, eastRows, 'arch tank tunnel east leg glass, surround raised to the arch, steps dry and unattached');
+    legFace(T.legX1 + 0.005, eastRows, 'arch tank tunnel east leg outer glass, frameless clear teal');
+    panel(eastRows.map((r) => [new THREE.Vector3(T.x1, (r.bot + r.top) / 2, r.z), new THREE.Vector3(T.legX1, (r.bot + r.top) / 2, r.z)]), waterMat, 'arch tank tunnel east leg water beside the flight', 4);
+    // North end caps on both legs, facing the roof exit
+    [[T.legX0, T.x0], [T.x1, T.legX1]].forEach(([lx0, lx1]) => {
+      const bot = stairSlopeY(T.z0) - 1.05;
+      const cap = new THREE.Mesh(new THREE.PlaneGeometry(lx1 - lx0, springTop(T.z0) - bot), glassMat);
+      cap.position.set((lx0 + lx1) / 2, (bot + springTop(T.z0)) / 2, T.z0 - 0.004);
+      cap.name = 'arch tank tunnel leg end glass at the roof exit, frameless';
+      cap.renderOrder = 7; cap.raycast = () => {};
+      museum.add(cap);
+    });
+    const tunnelLight = new THREE.PointLight(0x2fa8d8, 1.8, 5, 1.8);
+    tunnelLight.position.set(0.1, tunnelUnderY(0.1, 1.9) + 0.6, 1.9);
+    museum.add(tunnelLight);
+  }
   // Soft blue spill both sides of the big tank, both halves
   const spill = (parent: THREE.Group, v: TankBounds, side: number, strength: number) => {
     const light = new THREE.PointLight(0x2fa8d8, strength, 6.5, 1.7);
@@ -986,9 +1153,12 @@ export function buildAquarium(): { museum: THREE.Group; biggs: THREE.Group } {
    * under the stairs from the museum half, and round the east
    * surround beside the flight.
    */
-  type Zone = 'museum' | 'biggs' | 'arch' | 'surround' | 'entrance';
+  type Zone = 'museum' | 'biggs' | 'arch' | 'surround' | 'entrance' | 'tunnel';
   const zoneOf = (pos: THREE.Vector3): Zone =>
-    pos.z > ENTRANCE_ARCH.z0 - 0.15 && pos.x > ENTRANCE_ARCH.x0 + 0.02 && pos.y > ENTRANCE_ARCH.springY - 0.6
+    // In the arch tank tunnel canopy / upper legs over the flight
+    pos.z >= ARCH_TUNNEL.z0 - 0.05 && pos.z <= ARCH_TUNNEL.z1 && pos.x > ARCH_TUNNEL.legX0 && pos.y > stairSlopeY(Math.min(3, Math.max(0.95, pos.z))) + 1.55
+      ? 'tunnel'
+      : pos.z > ENTRANCE_ARCH.z0 - 0.15 && pos.x > ENTRANCE_ARCH.x0 + 0.02 && pos.y > ENTRANCE_ARCH.springY - 0.6
       ? 'entrance'
       : pos.x > STAIR_SURROUND.x0 - 0.02
         ? 'surround'
@@ -1014,10 +1184,39 @@ export function buildAquarium(): { museum: THREE.Group; biggs: THREE.Group } {
     entEast: new THREE.Vector3(0.89, entranceUnderY(0.89) + 0.18, 2.9),
     pillarDown: new THREE.Vector3(0.89, 4.85, 2.68),
     surroundSouth: new THREE.Vector3(0.89, surroundBottomY(2.3) + 0.85, 2.3),
+    // Arch tank tunnel: south end over the entrance arch, east leg
+    // down into the surround, centre line up the whole flight
+    tunnelSouth: new THREE.Vector3(0.1, tunnelUnderY(0.1, 2.9) + 0.17, 2.9),
+    tunnelEast: new THREE.Vector3(0.89, stairSlopeY(2.3) + 1.6, 2.3),
   };
   const route = (from: THREE.Vector3, to: THREE.Vector3): THREE.Vector3[] => {
     const a = zoneOf(from);
     const b = zoneOf(to);
+    // Arch tank tunnel travel follows the canopy centreline in short
+    // hops — a straight chord would dip under the arched underside
+    // (sim-caught) and bunch fish against the glass over the steps.
+    if (a === 'tunnel' || b === 'tunnel') {
+      const centre = (z: number) => new THREE.Vector3(0.1, tunnelUnderY(0.1, z) + 0.17, z);
+      const hops = (zA: number, zB: number) => {
+        const pts: THREE.Vector3[] = [];
+        const n = Math.max(1, Math.ceil(Math.abs(zB - zA) / 0.45));
+        for (let i = 1; i <= n; i++) pts.push(centre(zA + ((zB - zA) * i) / n));
+        return pts;
+      };
+      const clampZ = (z: number) => Math.min(2.9, Math.max(1.1, z));
+      if (a === 'tunnel' && b === 'tunnel')
+        return [centre(clampZ(from.z)), ...hops(clampZ(from.z), clampZ(to.z)), to.clone()];
+      if (a === 'tunnel') {
+        const exit = b === 'surround'
+          ? [...hops(clampZ(from.z), 2.3), new THREE.Vector3(0.7, stairSlopeY(2.3) + 2.12, 2.3), new THREE.Vector3(0.89, stairSlopeY(2.3) + 2.05, 2.3), G.surroundSouth.clone()]
+          : [...hops(clampZ(from.z), 2.9), G.entMid.clone(), ...(b === 'entrance' ? [] : [G.entWest.clone()]), ...(b === 'arch' ? [G.museumArch.clone(), G.archEntry.clone()] : [])];
+        return [centre(clampZ(from.z)), ...exit, to.clone()];
+      }
+      const entry = a === 'surround'
+        ? [G.surroundSouth.clone(), new THREE.Vector3(0.89, stairSlopeY(2.3) + 2.05, 2.3), new THREE.Vector3(0.7, stairSlopeY(2.3) + 2.12, 2.3), centre(2.3), ...hops(2.3, clampZ(to.z))]
+        : [...(a === 'arch' ? [G.archEntry.clone(), G.museumArch.clone()] : []), ...(a === 'entrance' ? [] : [G.entWest.clone()]), G.entMid.clone(), centre(2.9), ...hops(2.9, clampZ(to.z))];
+      return [...entry, to.clone()];
+    }
     if (a === b) return [to.clone()];
     const path: Record<string, THREE.Vector3[]> = {
       'museum>arch': [G.museumArch, G.archEntry],
@@ -1038,6 +1237,16 @@ export function buildAquarium(): { museum: THREE.Group; biggs: THREE.Group } {
       'surround>entrance': [G.surroundSouth, G.pillarDown, G.entEast, G.entCrest, G.entMid],
       'entrance>arch': [G.entCrest, G.entMid, G.entWest, G.museumArch, G.archEntry],
       'arch>entrance': [G.archEntry, G.museumArch, G.entWest, G.entMid, G.entCrest],
+      'museum>tunnel': [G.entWest, G.entMid, G.tunnelSouth],
+      'biggs>tunnel': [G.entWest, G.entMid, G.tunnelSouth],
+      'tunnel>museum': [G.tunnelSouth, G.entMid, G.entWest],
+      'tunnel>biggs': [G.tunnelSouth, G.entMid, G.entWest],
+      'surround>tunnel': [G.surroundSouth, G.tunnelEast],
+      'tunnel>surround': [G.tunnelEast, G.surroundSouth],
+      'entrance>tunnel': [G.entMid, G.tunnelSouth],
+      'tunnel>entrance': [G.tunnelSouth, G.entMid],
+      'arch>tunnel': [G.archEntry, G.museumArch, G.entWest, G.entMid, G.tunnelSouth],
+      'tunnel>arch': [G.tunnelSouth, G.entMid, G.entWest, G.museumArch, G.archEntry],
     };
     return [...(path[`${a}>${b}`] ?? []).map((pt) => pt.clone()), to.clone()];
   };
@@ -1050,6 +1259,12 @@ export function buildAquarium(): { museum: THREE.Group; biggs: THREE.Group } {
   const entranceWaypoint = () => {
     const x = -0.25 + rand() * 1.05;
     return new THREE.Vector3(x, entranceUnderY(x) + 0.12 + rand() * 0.18, 2.9 + (rand() - 0.5) * 0.08);
+  };
+  /** A spot in the arch tank tunnel canopy, over Biggs on the climb */
+  const tunnelWaypoint = () => {
+    const z = ARCH_TUNNEL.z0 + 0.2 + rand() * (ARCH_TUNNEL.z1 - ARCH_TUNNEL.z0 - 0.45);
+    const x = 0.1 + (rand() - 0.5) * 0.36;
+    return new THREE.Vector3(x, tunnelUnderY(x, z) + 0.15 + rand() * 0.09, z);
   };
   /** A spot in the east surround beside the flight, framing Biggs on the steps */
   const surroundWaypoint = () => {
@@ -1198,13 +1413,15 @@ export function buildAquarium(): { museum: THREE.Group; biggs: THREE.Group } {
         const here = zoneOf(f.pos);
         const roll = rand();
         const target =
-          roll < 0.3
-            ? surroundWaypoint()
+          roll < 0.22
+            ? tunnelWaypoint()
             : roll < 0.44
-              ? archWaypoint()
+              ? surroundWaypoint()
               : roll < 0.56
-                ? entranceWaypoint()
-            : roll < 0.68
+                ? archWaypoint()
+                : roll < 0.66
+                  ? entranceWaypoint()
+            : roll < 0.78
               ? waypoint(here === 'biggs' ? MUSEUM_TANK : here === 'museum' || here === 'arch' ? BIGGS_TANK : rand() < 0.5 ? MUSEUM_TANK : BIGGS_TANK)
               : waypoint(here === 'biggs' ? BIGGS_TANK : MUSEUM_TANK);
         f.queue = route(f.pos, target);

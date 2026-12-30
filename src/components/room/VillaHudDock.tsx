@@ -161,7 +161,7 @@ export const VillaHudDock = React.memo(function VillaHudDock({
             aria-expanded={lightingOpen}
             title="Lights by room"
             onClick={onToggleLighting}
-            className={`min-h-[38px] sm:min-h-[44px] min-w-[46px] sm:min-w-[54px] px-1.5 sm:px-2 rounded-full flex flex-col items-center justify-center gap-0.5 text-[10px] sm:text-[11px] leading-none font-bold whitespace-nowrap cursor-pointer transition-colors ${
+            className={`min-h-[44px] min-w-[52px] sm:min-w-[56px] px-1.5 sm:px-2 rounded-full flex flex-col items-center justify-center gap-0.5 text-[10px] sm:text-[11px] leading-none font-bold whitespace-nowrap cursor-pointer transition-colors ${
               lightingOpen ? pillActive : pillIdle
             }`}
           >
@@ -175,7 +175,7 @@ export const VillaHudDock = React.memo(function VillaHudDock({
             aria-pressed={markerOpen}
             title="Biggs's red marker"
             onClick={onToggleMarker}
-            className={`min-h-[38px] sm:min-h-[44px] min-w-[46px] sm:min-w-[54px] px-1.5 sm:px-2 rounded-full flex flex-col items-center justify-center gap-0.5 text-[10px] sm:text-[11px] leading-none font-bold whitespace-nowrap cursor-pointer transition-colors ${
+            className={`min-h-[44px] min-w-[52px] sm:min-w-[56px] px-1.5 sm:px-2 rounded-full flex flex-col items-center justify-center gap-0.5 text-[10px] sm:text-[11px] leading-none font-bold whitespace-nowrap cursor-pointer transition-colors ${
               markerOpen ? 'bg-red-600 text-white' : pillIdle
             }`}
           >

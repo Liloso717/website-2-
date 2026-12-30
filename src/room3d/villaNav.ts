@@ -84,7 +84,7 @@ const SOLID: Record<NavFloor, [number, number, number, number][]> = {
     [DIVE.x + 0.42, -3.42, 0.94, 1.6 + DEEPER],
     [DIVE.x - 0.42, DIVE.x + 0.42, DIVE.tip - 0.12, 1.6 + DEEPER],
     [-0.6, 0.62, ROOF.steps.head - 0.5, ROOF.steps.foot + 0.02], // steps up to the roof (dry, tank not attached)
-    [0.68, 1.1, 1.0, 3.05], // aquarium east surround + arched entrance pillar beside the flight (gap from treads/handrail, entrance opening west of it clear)
+    [0.68, 1.1, 0.9, 3.05], // aquarium east surround + arch tank tunnel east leg + entrance pillar beside the flight (gap from treads/handrail, entrance opening west of it clear; tunnel canopy overhead, no solid over the steps)
     [5.58, 5.7, 1.66, 5.66], // clean wall behind live calendar and tour map (no tank round them)
     // The one big tank fills the divider wall above between the
     // doorways (z -2.5..3.1, floor to red top line), already solid

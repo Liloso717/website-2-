@@ -20,7 +20,7 @@ const SAVED_FIT = 'biggs-3d-merch';
 const FIT_CHANGED = 'biggs-merch-fit';
 
 function getPhotoSize(): number {
-  return isMobileOrLowMemDevice() ? 512 : 1024;
+  return isMobileOrLowMemDevice() ? 768 : 1024;
 }
 
 export type MerchPart = 'top' | 'bottom' | 'under' | 'head';
@@ -396,7 +396,7 @@ function sewMerch(itemId: string, face: Face, photo: Photo, shape: ExtractedShap
     }
     map.colorSpace = THREE.SRGBColorSpace;
     map.flipY = false;
-    map.anisotropy = isMobile ? 2 : 8;
+    map.anisotropy = isMobile ? 4 : 8;
     map.needsUpdate = true;
     photo.texture = map;
   }
