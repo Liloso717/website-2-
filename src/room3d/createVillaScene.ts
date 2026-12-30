@@ -464,21 +464,15 @@ const SHOWROOM_SHOP_STOPS: PoseTarget[] = [
 /** The jewelry case, in the list above */
 const JEWELRY_STOP = SHOWROOM_SHOP_STOPS.findIndex((stop) => stop.label === 'Jewelry Display Case');
 
-// Standing in front of each showroom mirror, facing the glass
-const MIRROR_STOPS: Record<'main' | 'corner' | 'closet', PoseTarget> = {
+// Standing in front of the dress-up mirrors, facing the glass (showroom + closet;
+// the UGC wall and bed ceiling mirrors aren't dress-up stops)
+const MIRROR_STOPS: Record<'main' | 'closet', PoseTarget> = {
   main: {
     floor: 'downstairs',
     pos: new THREE.Vector3(2.55, LOWER_Y, -2.45),
     facingY: Math.PI,
     clip: 'showroom',
     label: 'Backlit Showroom Mirror',
-  },
-  corner: {
-    floor: 'downstairs',
-    pos: new THREE.Vector3(4.3, LOWER_Y, -2.12),
-    facingY: Math.PI * 0.56,
-    clip: 'showroom',
-    label: 'Corner Fit Mirror',
   },
   // Upstairs, at the end of his walk-in closet
   closet: {
@@ -2166,7 +2160,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
 
   const { xCenter: sx, bottomZ: sbz, topZ: stz, bottomY: sby, topY: sty } = villa.stairwayConfig;
 
-  function walkToMirror(which: 'main' | 'corner' | 'closet', item: string | null = null) {
+  function walkToMirror(which: 'main' | 'closet', item: string | null = null) {
     if (activeAudioInteraction) applyAudioInteraction(null);
     const mode = which === 'closet' ? 'window' : 'showroom';
     activityMode = mode;
@@ -6143,7 +6137,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
           return true;
         }
         if (/mirror/i.test(label)) {
-          walkToMirror(/closet/i.test(label) ? 'closet' : /corner/i.test(label) ? 'corner' : 'main');
+          walkToMirror(/closet/i.test(label) ? 'closet' : 'main');
           return true;
         }
         // A piece on the closet's rail: he tries that one on

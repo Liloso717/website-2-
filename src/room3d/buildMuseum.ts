@@ -123,8 +123,30 @@ export function buildMuseum(mats: MuseumMaterials, covers: VideoCoversHandle, re
   box(0.05, 0.7, LANDING_DOORWAY.z1 - LANDING_DOORWAY.z0, green, -0.825, 6.22, (LANDING_DOORWAY.z0 + LANDING_DOORWAY.z1) / 2, walls);
   box(0.05, 0.84, 3.62 + LANDING_WAY.z1, green, -0.825, 6.15, (LANDING_WAY.z1 - 3.62) / 2, walls);
   box(0.1, 2.98, 0.75, plaster, -3.45, 5.08, -3.3, walls);
-  box(3.3, 0.05, 4.65, mats.oak, -5.12, 3.575, -1.35);
-  box(2.75, 0.05, 3.35 + DEEPER, mats.oak, -2.14, 3.575, -2.0 + DEEPER / 2);
+  // See-through glass floor: the UGC studio below shows through. Steel frame
+  // beams under the panes read as structure and keep the edges safe. Same top
+  // height as the old oak (3.6), so walking height and nav are unchanged.
+  // Plain transparent glass, not a mirror — no extra render pass.
+  const glassFloor = (w: number, d: number, x: number, z: number) => {
+    const paneMesh = box(w, 0.05, d, mats.glass, x, 3.575, z);
+    paneMesh.castShadow = false;
+    paneMesh.receiveShadow = false;
+    paneMesh.renderOrder = 2;
+    const beam = (bw: number, bd: number, bx: number, bz: number) => {
+      const b = box(bw, 0.09, bd, mats.black, bx, 3.555, bz);
+      b.castShadow = false;
+    };
+    // Perimeter frame, top flush with the glass
+    beam(w, 0.09, x, z - d / 2 + 0.045);
+    beam(w, 0.09, x, z + d / 2 - 0.045);
+    beam(0.09, d, x - w / 2 + 0.045, z);
+    beam(0.09, d, x + w / 2 - 0.045, z);
+    // Cross beams about every 1.1m
+    for (let bx = x - w / 2 + 1.1; bx < x + w / 2 - 0.2; bx += 1.1) beam(0.07, d, bx, z);
+    for (let bz = z - d / 2 + 1.1; bz < z + d / 2 - 0.2; bz += 1.1) beam(w, 0.07, x, bz);
+  };
+  glassFloor(3.3, 4.65, -5.12, -1.35);
+  glassFloor(2.75, 3.35 + DEEPER, -2.14, -2.0 + DEEPER / 2);
   box(0.42, 0.05, LANDING_DOORWAY.z1 - LANDING_DOORWAY.z0, mats.oak, -0.58, 3.575, (LANDING_DOORWAY.z0 + LANDING_DOORWAY.z1) / 2);
   box(0.42, 0.05, 3.76 + LANDING_WAY.z1, mats.oak, -0.58, 3.575, (LANDING_WAY.z1 - 3.76) / 2);
   add(new THREE.BoxGeometry(6.1, 0.05, 4.7 + DEEPER), plaster, -3.8, 6.57, -1.35 + DEEPER / 2, walls);

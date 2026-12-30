@@ -49,7 +49,7 @@ export interface UgcStudioHandle {
   setRunning: (running: boolean) => void;
   /** Where the float is, and how it bobs, while he's on it */
   float: THREE.Object3D;
-  /** The gym's wall of mirrors */
+  /** The giant wall mirror (one of Mike's four house mirrors) */
   mirror: MirrorSpec;
   /** Milk and cereal fly up from here */
   splash: (x: number, z: number) => void;
@@ -76,7 +76,7 @@ export const DONUT = { x: GARAGE.x0 + 0.3, z: 5.9 };
 export const CAVE_SOFA = { x: -1.94, z: 0.49 };
 export const TREADMILL = { x: -3.55, z: -2.73, deck: 0.24 };
 
-/** The wall of mirrors: what they span */
+/** The giant UGC studio wall mirror: what it spans */
 export const MIRRORS = { x0: -4.15, x1: -1.35, y0: 0.4, y1: 2.6, z: BACK_Z + 0.08 };
 
 /** A piece of cereal: how far round, and how fat */
@@ -224,7 +224,7 @@ export function buildUgcStudio(mats: StudioMaterials, reel: VideoReelHandle): Ug
   floor.rotation.x = -Math.PI / 2;
   floor.receiveShadow = true;
   box(0.62, 0.03, 0.75, mats.walnut, -0.6, FLOOR - 0.013, -3.27); // threshold
-  add(new THREE.BoxGeometry(5.9, 0.04, 4.95), plaster, -3.7, CEILING, -1.15, walls);
+  // No plaster ceiling: the museum's see-through glass floor is the ceiling here
 
   wallPieces({ x0: -6.61, x1: -2.91, y0: 0.05, y1: 3.15 }, [BACK_WINDOWS.studio]).forEach((p) =>
     box(p.x1 - p.x0, p.y1 - p.y0, 0.04, teal, (p.x0 + p.x1) / 2, (p.y0 + p.y1) / 2, BACK_Z, walls)
@@ -244,7 +244,6 @@ export function buildUgcStudio(mats: StudioMaterials, reel: VideoReelHandle): Ug
   const OLD_FRONT = 1.325;
   lay(-6.62, -3.2, OLD_FRONT, TALL_HALL.z1, concreteFloor);
   lay(-3.2, RIGHT_X, OLD_FRONT, HALL.z0 - 0.05, concreteFloor);
-  add(new THREE.BoxGeometry(2.6, 0.04, 0.9), plaster, -2.0, CEILING, 1.7, walls);
   box(2.5, 3.1, 0.06, plaster, -2.03, 1.6, HALL.z0 - 0.07, walls);
 
   // The wall it shares with the entry hall, with a doorway across from the shop's
@@ -594,7 +593,7 @@ export function buildUgcStudio(mats: StudioMaterials, reel: VideoReelHandle): Ug
   box(0.36, 0.006, plank * 0.8, white, 0, 0.03, plank * 0.55, board);
 
   // =========================================================
-  // GYM: mirrors, a treadmill and a dumbbell bigger than he is wide
+  // GYM: the giant wall mirror, a treadmill and a dumbbell bigger than he is wide
   // =========================================================
   const mirrorMat = new THREE.MeshBasicMaterial({ color: 0xe9f1f5 });
   const panes: Quad[] = [];
@@ -935,7 +934,7 @@ export function buildUgcStudio(mats: StudioMaterials, reel: VideoReelHandle): Ug
   disco.position.set(-3.35, 2.68, -0.95);
   group.add(disco);
   moving.push(disco);
-  add(new THREE.CylinderGeometry(0.006, 0.006, CEILING - 2.68 - 0.24, 6), mats.chrome, -3.35, (CEILING + 2.92) / 2, -0.95);
+  add(new THREE.CylinderGeometry(0.006, 0.006, 3.51 - 2.92, 6), mats.chrome, -3.35, (3.51 + 2.92) / 2, -0.95); // rod up to the glass floor
   const facetMap = printed(256, 128, (ctx) => {
     for (let y = 0; y < 16; y++)
       for (let x = 0; x < 32; x++) {
