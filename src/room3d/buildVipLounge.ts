@@ -6,17 +6,12 @@
 import * as THREE from 'three';
 import { Joiner, place, tint, type Tint } from '../squads/shapes';
 import { buildSmoothBottle } from './buildHandProps';
-import {
-  createEpoxyFloorBacking,
-  createEpoxyTigerFloor,
-  createEpoxyTigerWall,
-  createSolidTigerEpoxyFloor,
-} from './marble';
+import { createSolidTigerEpoxyFloor } from './marble';
 import { softBox } from './softBox';
 import { BODY, drawnSurface, HEADING, siteFonts } from './wallPictures';
 
 /**
- * Spatial envelope for the VIP Members Lounge in Biggs's 2F loft.
+ * Spatial envelope for the VIP Members Lounge on the rooftop deck.
  * - West (x0 = 2.24): clears staircase fishtank (x1 = 1.72) by 0.52m and faces it directly.
  * - East (x1 = 5.20): clears east wall fishtank rail (x0 = 5.28) by 0.08m.
  * - North (z0 = -1.42): clears loft bed (z1 = -1.65) and keeps x ∈ [1.80, 2.52] open to bed & Bio Wall.
@@ -24,14 +19,17 @@ import { BODY, drawnSurface, HEADING, siteFonts } from './wallPictures';
  * - Wall height (1.24m, top at y = 4.88): keeps bedroom camera sightline clean over the partition.
  */
 export const VIP_LOUNGE = {
-  x0: 2.24,
-  x1: 5.20,
-  z0: -1.42,
-  z1: 0.50,
-  floor: 3.6,
+  x0: 1.74,
+  x1: 4.70,
+  z0: -3.47,
+  z1: -1.55,
+  floor: 7.18,
   daisHeight: 0.04,
   wallHeight: 1.24,
 } as const;
+/** Geometry is built in the old loft-local frame, then offset onto the north end of the rooftop deck. */
+const LOCAL = { x0: 2.24, x1: 5.20, z0: -1.42, z1: 0.50, floor: 3.6, daisHeight: 0.04, wallHeight: 1.24 } as const;
+export const VIP_OFFSET = { x: VIP_LOUNGE.x0 - LOCAL.x0, y: VIP_LOUNGE.floor - LOCAL.floor, z: VIP_LOUNGE.z0 - LOCAL.z0 } as const;
 
 export interface VipLoungeMaterials {
   gold: THREE.Material;
@@ -56,10 +54,9 @@ export interface VipLoungeHandle {
 }
 
 /**
- * Builds the VIP Members Lounge for Biggs's 2F loft, matching the room's exact see-through teal
- * epoxy tiger-print floor (`createEpoxyTigerFloor` over `createEpoxyFloorBacking`) and matching
- * walls (`createEpoxyTigerWall`), appointed with an L-shaped tufted banquette facing the 360°
- * staircase fishtank, bottle-service table, velvet-rope entry accent, and twin gold halo pendants.
+ * Builds the red-and-gold VIP Members Lounge on the north end of the rooftop deck: red carpet
+ * dais + runner over the glass deck, L-shaped red tufted banquette, bottle-service table,
+ * velvet-rope entry. Biggs's room stays open — no couch blocking his walkway.
  */
 export function buildVipLounge(mats: VipLoungeMaterials): VipLoungeHandle {
   const group = new THREE.Group();
@@ -73,9 +70,6 @@ export function buildVipLounge(mats: VipLoungeMaterials): VipLoungeHandle {
   group.add(interactable);
 
   // Shared house epoxy materials (world-metre continuous pour & tiger print)
-  const epoxyBackingMat = createEpoxyFloorBacking(true);
-  const epoxyFloorMat = createEpoxyTigerFloor();
-  const epoxyWallMat = createEpoxyTigerWall();
   const solidTigerEpoxyMat = createSolidTigerEpoxyFloor();
 
   // Batched PBR vertex-color materials for mobile-light draw calls
@@ -125,7 +119,7 @@ export function buildVipLounge(mats: VipLoungeMaterials): VipLoungeHandle {
     depthWrite: false,
   });
   const ropeVelvetMat = new THREE.MeshStandardMaterial({
-    color: 0x0c545a,
+    color: 0xa31621,
     roughness: 0.84,
     metalness: 0.04,
   });
@@ -142,9 +136,9 @@ export function buildVipLounge(mats: VipLoungeMaterials): VipLoungeHandle {
 
   // Palette tints
   const ink = tint(0x161b21);
-  const deepTeal = tint(0x0b393e);
-  const jewelTeal = tint(0x125d64);
-  const aquaTeal = tint(0x1a838a);
+  const deepTeal = tint(0x7f1d1d); // deep VIP red
+  const jewelTeal = tint(0xb91c1c); // VIP red
+  const aquaTeal = tint(0xdc2626); // bright red accent
   const cream = tint(0xf3ede1);
   const warmCream = tint(0xe8decc);
   const brass = tint(0xdab35c);
@@ -182,7 +176,7 @@ export function buildVipLounge(mats: VipLoungeMaterials): VipLoungeHandle {
     return mesh;
   };
 
-  const { x0, x1, z0, z1, floor: U, daisHeight: D, wallHeight: H } = VIP_LOUNGE;
+  const { x0, x1, z0, z1, floor: U, daisHeight: D, wallHeight: H } = LOCAL;
   const Y = U + D; // 3.64m — walkable dais surface
   const wallTop = Y + H; // 4.88m — clears bedroom camera sightline
   const wide = x1 - x0; // 2.96m
@@ -194,7 +188,8 @@ export function buildVipLounge(mats: VipLoungeMaterials): VipLoungeHandle {
   // 1. MATCHING ROOM FLOOR PATTERN — RAISED 4CM EPOXY TIGER DAIS
   // =========================================================
   // Opaque offset epoxy pour backing slab (y = 3.602..3.634)
-  const daisBacking = new THREE.Mesh(new THREE.BoxGeometry(wide, 0.032, deep), epoxyBackingMat);
+  const carpetMat = new THREE.MeshStandardMaterial({ color: 0x991b1b, roughness: 0.96, metalness: 0.0 });
+  const daisBacking = new THREE.Mesh(new THREE.BoxGeometry(wide, 0.032, deep), carpetMat);
   daisBacking.position.set(midX, 3.618, midZ);
   daisBacking.receiveShadow = true;
   daisBacking.userData.navPassable = true;
@@ -202,13 +197,13 @@ export function buildVipLounge(mats: VipLoungeMaterials): VipLoungeHandle {
   group.add(daisBacking);
 
   // Single-face see-through epoxy tiger-print floor plane at y = 3.642 (exact house-metre match)
-  const daisTopSheet = new THREE.Mesh(new THREE.PlaneGeometry(wide, deep), epoxyFloorMat);
+  const daisTopSheet = new THREE.Mesh(new THREE.PlaneGeometry(wide, deep), new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.98 }));
   daisTopSheet.rotation.x = -Math.PI / 2;
   daisTopSheet.position.set(midX, 3.642, midZ);
   daisTopSheet.renderOrder = 2;
   daisTopSheet.receiveShadow = true;
   daisTopSheet.userData.navPassable = true;
-  daisTopSheet.name = 'VIP Dais Epoxy Tiger Floor';
+  daisTopSheet.name = 'VIP Red Carpet';
   group.add(daisTopSheet);
 
   // Brushed-gold step nosing skirt & sleek perimeter floor inlay frame (y = 3.643)
@@ -257,7 +252,7 @@ export function buildVipLounge(mats: VipLoungeMaterials): VipLoungeHandle {
   const glassH = H - 0.04; // 1.20m (3.64..4.84), cap brings total to 4.88m
   const glassMidY = Y + glassH / 2; // 4.24m
 
-  const northWall = new THREE.Mesh(new THREE.BoxGeometry(northW, glassH, 0.08), epoxyWallMat);
+  const northWall = new THREE.Mesh(new THREE.BoxGeometry(northW, glassH, 0.08), new THREE.MeshStandardMaterial({ color: 0x450a0a, roughness: 0.72, metalness: 0.08 }));
   northWall.position.set(northMidX, glassMidY, z0);
   northWall.renderOrder = 1;
   northWall.receiveShadow = true;
@@ -272,7 +267,7 @@ export function buildVipLounge(mats: VipLoungeMaterials): VipLoungeHandle {
   const eastD = eastZ1 - eastZ0; // 1.84m
   const eastMidZ = (eastZ0 + eastZ1) / 2; // -0.46m
 
-  const eastWall = new THREE.Mesh(new THREE.BoxGeometry(0.07, glassH, eastD), epoxyWallMat);
+  const eastWall = new THREE.Mesh(new THREE.BoxGeometry(0.07, glassH, eastD), new THREE.MeshStandardMaterial({ color: 0x450a0a, roughness: 0.72, metalness: 0.08 }));
   eastWall.position.set(eastX, glassMidY, eastMidZ);
   eastWall.renderOrder = 1;
   eastWall.receiveShadow = true;
@@ -326,9 +321,9 @@ export function buildVipLounge(mats: VipLoungeMaterials): VipLoungeHandle {
   const paintMarquee = () =>
     marqueeSurface.paint((ctx, w, h) => {
       const grad = ctx.createLinearGradient(0, 0, w, h);
-      grad.addColorStop(0, '#062024');
-      grad.addColorStop(0.5, '#0d4349');
-      grad.addColorStop(1, '#062024');
+      grad.addColorStop(0, '#1a0505');
+      grad.addColorStop(0.5, '#7f1d1d');
+      grad.addColorStop(1, '#1a0505');
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, w, h);
       // Double brushed-gold border
@@ -354,7 +349,7 @@ export function buildVipLounge(mats: VipLoungeMaterials): VipLoungeHandle {
       ctx.fillStyle = '#FAF0CF';
       ctx.font = `900 42px ${HEADING}`;
       ctx.fillText('WCLUB VIP', w / 2, 46);
-      ctx.fillStyle = '#79ECE3';
+      ctx.fillStyle = '#F2D27C';
       ctx.font = `700 21px ${BODY}`;
       ctx.fillText('MEMBERS LOUNGE · 717', w / 2, 92);
     });
@@ -413,9 +408,9 @@ export function buildVipLounge(mats: VipLoungeMaterials): VipLoungeHandle {
   const paintTotem = () =>
     totemSurface.paint((ctx, w, h) => {
       const grad = ctx.createLinearGradient(0, 0, 0, h);
-      grad.addColorStop(0, '#072429');
-      grad.addColorStop(0.5, '#0e474d');
-      grad.addColorStop(1, '#072429');
+      grad.addColorStop(0, '#1a0505');
+      grad.addColorStop(0.5, '#991b1b');
+      grad.addColorStop(1, '#1a0505');
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, w, h);
       ctx.strokeStyle = '#E0BA62';
@@ -438,7 +433,7 @@ export function buildVipLounge(mats: VipLoungeMaterials): VipLoungeHandle {
       // Gold divider line
       ctx.fillStyle = '#D8B15A';
       ctx.fillRect(24, 174, w - 48, 3);
-      ctx.fillStyle = '#79ECE3';
+      ctx.fillStyle = '#F2D27C';
       ctx.font = `900 40px ${HEADING}`;
       ctx.fillText('V', w / 2, 224);
       ctx.fillText('I', w / 2, 272);
@@ -738,7 +733,7 @@ export function buildVipLounge(mats: VipLoungeMaterials): VipLoungeHandle {
       ctx.fillStyle = '#FAF0CF';
       ctx.font = `900 38px ${HEADING}`;
       ctx.fillText('VIP 717', w / 2, 46);
-      ctx.fillStyle = '#79ECE3';
+      ctx.fillStyle = '#F2D27C';
       ctx.font = `700 22px ${BODY}`;
       ctx.fillText('RESERVED', w / 2, 92);
     });
@@ -819,7 +814,7 @@ export function buildVipLounge(mats: VipLoungeMaterials): VipLoungeHandle {
       ctx.fillStyle = '#FAF0CF';
       ctx.font = `900 58px ${HEADING}`;
       ctx.fillText('VIP', r, r + 4);
-      ctx.fillStyle = '#79ECE3';
+      ctx.fillStyle = '#F2D27C';
       ctx.font = `700 24px ${BODY}`;
       ctx.fillText('WCLUB · 717', r, r + 54);
     });
@@ -891,6 +886,23 @@ export function buildVipLounge(mats: VipLoungeMaterials): VipLoungeHandle {
     fixture.add(rod, canopy, hub, haloRing, diffuser);
     overhead.add(fixture);
   });
+
+  // Red carpet runner south from the VIP entrance across the glass deck (glass stays visible either side)
+  const runner = new THREE.Mesh(new THREE.PlaneGeometry(0.85, 1.7), new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.98 }));
+  runner.rotation.x = -Math.PI / 2;
+  runner.position.set(2.72, U + 0.013, z1 + 0.85);
+  runner.receiveShadow = true;
+  runner.userData.navPassable = true;
+  runner.name = 'VIP Red Carpet Runner';
+  group.add(runner);
+  piece((box) => {
+    box(0.035, 0.006, 1.7, 2.72 - 0.445, U + 0.014, z1 + 0.85, brass, 0);
+    box(0.035, 0.006, 1.7, 2.72 + 0.445, U + 0.014, z1 + 0.85, brass, 0);
+  }, { solid: false, mat: metal, cast: false });
+
+  // Move the whole lounge onto the rooftop deck (north end); pendants stay off (no ceiling up there)
+  group.position.set(VIP_OFFSET.x, VIP_OFFSET.y, VIP_OFFSET.z);
+  overhead.clear();
 
   // Repaint typography cleanly once site fonts finish loading
   void siteFonts().then(() => {

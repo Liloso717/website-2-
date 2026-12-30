@@ -101,7 +101,7 @@ const SOLID: Record<NavFloor, [number, number, number, number][]> = {
     [ROOF.seat.x - 1.5, ROOF.seat.x + 1.62, ROOF.seat.z - 0.36, ROOF.seat.z + 0.58], // sofa
     [ROOF.seat.x + 0.58, ROOF.seat.x + 1.62, ROOF.seat.z - 1.55, ROOF.seat.z + 0.1], // and its long end
     [ROOF.seat.x - 1.02, ROOF.seat.x - 0.08, ROOF.seat.z - 1.82, ROOF.seat.z - 0.88], // fire table
-    [ROOF.deck.x0 + 0.05, ROOF.deck.x0 + 0.65, ROOF.deck.z0 + 0.1, ROOF.deck.z0 + 0.7], // planters
+    [ROOF.deck.x1 - 0.7, ROOF.deck.x1 - 0.1, ROOF.deck.z0 + 0.1, ROOF.deck.z0 + 0.7], // planters (NE, clear of VIP)
     [ROOF.deck.x1 - 0.7, ROOF.deck.x1 - 0.1, ROOF.deck.z1 - 0.72, ROOF.deck.z1 - 0.1],
     [ROOF.deck.x0 + 0.06, ROOF.deck.x0 + 0.14, ROOF.deck.z1 - 0.16, ROOF.deck.z1 - 0.08], // light post
     // The hydration bar: counter, shelves and stools

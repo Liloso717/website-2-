@@ -120,7 +120,7 @@ export function buildRoofDeck(): RoofDeckHandle {
     glow.add(place(new THREE.ConeGeometry(0.035, tall, 7), tx + Math.cos(a) * 0.09, Y + 0.34 + tall / 2, tz + Math.sin(a) * 0.09), tint(i % 2 ? 0xffb347 : 0xff7a1a, 1.7));
   }
   // Plants in two corners, and string lights over it all
-  [[x0 + 0.4, z0 + 0.45], [x1 - 0.45, z1 - 0.45]].forEach(([x, z]) => {
+  [[x1 - 0.45, z0 + 0.45], [x1 - 0.45, z1 - 0.45]].forEach(([x, z]) => {
     box(solid, 0.46, 0.44, 0.46, x, Y + 0.22, z, ink, 0.02);
     [0.72, 1.05, 1.34].forEach((up, i) => green.add(place(leaves(rand, 0.34 - i * 0.06, 2, 80), x, Y + up, z), tint(0x44784d, 0.85 + i * 0.13)));
   });
