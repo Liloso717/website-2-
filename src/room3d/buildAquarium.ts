@@ -20,8 +20,8 @@ import { createEpoxyFloorBacking, createEpoxyTigerWall } from './marble';
  * under-stair water, west-wall arms + doorway lintels + overhead/under-floor
  * channels connecting straight into the museum wall aquarium, under-floor and
  * overhead wall-to-wall runs across Biggs's loft, north back-wall upper bridge
- * + ceiling tie, full east-wall expansion wrapping the untouched Live Calendar
- * and Tour Map, closet doorway frame, and south front-wall upper valance.
+ * + ceiling tie, east-wall runs north and south of the untouched Live Calendar
+ * and Tour Map (Mike: no tank around them), closet doorway frame, and south front-wall upper valance.
  *
  * Built in, frameless: clear teal glass, soft blue glow edge, teal epoxy swirl
  * pour lining (`createEpoxyFloorBacking(true)`) inside with NO tiger print
@@ -81,8 +81,8 @@ export function insideAquarium(z: number, y: number, margin = 0): boolean {
  * All carved-in rectangular runs extending the ONE staircase tank into a
  * complete 360° wall-to-wall perimeter (west wall + museum aquarium bridges,
  * overhead ceiling + under-floor runs wall-to-wall both sides, north back-wall
- * upper bridge + ceiling tie, full east wall wrapping the untouched Live
- * Calendar & Tour Map opening, closet doorway frame, and south front valance).
+ * upper bridge + ceiling tie, east wall runs stopping cleanly north and south of the
+ * Live Calendar & Tour Map (no tank around them), closet doorway frame, and south front valance).
  * Every doorway (LANDING_WAY, LANDING_DOORWAY, CLOSET) and the Live Calendar /
  * Tour Map opening stay 100% clear. Frameless clear teal glass, soft blue glow
  * edge, teal epoxy swirl pour lining, no gold, no steel, no tiger print inside.
@@ -102,18 +102,14 @@ export const TANK_RUNS: TankBox[] = [
   // Flat ceiling arm east across the room, out of the main tank's top
   { name: 'tank ceiling arm to the right wall', x0: 1.55, x1: 2.75, y0: 6.42, y1: 6.9, z0: 0.65, z1: 3.65 },
   // Overhead ceiling tank run expanded wall-to-wall BOTH sides (west wall to east wall)
-  { name: 'tank ceiling run wall to wall', x0: -0.8, x1: 5.62, y0: 6.42, y1: 6.9, z0: 2.8, z1: 4.2 },
+  { name: 'tank ceiling run, stops short of calendar wall', x0: -0.8, x1: 5.24, y0: 6.42, y1: 6.9, z0: 2.8, z1: 4.2 },
   // North back wall upper tank bridge (clears BACK_WINDOWS.landing top 6.3 and bioWall top 6.475)
   { name: 'tank north back wall upper bridge', x0: -0.8, x1: 5.62, y0: 6.5, y1: 6.9, z0: -3.63, z1: -3.28 },
   // Short ceiling tie joining the main staircase tank directly north to the back wall bridge
   { name: 'tank ceiling tie north to back wall', x0: 0.63, x1: 1.72, y0: 6.48, y1: 6.9, z0: -3.35, z1: -0.9 },
-  // Frame carved round the Live Calendar + tour map: opening z 2.02..5.30,
-  // y 3.86..5.98 holds their backing (z 2.03..5.29, y 3.89..5.91) exactly
-  // as placed — the tank wraps them, never covers or moves them
-  { name: 'tank frame over the live calendar and tour map', x0: 5.28, x1: 5.62, y0: 5.98, y1: 6.9, z0: 1.7, z1: 5.62 },
-  { name: 'tank frame under the live calendar and tour map', x0: 5.28, x1: 5.62, y0: 3.3, y1: 3.86, z0: 1.7, z1: 5.62 },
-  { name: 'tank frame beside the live calendar', x0: 5.28, x1: 5.62, y0: 3.3, y1: 6.2, z0: 1.7, z1: 2.02 },
-  { name: 'tank frame beside the tour map', x0: 5.28, x1: 5.62, y0: 3.3, y1: 6.2, z0: 5.3, z1: 5.62 },
+  // NO tank around the Live Calendar + tour map (Mike): east runs stop
+  // cleanly north (z<=1.75) and south (z>=5.62) of their wall; clean
+  // see-through tiger epoxy wall panel behind them is in buildArchitecture.
   // East wall expansion wall-to-wall (back to front, x 5.28..5.62)
   { name: 'tank east wall upper run north of calendar', x0: 5.28, x1: 5.62, y0: 5.98, y1: 6.9, z0: -3.63, z1: 1.75 },
   { name: 'tank east wall lower run north of calendar', x0: 5.28, x1: 5.62, y0: 3.3, y1: 3.86, z0: -3.28, z1: 1.75 },
@@ -122,9 +118,9 @@ export const TANK_RUNS: TankBox[] = [
   { name: 'tank east wall middle panel Biggs room', x0: 5.28, x1: 5.62, y0: 3.86, y1: 5.98, z0: -3.28, z1: 1.7 },
   { name: 'tank east wall south panel over closet', x0: 5.28, x1: 5.62, y0: 3.3, y1: 6.02, z0: 5.62, z1: 7.66 },
   { name: 'tank north-east corner riser', x0: 5.28, x1: 5.62, y0: 3.62, y1: 6.62, z0: -3.63, z1: -3.28 },
-  { name: 'tank east wall upper run south over closet', x0: 5.28, x1: 5.62, y0: 6.02, y1: 6.56, z0: 5.56, z1: 7.66 },
+  { name: 'tank east wall upper run south over closet', x0: 5.28, x1: 5.62, y0: 6.02, y1: 6.56, z0: 5.62, z1: 7.66 },
   // On over the closet wall to the doorway carved frame
-  { name: 'tank ceiling over the closet wall', x0: 3.12, x1: 5.62, y0: 6.02, y1: 6.5, z0: 5.0, z1: 5.32 },
+  { name: 'tank ceiling over the closet wall', x0: 3.12, x1: 5.24, y0: 6.02, y1: 6.5, z0: 5.0, z1: 5.32 },
   { name: 'tank frame over the closet doorway', x0: 3.12, x1: 3.48, y0: 5.85, y1: 6.5, z0: 5.0, z1: 7.7 },
   { name: 'tank frame beside the closet doorway, near side', x0: 3.12, x1: 3.48, y0: 3.58, y1: 6.1, z0: 5.42, z1: 5.7 },
   { name: 'tank frame beside the closet doorway, far side', x0: 3.12, x1: 3.48, y0: 3.58, y1: 6.1, z0: 7.42, z1: 7.7 },
@@ -132,7 +128,7 @@ export const TANK_RUNS: TankBox[] = [
   { name: 'tank south front wall upper valance', x0: -0.8, x1: 5.62, y0: 6.05, y1: 6.56, z0: 7.34, z1: 7.66 },
   // Under-floor tank run expanded wall-to-wall BOTH sides underfoot through the see-through epoxy floor
   { name: 'tank under the floor at the stair foot', x0: 0.7, x1: 1.72, y0: 3.16, y1: 3.9, z0: 3.0, z1: 3.9 },
-  { name: 'tank in the floor wall to wall', x0: -0.8, x1: 5.62, y0: 3.16, y1: 3.55, z0: 2.6, z1: 4.4 },
+  { name: 'tank in the floor, stops short of calendar wall', x0: -0.8, x1: 5.24, y0: 3.16, y1: 3.55, z0: 2.6, z1: 4.4 },
   // Left / west wall of the staircase expanded wall-to-wall (back to front):
   // x0 = -0.78 on north arm stays clear of museum video screens at x = -0.85;
   // LANDING_WAY (z < -2.50) stays open below y = 5.76; LANDING_DOORWAY (z 3.1..5.0) stays open below y = 5.90
@@ -535,7 +531,7 @@ export function buildAquarium(): THREE.Group {
   // tiger inside, no gold, no steel). Water volume per run, single-face
   // glass sheets on the room faces (never a transparent box), polished
   // edges and the soft blue glow line round each run. All doorways and
-  // the calendar/tour map opening stay completely clear.
+  // the calendar/tour map wall stays completely tank-free.
   const glowMatRun = new THREE.MeshBasicMaterial({ color: 0x7fd4f2, transparent: true, opacity: 0.8 });
   const sheet = (w: number, h: number, x: number, y: number, z: number, rotY: number, rotX = 0) => {
     const pane = new THREE.Mesh(new THREE.PlaneGeometry(w, h), glassMat);
@@ -918,8 +914,9 @@ export function buildAquarium(): THREE.Group {
   const fishTints = [0xffd23c, 0x2a6fe8, 0xff7a1a, 0x9b4de8, 0x2fd4c4, 0xff6fa5, 0xf2f2f2, 0x3ce86a];
   // Unified 360° waypoint circuit in topological swim order across EVERY run:
   // main staircase volume -> north ceiling tie -> north back wall -> NE riser
-  // -> east wall north & calendar/map frame & lower east baseboard -> east wall
-  // south over closet -> south front valance & closet doorway frame -> west wall
+  // -> east wall north runs (stopping before calendar/map wall, no tank round
+  // them) -> back north -> ceiling/west/south valance -> east wall south of
+  // tour map -> closet doorway frame -> west wall
   // south panel -> museum overhead ceiling channel -> museum wall aquarium ->
   // museum under-glass-floor channel -> under-floor wall-to-wall run -> stair
   // foot & overhead ceiling wall-to-wall run -> landing doorway lintel ->
@@ -934,63 +931,67 @@ export function buildAquarium(): THREE.Group {
     [4.4, 5.52, 6.58, 6.82, -3.55, -3.36], // 3: north back wall upper bridge, NE corner
     [5.36, 5.54, 5.3, 6.45, -3.55, -3.36], // 4: NE corner riser, upper
     [5.36, 5.54, 3.85, 5.1, -3.55, -3.36], // 5: NE corner riser, lower
-    [5.36, 5.54, 6.08, 6.52, -3.55, -3.36], // 6: back up NE corner riser
-    [5.36, 5.54, 6.08, 6.52, -2.4, -0.3], // 7: east wall upper run north of calendar
-    [5.36, 5.54, 6.08, 6.52, 0.2, 1.65], // 8: east wall upper run approaching calendar
-    [5.36, 5.54, 6.08, 6.52, 1.8, 2.6], // 9: frame over calendar/map, north end
-    [5.36, 5.54, 4.15, 5.65, 1.78, 1.94], // 10: down frame beside live calendar
-    [5.36, 5.54, 3.42, 3.76, 1.8, 2.3], // 11: frame under calendar/map, north end
-    [5.36, 5.54, 3.42, 3.76, -1.4, 0.85], // 12: east wall lower baseboard north of calendar
-    [5.36, 5.54, 3.42, 3.76, 2.2, 4.2], // 13: frame under calendar/map, mid
-    [5.36, 5.54, 3.42, 3.76, 4.55, 5.5], // 14: frame under calendar/map, south end
-    [5.36, 5.54, 4.2, 5.75, 5.38, 5.54], // 15: up frame beside tour map
-    [5.36, 5.54, 6.08, 6.52, 4.75, 5.54], // 16: frame over calendar/map, south end
-    [5.36, 5.54, 6.12, 6.46, 5.75, 7.2], // 17: east wall upper run south over closet
-    [5.36, 5.54, 6.14, 6.46, 7.42, 7.58], // 18: SE corner into south front valance
+    [5.36, 5.54, 3.42, 3.76, -1.4, 0.85], // 6: east wall lower baseboard north of calendar
+    [5.36, 5.54, 4.2, 5.75, 0.2, 1.55], // 7: east wall middle panel, north of calendar
+    [5.36, 5.54, 6.08, 6.52, 0.2, 1.6], // 8: east wall upper run, stops before calendar wall
+    [5.36, 5.54, 6.08, 6.52, -2.4, -0.3], // 9: back north along east upper run (no tank round calendar)
+    [5.36, 5.54, 5.3, 6.45, -3.55, -3.36], // 10: back up NE corner riser
+    [1.4, 3.6, 6.58, 6.82, -3.55, -3.36], // 11: north back wall bridge back west
+    [0.78, 1.57, 6.56, 6.82, -3.2, -1.05], // 12: ceiling tie south back into main tank
+    [1.75, 2.55, 6.52, 6.8, 1.0, 3.3], // 13: ceiling arm east
+    [2.6, 5.1, 6.52, 6.8, 3.0, 4.0], // 14: overhead ceiling run, east half (stops short of calendar wall)
+    [-0.65, 1.6, 6.52, 6.8, 3.0, 4.0], // 15: overhead ceiling run, west half
+    [-0.72, -0.64, 6.0, 6.52, 3.2, 4.85], // 16: lintel over LANDING_DOORWAY
+    [-0.72, -0.64, 5.4, 6.35, 5.4, 7.2], // 17: west wall south panel, upper
+    [0.5, 3.0, 6.14, 6.46, 7.42, 7.58], // 18: south front valance, west-mid
     [3.55, 5.1, 6.14, 6.46, 7.42, 7.58], // 19: south front valance, east-mid
-    [3.2, 3.4, 4.0, 5.45, 7.5, 7.62], // 20: closet doorway frame, far side
-    [3.2, 3.4, 5.96, 6.4, 5.85, 7.2], // 21: closet doorway frame, top beam
-    [3.2, 3.4, 4.0, 5.45, 5.5, 5.62], // 22: closet doorway frame, near side
-    [3.4, 4.95, 6.12, 6.42, 5.08, 5.24], // 23: ceiling over closet wall
-    [3.2, 3.4, 5.96, 6.4, 5.3, 7.35], // 24: back along closet doorway top
-    [0.5, 3.0, 6.14, 6.46, 7.42, 7.58], // 25: south front valance, west-mid
-    [-0.72, -0.64, 6.14, 6.46, 7.42, 7.58], // 26: SW corner into west wall south panel
-    [-0.72, -0.64, 4.1, 5.95, 5.4, 7.2], // 27: west wall south panel
-    [-0.72, -0.64, 6.3, 6.5, 5.08, 5.57], // 28: west wall south panel -> museum ceiling channel
-    [-2.1, -0.85, 6.3, 6.5, 4.95, 5.55], // 29: museum overhead ceiling channel, east half
-    [-3.56, -2.3, 6.3, 6.5, 4.95, 5.55], // 30: museum overhead ceiling channel, west half
-    [-3.58, -3.4, 5.55, 6.3, 4.85, 5.72], // 31: museum wall aquarium, upper
-    [-3.58, -3.4, 4.45, 5.45, 5.1, 5.75], // 32: museum wall aquarium, mid
-    [-3.58, -3.4, 3.85, 4.55, 4.92, 5.58], // 33: museum wall aquarium, lower
-    [-3.56, -2.3, 3.24, 3.44, 4.95, 5.55], // 34: museum under-glass-floor channel, west half
-    [-2.1, -0.82, 3.24, 3.44, 4.95, 5.55], // 35: museum under-glass-floor channel, east half
-    [-0.72, -0.64, 3.24, 3.44, 4.4, 4.85], // 36: under-floor tie beneath landing doorway
-    [-0.65, 0.8, 3.24, 3.46, 2.85, 4.15], // 37: under-floor wall-to-wall run, west end
-    [1.6, 3.6, 3.24, 3.46, 2.85, 4.15], // 38: under-floor wall-to-wall run, mid loft
-    [4.1, 5.45, 3.24, 3.46, 2.85, 4.15], // 39: under-floor wall-to-wall run, east end
-    [1.0, 2.6, 3.24, 3.46, 3.05, 3.85], // 40: under-floor run back to stair foot
-    [0.78, 1.57, 3.85, 4.75, 2.55, 3.75], // 41: main staircase low segment at foot
-    [0.38, 0.74, 5.4, 6.45, 3.63, 3.9], // 42: riser at stair foot
-    [2.6, 5.2, 6.52, 6.8, 3.0, 4.0], // 43: overhead ceiling run wall-to-wall, east half
-    [1.75, 2.55, 6.52, 6.8, 1.0, 3.3], // 44: ceiling arm east
-    [-0.65, 1.6, 6.52, 6.8, 3.0, 4.0], // 45: overhead ceiling run wall-to-wall, west half
-    [-0.72, -0.64, 6.0, 6.52, 3.2, 4.85], // 46: lintel over LANDING_DOORWAY
-    [-0.55, 0.55, 5.82, 6.0, 3.08, 3.62], // 47: sloped stair ceiling, foot flat
-    [-0.55, 0.55, 6.46, 6.58, 2.62, 2.68], // 48: sloped stair ceiling, mid climb
-    [-0.55, 0.55, 7.14, 7.24, 2.05, 2.11], // 49: capped stair ceiling slab
-    [-0.72, -0.64, 5.2, 6.35, 2.0, 2.45], // 50: left stair tank wall, upper-mid
-    [-0.72, -0.64, 3.95, 5.2, 2.55, 2.92], // 51: left stair tank wall, low
-    [-0.45, 0.45, 3.8, 4.55, 2.15, 2.65], // 52: under the stairs, lower-mid
-    [-0.45, 0.45, 5.4, 6.45, 1.05, 1.5], // 53: under the stairs, head end
-    [-0.7, -0.64, 4.1, 6.2, -0.4, 0.85], // 54: west wall north arm, south half
-    [-0.7, -0.64, 4.1, 6.2, -2.35, -0.7], // 55: west wall north arm, north half
-    [-0.72, -0.64, 5.88, 6.52, -3.5, -2.6], // 56: lintel over LANDING_WAY
-    [-0.65, 1.25, 6.58, 6.82, -3.55, -3.36], // 57: north back wall upper bridge, west half
-    [0.78, 1.57, 6.56, 6.82, -3.2, -1.05], // 58: ceiling tie south back into main tank
-    [0.78, 1.57, 4.65, 6.0, 1.2, 2.4], // 59: main staircase diagonal segment
-    [0.64, 0.74, 5.3, 6.35, 1.95, 2.35], // 60: right stair tank wall, upper-mid
-    [0.64, 0.74, 3.95, 5.2, 2.55, 2.92], // 61: right stair tank wall, low
-    [0.78, 1.57, 4.65, 6.0, 1.2, 2.4], // 62: diagonal climb back to top
+    [5.36, 5.54, 6.14, 6.46, 7.42, 7.58], // 20: SE corner into east wall south runs
+    [5.36, 5.54, 6.12, 6.46, 5.75, 7.2], // 21: east wall upper run south of tour map
+    [5.36, 5.54, 3.85, 5.75, 5.85, 7.4], // 22: east wall south panel over closet, down
+    [5.36, 5.54, 6.12, 6.46, 5.75, 7.2], // 23: back up east wall south panel
+    [3.55, 5.1, 6.14, 6.46, 7.42, 7.58], // 24: south front valance back west
+    [3.2, 3.4, 4.0, 5.45, 7.5, 7.62], // 25: closet doorway frame, far side
+    [3.2, 3.4, 5.96, 6.4, 5.85, 7.2], // 26: closet doorway frame, top beam
+    [3.2, 3.4, 4.0, 5.45, 5.5, 5.62], // 27: closet doorway frame, near side
+    [3.4, 4.95, 6.12, 6.42, 5.08, 5.24], // 28: ceiling over closet wall (stops short of calendar wall)
+    [3.2, 3.4, 5.96, 6.4, 5.3, 7.35], // 29: back along closet doorway top
+    [0.5, 3.0, 6.14, 6.46, 7.42, 7.58], // 30: south front valance back west
+    [-0.72, -0.64, 6.14, 6.46, 7.42, 7.58], // 31: SW corner into west wall south panel
+    [-0.72, -0.64, 4.1, 5.95, 5.4, 7.2], // 32: west wall south panel
+    [-0.72, -0.64, 6.3, 6.5, 5.08, 5.57], // 33: west wall south panel -> museum ceiling channel
+    [-2.1, -0.85, 6.3, 6.5, 4.95, 5.55], // 34: museum overhead ceiling channel, east half
+    [-3.56, -2.3, 6.3, 6.5, 4.95, 5.55], // 35: museum overhead ceiling channel, west half
+    [-3.58, -3.4, 5.55, 6.3, 4.85, 5.72], // 36: museum wall aquarium, upper
+    [-3.58, -3.4, 4.45, 5.45, 5.1, 5.75], // 37: museum wall aquarium, mid
+    [-3.58, -3.4, 3.85, 4.55, 4.92, 5.58], // 38: museum wall aquarium, lower
+    [-3.56, -2.3, 3.24, 3.44, 4.95, 5.55], // 39: museum under-glass-floor channel, west half
+    [-2.1, -0.82, 3.24, 3.44, 4.95, 5.55], // 40: museum under-glass-floor channel, east half
+    [-0.72, -0.64, 3.24, 3.44, 4.4, 4.85], // 41: under-floor tie beneath landing doorway
+    [-0.65, 0.8, 3.24, 3.46, 2.85, 4.15], // 42: under-floor run, west end
+    [1.6, 3.6, 3.24, 3.46, 2.85, 4.15], // 43: under-floor run, mid loft
+    [4.1, 5.1, 3.24, 3.46, 2.85, 4.15], // 44: under-floor run, east end (stops short of calendar wall)
+    [1.0, 2.6, 3.24, 3.46, 3.05, 3.85], // 45: under-floor run back to stair foot
+    [0.78, 1.57, 3.85, 4.75, 2.55, 3.75], // 46: main staircase low segment at foot
+    [0.38, 0.74, 5.4, 6.45, 3.63, 3.9], // 47: riser at stair foot
+    [1.75, 2.55, 6.52, 6.8, 1.0, 3.3], // 48: ceiling arm east
+    [-0.65, 1.6, 6.52, 6.8, 3.0, 4.0], // 49: overhead ceiling run, west half
+    [-0.72, -0.64, 6.0, 6.52, 3.2, 4.85], // 50: lintel over LANDING_DOORWAY
+    [-0.55, 0.55, 5.82, 6.0, 3.08, 3.62], // 51: sloped stair ceiling, foot flat
+    [-0.55, 0.55, 6.46, 6.58, 2.62, 2.68], // 52: sloped stair ceiling, mid climb
+    [-0.55, 0.55, 7.14, 7.24, 2.05, 2.11], // 53: capped stair ceiling slab
+    [-0.72, -0.64, 5.2, 6.35, 2.0, 2.45], // 54: left stair tank wall, upper-mid
+    [-0.72, -0.64, 3.95, 5.2, 2.55, 2.92], // 55: left stair tank wall, low
+    [-0.45, 0.45, 3.8, 4.55, 2.15, 2.65], // 56: under the stairs, lower-mid
+    [-0.45, 0.45, 5.4, 6.45, 1.05, 1.5], // 57: under the stairs, head end
+    [-0.7, -0.64, 4.1, 6.2, -0.4, 0.85], // 58: west wall north arm, south half
+    [-0.7, -0.64, 4.1, 6.2, -2.35, -0.7], // 59: west wall north arm, north half
+    [-0.72, -0.64, 5.88, 6.52, -3.5, -2.6], // 60: lintel over LANDING_WAY
+    [-0.65, 1.25, 6.58, 6.82, -3.55, -3.36], // 61: north back wall upper bridge, west half
+    [0.78, 1.57, 6.56, 6.82, -3.2, -1.05], // 62: ceiling tie south back into main tank
+    [0.78, 1.57, 4.65, 6.0, 1.2, 2.4], // 63: main staircase diagonal segment
+    [0.64, 0.74, 5.3, 6.35, 1.95, 2.35], // 64: right stair tank wall, upper-mid
+    [0.64, 0.74, 3.95, 5.2, 2.55, 2.92], // 65: right stair tank wall, low
+    [0.78, 1.57, 4.65, 6.0, 1.2, 2.4], // 66: diagonal climb back to top
   ];
   const waypoint = (zone: number) => {
     const [zx0, zx1, zy0, zy1, zz0, zz1] = ZONES[zone % ZONES.length];
