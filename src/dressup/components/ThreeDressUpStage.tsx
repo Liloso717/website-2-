@@ -832,7 +832,7 @@ export const ThreeDressUpStage: React.FC<ThreeDressUpStageProps> = ({
       isSoftwareGl
         ? 1
         : isMobile
-        ? Math.min(window.devicePixelRatio || 1, 1.0)
+        ? Math.min(window.devicePixelRatio || 1, 1.25)
         : Math.min(window.devicePixelRatio || 1, 1.5)
     );
     renderer.outputColorSpace = THREE.SRGBColorSpace;

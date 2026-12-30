@@ -96,6 +96,7 @@ import {
   type PersistedStorefrontBagItem,
 } from '../dressup/utils/storefrontBag';
 import { lazyWithRetry } from '../utils/lazyWithRetry';
+import { detectWeakGpu } from '../dressup/utils/mobilePerf';
 import type { CareerTab } from '../dressup/components/career/CareerSheet';
 import { houseFit, type JobFit } from '../dressup/career/jobFits';
 import { wearableShopMerch } from '../dressup/data/shopMerch';
@@ -857,6 +858,9 @@ export function BiggsRoom3DModal({
   const [webglUnavailable, setWebglUnavailable] = useState(false);
   const [sceneReady, setSceneReady] = useState(false);
   const [webglRetrySeq, setWebglRetrySeq] = useState(0);
+  const weakGpu = useMemo(() => detectWeakGpu(), []);
+  const [sceneStarted, setSceneStarted] = useState(() => !detectWeakGpu());
+  const contextLossCountRef = useRef(0);
   const [showHint, setShowHint] = useState(true);
 
   // Contextual single-piece clothing interaction & on-demand Bag drawer state
@@ -1293,6 +1297,7 @@ export function BiggsRoom3DModal({
 
   // Initialize Three.js Orthographic Villa Scene
   useEffect(() => {
+    if (!sceneStarted) return;
     const container = mountRef.current;
     if (!container) return;
 
@@ -1625,6 +1630,7 @@ export function BiggsRoom3DModal({
         if (at) el.style.transform = `translate3d(${at.x.toFixed(1)}px, ${at.y.toFixed(1)}px, 0) scale(${(at.width / IPOD_GLASS.w).toFixed(4)})`;
       },
       onContextLostChange: (lost: boolean) => {
+        if (lost) contextLossCountRef.current += 1;
         if (controllerRef.current === ctrl) setWebglUnavailable(lost);
       },
       onShopTvScreenUpdate: (projection: ShopTvScreenProjection) => {
@@ -1696,17 +1702,21 @@ export function BiggsRoom3DModal({
       if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
     };
     };
+    let startTimer = 0;
     const startRaf = window.requestAnimationFrame(() => {
-      innerCleanup = initScene();
-      setSceneReady(true);
+      startTimer = window.setTimeout(() => {
+        innerCleanup = initScene();
+        setSceneReady(true);
+      }, weakGpu ? 120 : 30);
     });
     return () => {
       window.cancelAnimationFrame(startRaf);
+      window.clearTimeout(startTimer);
       innerCleanup?.();
     };
     // Mount once (or on explicit retry); subsequent updates flow via controller methods below
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [webglRetrySeq]);
+  }, [webglRetrySeq, sceneStarted]);
 
   // Populate 3D Glass Jewelry-Case Locker bays whenever live Shopify jersey catalog updates
   useEffect(() => {
@@ -2324,7 +2334,7 @@ export function BiggsRoom3DModal({
         aria-label="Interactive 3D Biggs Architectural Villa"
       />
 
-      {!sceneReady && !webglUnavailable && (
+      {sceneStarted && !sceneReady && !webglUnavailable && (
         <div
           role="status"
           aria-label="Loading Biggs's 3D house"
@@ -2336,21 +2346,30 @@ export function BiggsRoom3DModal({
         </div>
       )}
 
+      {!sceneStarted && (
+        <div className="fixed inset-0 z-30 flex items-center justify-center bg-slate-950/92 px-6 text-center text-white">
+          <div className="max-w-sm rounded-2xl border border-white/15 bg-slate-900 p-6 shadow-2xl space-y-3">
+            <h2 className="text-base font-extrabold tracking-tight">Biggs&apos;s 3D House — Light Mode</h2>
+            <p className="text-xs text-white/70 leading-relaxed">This computer&apos;s graphics are older, so the house won&apos;t auto-start and freeze the page. Tap below when ready — it loads in light mode.</p>
+            <button type="button" onClick={() => setSceneStarted(true)} className="min-h-[44px] px-5 py-2 rounded-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-extrabold cursor-pointer">Start 3D House</button>
+          </div>
+        </div>
+      )}
       {webglUnavailable && (
         <div className="fixed inset-0 z-30 flex items-center justify-center bg-slate-950/92 px-6 text-center text-white">
           <div className="max-w-sm rounded-2xl border border-white/15 bg-slate-900 p-6 shadow-2xl space-y-3">
             <h2 className="text-base font-extrabold tracking-tight">3D Graphics Paused</h2>
             <p className="text-xs text-white/70 leading-relaxed">
-              Your browser temporarily paused WebGL graphics for this tab. Retry below or refresh to restore Biggs&apos;s 3D House.
+              {contextLossCountRef.current >= 2 ? 'Graphics paused twice on this computer. Refresh the page, or close other tabs and try again — retrying in a loop can freeze it.' : 'Your browser temporarily paused WebGL graphics for this tab. Retry below or refresh to restore Biggs\'s 3D House.'}
             </p>
             <div className="flex items-center justify-center gap-2 pt-1">
-              <button
+              {contextLossCountRef.current < 2 && (<button
                 type="button"
                 onClick={() => setWebglRetrySeq((n) => n + 1)}
                 className="min-h-[44px] px-4 py-2 rounded-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-extrabold cursor-pointer transition-colors"
               >
                 Retry 3D View
-              </button>
+              </button>)}
               <button
                 type="button"
                 onClick={() => window.location.reload()}

@@ -577,7 +577,7 @@ export function buildMuseum(mats: MuseumMaterials, covers: VideoCoversHandle, re
       const mobile = isMobileOrLowMemDevice();
       const loader = mobile ? null : new THREE.TextureLoader();
       const queue = hanging.slice();
-      const maxConcurrent = mobile ? 1 : 4;
+      const maxConcurrent = mobile ? 2 : 4;
       let active = 0;
 
       const pump = () => {
@@ -592,7 +592,7 @@ export function buildMuseum(mats: MuseumMaterials, covers: VideoCoversHandle, re
           const finish = () => {
             active -= 1;
             if (queue.length > 0) {
-              if (mobile) window.setTimeout(pump, 40);
+              if (mobile) window.setTimeout(pump, 35);
               else pump();
             }
           };
@@ -605,7 +605,7 @@ export function buildMuseum(mats: MuseumMaterials, covers: VideoCoversHandle, re
                 finish();
                 return;
               }
-              const maxDim = 384;
+              const maxDim = 4096; // full-res artwork (Mike: no graphics downgrades); DataTexture still frees the canvas
               const nw = img.naturalWidth || img.width || 1;
               const nh = img.naturalHeight || img.height || 1;
               const scale = Math.min(1, maxDim / Math.max(nw, nh));

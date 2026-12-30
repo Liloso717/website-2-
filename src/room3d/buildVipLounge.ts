@@ -4,7 +4,6 @@
  */
 
 import * as THREE from 'three';
-import { isMobileOrLowMemDevice } from '../dressup/utils/mobilePerf';
 import { Joiner, place, tint, type Tint } from '../squads/shapes';
 import { buildSmoothBottle } from './buildHandProps';
 import { createSolidTigerEpoxyFloor } from './marble';
@@ -100,14 +99,13 @@ export function buildVipLounge(mats: VipLoungeMaterials): VipLoungeHandle {
   glowMaterials.push(vipLedMat, vipAmberGlowMat, vipPendantGlowMat);
 
   // Crystal glass & velvet rope accents
-  const mobile = isMobileOrLowMemDevice();
   const crystalMat = new THREE.MeshPhysicalMaterial({
     color: 0xf4fbfc,
     roughness: 0.07,
     metalness: 0.06,
     transparent: true,
     opacity: 0.42,
-    clearcoat: mobile ? 0 : 1.0,
+    clearcoat: 1.0,
     clearcoatRoughness: 0.06,
     depthWrite: false,
   });
@@ -117,7 +115,7 @@ export function buildVipLounge(mats: VipLoungeMaterials): VipLoungeHandle {
     metalness: 0.02,
     transparent: true,
     opacity: 0.72,
-    clearcoat: mobile ? 0 : 1.0,
+    clearcoat: 1.0,
     depthWrite: false,
   });
   const ropeVelvetMat = new THREE.MeshStandardMaterial({
@@ -131,7 +129,7 @@ export function buildVipLounge(mats: VipLoungeMaterials): VipLoungeHandle {
       color: 0xf3efe6,
       roughness: 0.1,
       metalness: 0.02,
-      clearcoat: mobile ? 0 : 1.0,
+      clearcoat: 1.0,
       clearcoatRoughness: 0.08,
       envMapIntensity: 1.15,
     });

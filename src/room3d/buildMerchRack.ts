@@ -219,8 +219,7 @@ function priceText(p: ShopProduct): string {
 
 export function buildMerchRack(options: RackOptions = SHOP_RACK): MerchRackHandle {
   const isMobile = isMobileOrLowMemDevice();
-  const { half: HALF_WIDTH, bare } = options;
-  const px = isMobile ? Math.min(options.px, 256) : options.px;
+  const { half: HALF_WIDTH, bare, px } = options;
   const SPOTS = options.tops + options.bottoms;
   const group = new THREE.Group();
   const textures: THREE.Texture[] = [];
@@ -249,7 +248,7 @@ export function buildMerchRack(options: RackOptions = SHOP_RACK): MerchRackHandl
       t = new THREE.CanvasTexture(c);
     }
     t.colorSpace = THREE.SRGBColorSpace;
-    t.anisotropy = isMobile ? 2 : 4;
+    t.anisotropy = 4;
     t.needsUpdate = true;
     textures.push(t);
     return t;
@@ -456,10 +455,9 @@ export function buildMerchRack(options: RackOptions = SHOP_RACK): MerchRackHandl
     spot.hanger.userData.merchLabel = `${product.title}, ${priceText(product)}`;
     spot.hanger.userData.merchItemId = product.itemId;
     spot.hanger.userData.merchSlotIndex = index;
-    const imgWidth = isMobile ? 360 : 720;
     const cut = await getMerchCutout(
       product.itemId,
-      `/api/shop/image/${encodeURIComponent(product.itemId)}?index=0&w=${imgWidth}`
+      `/api/shop/image/${encodeURIComponent(product.itemId)}?index=0&w=720`
     );
     const art = cut ? await loadArtwork(cut, px) : null;
     if (disposed || !art) {

@@ -241,7 +241,7 @@ export default defineConfig(() => {
       ],
     },
     build: {
-      target: 'es2020',
+      target: ['es2019', 'safari14', 'chrome87', 'firefox78'],
       cssTarget: ['safari14', 'chrome87', 'firefox78'],
       cssMinify: 'lightningcss' as const,
       modulePreload: { polyfill: false },

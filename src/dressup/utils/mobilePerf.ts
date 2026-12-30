@@ -115,6 +115,25 @@ export function safeAddMediaQueryListener(
 }
 
 let cachedSoftwareWebGL: boolean | null = null;
+let cachedWeakGpu: boolean | null = null;
+
+/** Old/weak GPUs (2012-era iMacs etc.) that freeze on the full house. Phones unaffected. */
+export function detectWeakGpu(): boolean {
+  if (cachedWeakGpu !== null) return cachedWeakGpu;
+  if (typeof window === 'undefined' || typeof document === 'undefined') { cachedWeakGpu=false; return false; }
+  try {
+    if (/iPhone|iPad|iPod|Android/i.test(navigator.userAgent||'')) { cachedWeakGpu=false; return false; }
+    const probe=document.createElement('canvas'); probe.width=1; probe.height=1;
+    const gl=(probe.getContext('webgl2')||probe.getContext('webgl')) as WebGLRenderingContext|null;
+    if(!gl){cachedWeakGpu=true;return true;}
+    const ext=gl.getExtension('WEBGL_debug_renderer_info');
+    const gpu=String(gl.getParameter(ext?ext.UNMASKED_RENDERER_WEBGL:gl.RENDERER)||'');
+    const maxTex=Number(gl.getParameter(gl.MAX_TEXTURE_SIZE)||0);
+    probe.width=0; probe.height=0;
+    cachedWeakGpu=/SwiftShader|llvmpipe|softpipe|Software|Basic Render|Intel.*HD Graphics (3000|4000|5000|5100|5200|5300|5500|6000|6100|6200|6300)|Intel.*Iris.*(5100|6100)|GeForce (GT|GTX) (6[0-9]0M?|7[0-4]0M?)|Radeon HD (5|6)[0-9]{3}|Radeon R5/i.test(gpu) || (maxTex>0 && maxTex<=8192);
+    return cachedWeakGpu;
+  } catch { cachedWeakGpu=true; return true; }
+}
 
 /**
  * Detects software WebGL renderers (SwiftShader, llvmpipe, WARP) once per page

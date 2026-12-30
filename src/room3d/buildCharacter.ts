@@ -10,7 +10,6 @@ import { buildHandProps, GRIP_TO_CAP, GRIP_TO_LIP, type HandItem } from './build
 import { buildDrinkBursts, CAP_OFF, CHARGED, drinkPose, newDrinkPose } from './drinkMoves';
 import { softBox } from './softBox';
 import { gradientColors, type IpodColorTheme } from '../utils/ipodColors';
-import { isMobileOrLowMemDevice } from '../dressup/utils/mobilePerf';
 import type { VillaTextures } from './textures';
 import type { BiggsOutfitId, MerchTryOnSlot } from './types';
 
@@ -784,15 +783,13 @@ export function buildBiggsCharacter(
   // =========================================================
   // SCULPTED 3D HANDHELD CLASSIC CLICK-WHEEL IPOD (Live LCD + Printed Click Wheel!)
   // =========================================================
-  const mobileChar = isMobileOrLowMemDevice();
-  const ipodScreenScale = mobileChar ? 0.5 : 1;
   const ipodScreenCanvas = document.createElement('canvas');
-  ipodScreenCanvas.width = Math.round(512 * ipodScreenScale);
-  ipodScreenCanvas.height = Math.round(400 * ipodScreenScale);
+  ipodScreenCanvas.width = 512;
+  ipodScreenCanvas.height = 400;
   const ipodScreenCtx = ipodScreenCanvas.getContext('2d');
   const handheldIpodScreenTex = new THREE.CanvasTexture(ipodScreenCanvas);
   handheldIpodScreenTex.colorSpace = THREE.SRGBColorSpace;
-  handheldIpodScreenTex.anisotropy = mobileChar ? 2 : 4;
+  handheldIpodScreenTex.anisotropy = 4;
 
   let lastIpodScreenKey = '';
   const redrawHeldIpodScreen = (info: HeldIpodTrackDisplay) => {
@@ -805,7 +802,6 @@ export function buildBiggsCharacter(
     lastIpodScreenKey = key;
 
     const ctx = ipodScreenCtx;
-    ctx.setTransform(ipodScreenScale, 0, 0, ipodScreenScale, 0, 0);
     const bg = ctx.createLinearGradient(0, 0, 0, 400);
     bg.addColorStop(0, '#f0f6fd');
     bg.addColorStop(1, '#d3e3f4');
@@ -890,16 +886,15 @@ export function buildBiggsCharacter(
   redrawHeldIpodScreen({ title: 'WCLUB RADIO', artist: 'mrbiggs717o', isPlaying: false, percent: 38 });
 
   // Printed Click Wheel CanvasTexture (shows crisp MENU / ⏮ / ⏭ / ⏯ markings in 1st-person POV!)
-  const wheelScale = mobileChar ? 1 : 3;
   const wheelCanvas = document.createElement('canvas');
-  wheelCanvas.width = wheelCanvas.height = 256 * wheelScale;
+  wheelCanvas.width = wheelCanvas.height = 768;
   const handheldWheelTex = new THREE.CanvasTexture(wheelCanvas);
   handheldWheelTex.colorSpace = THREE.SRGBColorSpace;
-  handheldWheelTex.anisotropy = mobileChar ? 2 : 4;
+  handheldWheelTex.anisotropy = 8;
   const paintClickWheel = (light: string, dark: string, marks: string) => {
     const ctx = wheelCanvas.getContext('2d');
     if (!ctx) return;
-    ctx.setTransform(wheelScale, 0, 0, wheelScale, 0, 0);
+    ctx.setTransform(3, 0, 0, 3, 0, 0);
     const shade = ctx.createLinearGradient(30, 10, 226, 246);
     shade.addColorStop(0, light);
     shade.addColorStop(1, dark);
