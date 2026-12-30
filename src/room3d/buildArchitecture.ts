@@ -1458,10 +1458,10 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   );
   group.add(bioWall.group);
 
-  // His Live Calendar and tour map, on the big wall across the stairs
+  // His Live Calendar and tour map, on the open east wall of his loft beside his desk (reachable on foot)
   const scheduleWall = buildScheduleWall(mullionMat);
   scheduleWall.group.position.set(SCHEDULE_WALL.x, SCHEDULE_WALL.y, SCHEDULE_WALL.z);
-  scheduleWall.group.rotation.y = Math.PI / 2;
+  scheduleWall.group.rotation.y = -Math.PI / 2;
   scheduleWall.group.userData.navPassable = true;
   tagInteractable(scheduleWall.calendar, { action: 'schedule', label: 'Live Calendar', to: 'calendar' }, interactables);
   tagInteractable(scheduleWall.map, { action: 'schedule', label: 'Tour Map', to: 'map' }, interactables);

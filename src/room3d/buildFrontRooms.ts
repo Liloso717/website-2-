@@ -165,7 +165,7 @@ export function buildFrontRooms(): FrontRoomsHandle {
     bottle.userData.navPassable = true;
     group.add(bottle);
   });
-  plant(5.22, U, 4.15, 1.1);
+  plant(5.22, U, 0.25, 1.1);
 
   // ---------- steel beams under both ceilings ----------
   const steel = (y: number, to: THREE.Group, from = -0.48) => {

@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import type { WallVideo } from '../services/villaMedia';
 import { ART_WALL_PICTURE, LOOKBOOK_WALL, MUSEUM_PHOTOS } from './museumCatalog';
-import { DEEPER, LANDING_DOORWAY, LANDING_WAY } from './houseSize';
+import { DEEPER, DIVE, LANDING_DOORWAY, LANDING_WAY } from './houseSize';
 import { standIn } from './detailedRooms';
 import { GALLERY_LAMPS, lightForGallery } from './galleryLight';
 import { gridCrop, quads, type Quad } from './quads';
@@ -163,23 +163,46 @@ export function buildMuseum(mats: MuseumMaterials, covers: VideoCoversHandle, re
   ceiling.castShadow = false;
   ceiling.renderOrder = 1;
 
-  // Front glass, in step with the loft's
-  const pane = (w: number, x: number, z: number, turn = 0) => {
-    const mesh = add(new THREE.PlaneGeometry(w, 2.92), mats.glass, x, 5.08, z, walls);
+  // Front glass, in step with the loft's — with an open gold-framed museum doorway aligned to the diveboard walkway
+  const pane = (w: number, x: number, z: number, turn = 0, h = 2.92, y = 5.08) => {
+    const mesh = add(new THREE.PlaneGeometry(w, h), mats.glass, x, y, z, walls);
     mesh.rotation.y = turn;
   };
-  pane(3.3, -5.2, 1.0); // looks down into the tall hall
+  const diveDoorX0 = DIVE.x - 0.54;
+  const diveDoorX1 = DIVE.x + 0.54;
+  const diveDoorTop = FLOOR_Y + 2.38;
+  // Left & right glass panes flanking the museum dive doorway, plus transom pane above it
+  pane(diveDoorX0 - -6.62, (-6.62 + diveDoorX0) / 2, 1.0);
+  pane(-3.5 - diveDoorX1, (diveDoorX1 + -3.5) / 2, 1.0);
+  pane(diveDoorX1 - diveDoorX0, DIVE.x, 1.0, 0, 6.54 - diveDoorTop, (diveDoorTop + 6.54) / 2);
+  // Brushed-gold doorway portal framing & threshold strip (always visible as the entrance to the dive walkway)
+  box(0.08, 2.96, 0.11, mats.gold, diveDoorX0, 5.08, 1.0);
+  box(0.08, 2.96, 0.11, mats.gold, diveDoorX1, 5.08, 1.0);
+  box(diveDoorX1 - diveDoorX0 + 0.12, 0.08, 0.11, mats.gold, DIVE.x, diveDoorTop, 1.0);
+  box(diveDoorX1 - diveDoorX0 + 0.04, 0.025, 0.16, mats.gold, DIVE.x, FLOOR_Y + 0.008, 1.0);
+  // Open frameless glass door leaf hinged on the left jamb, swung clear of the running lane
+  const doorLeaf = new THREE.Group();
+  doorLeaf.position.set(diveDoorX0 + 0.04, FLOOR_Y, 1.03);
+  doorLeaf.rotation.y = 1.18;
+  const leafGlass = add(new THREE.PlaneGeometry(0.92, 2.3), mats.glass, 0.46, 1.16, 0, doorLeaf);
+  leafGlass.material = mats.glass;
+  box(0.035, 2.32, 0.035, mats.gold, 0.02, 1.16, 0, doorLeaf);
+  box(0.025, 0.36, 0.045, mats.gold, 0.84, 1.08, 0, doorLeaf);
+  walls.add(doorLeaf);
   // The fun slide bursts through this pane on its way to the cereal bowl: a framed opening for it
   pane(4.85, -3.5, 3.525, Math.PI / 2);
   pane(0.35, -3.5, 7.125, Math.PI / 2);
   box(0.1, 3.04, 0.09, mats.gold, -3.5, 5.08, 5.95);
   box(0.1, 3.04, 0.09, mats.gold, -3.5, 5.08, 6.95);
   pane(2.75, -2.1, -0.3 + DEEPER);
-  [-6.62, -5.85, -4.33, -3.5].forEach((x) => box(0.09, 3.04, 0.1, mats.black, x, 5.08, 1.0, walls));
+  [-6.62, -4.33, -3.5].forEach((x) => box(0.09, 3.04, 0.1, mats.black, x, 5.08, 1.0, walls));
   [2.55, 4.1, 5.65, 7.2].forEach((z) => box(0.1, 3.04, 0.09, mats.black, -3.5, 5.08, z, walls));
   [-3.44, -2.1, -0.86].forEach((x) => box(0.085, 3.04, 0.09, mats.black, x, 5.08, -0.3 + DEEPER, walls));
+  // Keep bottom sill segmented around the museum dive doorway so nothing crosses the running lane
+  box(diveDoorX0 - -6.62, 0.09, 0.1, mats.black, (-6.62 + diveDoorX0) / 2, 3.6, 1.0, walls);
+  box(-3.5 - diveDoorX1, 0.09, 0.1, mats.black, (diveDoorX1 + -3.5) / 2, 3.6, 1.0, walls);
+  box(3.4, 0.09, 0.1, mats.black, -5.2, 6.56, 1.0, walls);
   [3.6, 6.56].forEach((y) => {
-    box(3.4, 0.09, 0.1, mats.black, -5.2, y, 1.0, walls);
     box(0.1, 0.09, DEEPER + 0.2, mats.black, -3.5, y, 1.1 + DEEPER / 2, walls);
     box(2.65, 0.09, 0.09, mats.black, -2.15, y, -0.3 + DEEPER, walls);
   });
