@@ -204,6 +204,7 @@ const STRIPE_REPEAT = { wide: 1.72, high: 1.815 };
 
 let sharedWall: THREE.MeshPhysicalMaterial | undefined;
 let sharedSolidFloor: THREE.MeshPhysicalMaterial | undefined;
+let sharedSeeThroughFloor: THREE.MeshPhysicalMaterial | undefined;
 
 /**
  * The walls, in the museum floor's pattern: the same see-through teal epoxy
@@ -217,16 +218,28 @@ let sharedSolidFloor: THREE.MeshPhysicalMaterial | undefined;
  * The solid version is the same design fully opaque, for floors where the
  * see-through version glitched on Mike's phone (showroom, garage): no
  * transparency, so no sorting artifacts, just glossy tiger print epoxy.
+ *
+ * Floors get a stronger print than walls. The print's stripes are dark teal
+ * and the pour is teal with dark teal veins, so at floor slant on a phone
+ * the stripes camouflaged into the swirls and Mike reported the garage
+ * print missing. On floors the stripes are printed near-black, the mask is
+ * widened, and the repeat is tighter, so the tiger reads at a glance. The
+ * see-through floor version (Biggs's room and closet) keeps the wall
+ * design's tinted-glass field over its solid backing.
  */
 export function createEpoxyTigerWall(): THREE.MeshPhysicalMaterial {
-  return (sharedWall ??= makeEpoxyTiger(false));
+  return (sharedWall ??= makeEpoxyTiger(false, false));
 }
 
 export function createSolidTigerEpoxyFloor(): THREE.MeshPhysicalMaterial {
-  return (sharedSolidFloor ??= makeEpoxyTiger(true));
+  return (sharedSolidFloor ??= makeEpoxyTiger(true, true));
 }
 
-function makeEpoxyTiger(solid: boolean): THREE.MeshPhysicalMaterial {
+export function createEpoxyTigerFloor(): THREE.MeshPhysicalMaterial {
+  return (sharedSeeThroughFloor ??= makeEpoxyTiger(false, true));
+}
+
+function makeEpoxyTiger(solid: boolean, strongPrint: boolean): THREE.MeshPhysicalMaterial {
   const epoxy = { value: pour() };
   // Plain tiger-teal until the print's here, so the wall is epoxy-only for a beat
   const blank = document.createElement('canvas');
@@ -264,7 +277,8 @@ function makeEpoxyTiger(solid: boolean): THREE.MeshPhysicalMaterial {
     opacity: 1,
     depthWrite: solid,
   });
-  mat.customProgramCacheKey = () => (solid ? 'solid-tiger-epoxy-floor' : 'epoxy-tiger-wall');
+  mat.customProgramCacheKey = () =>
+    solid ? 'solid-tiger-epoxy-floor' : strongPrint ? 'epoxy-tiger-floor' : 'epoxy-tiger-wall';
   mat.onBeforeCompile = (shader: any) => {
     shader.uniforms.epoxy = epoxy;
     shader.uniforms.stripes = stripes;
@@ -289,12 +303,14 @@ function makeEpoxyTiger(solid: boolean): THREE.MeshPhysicalMaterial {
     float along = abs(facing.x) > abs(facing.z) ? -sign(facing.x) * vWallAt.z : sign(facing.z) * vWallAt.x;
     vec2 at = abs(facing.y) > 0.7 ? vWallAt.xz : vec2(along, vWallAt.y);
     vec4 poured = textureGrad(epoxy, at / ${SPAN.toFixed(2)}, dFdx(at / ${SPAN.toFixed(2)}), dFdy(at / ${SPAN.toFixed(2)}));
-    vec2 printAt = vec2(at.x / ${STRIPE_REPEAT.wide.toFixed(3)}, at.y / ${STRIPE_REPEAT.high.toFixed(3)});
+    vec2 printAt = vec2(at.x / ${(strongPrint ? 1.28 : STRIPE_REPEAT.wide).toFixed(3)}, at.y / ${(strongPrint ? 1.35 : STRIPE_REPEAT.high).toFixed(3)});
     vec4 print = textureGrad(stripes, printAt, dFdx(printAt), dFdy(printAt));
     // The print is dark stripes on teal: the dark part is the tiger, kept in
-    // its own colour and near-solid; the teal field gives way to the pour
-    float tiger = smoothstep(0.24, 0.13, dot(print.rgb, vec3(0.2126, 0.7152, 0.0722)));
-    diffuseColor.rgb = mix(poured.rgb, print.rgb, tiger);
+    // its own colour and near-solid; the teal field gives way to the pour.
+    // On floors the stripes go near-black with a wider mask (see above), or
+    // dark-teal-on-teal vanishes into the swirls
+    float tiger = 1.0 - smoothstep(${strongPrint ? '0.15, 0.30' : '0.13, 0.24'}, dot(print.rgb, vec3(0.2126, 0.7152, 0.0722)));
+    diffuseColor.rgb = mix(poured.rgb${strongPrint ? ' * 1.06' : ''}, print.rgb${strongPrint ? ' * 0.30' : ''}, tiger);
     ${solid ? '' : 'diffuseColor.a *= mix(mix(0.30, 0.68, poured.a), 0.97, tiger);'}
   }`
       );
