@@ -1,4 +1,4 @@
-import type { Dispatch, RefObject, SetStateAction } from 'react';
+import { useState, type Dispatch, type RefObject, type SetStateAction } from 'react';
 import type { User as FirebaseUser } from 'firebase/auth';
 import {
   ArrowUpRight,
@@ -7,6 +7,7 @@ import {
   Sparkles,
   Trash2,
 } from 'lucide-react';
+import { AD_MAX_PRICE_USD, AD_MIN_PRICE_USD, adCashAppLink, adTierForBudget } from '../../config/advertise';
 import { VILLA_AD_PLACEMENTS, VILLA_AD_SPACES } from '../../room3d/adSpaces';
 import { BIZ_CONTACT, submitSiteSponsorBooking } from '../../services/community';
 import { type SiteSponsor, SiteSponsorAccent, type SiteSponsorTier } from '../../types';
@@ -104,6 +105,10 @@ export function SponsorView({
   sponsorTagline,
   sponsorWebsiteUrl,
 }: SponsorViewProps) {
+  const [formError, setFormError] = useState<string | null>(null);
+  const [pendingAmountUsd, setPendingAmountUsd] = useState<number | null>(null);
+  const parsedBudgetUsd = Math.round(Number(sponsorBudget.replace(/[^0-9.]/g, '')) || 0);
+  const budgetValid = Boolean(adTierForBudget(parsedBudgetUsd)) && parsedBudgetUsd <= AD_MAX_PRICE_USD;
   return (
     <WoodWritingDesk>
       {/* Live Flexible Sponsor Placement Preview */}
@@ -113,9 +118,7 @@ export function SponsorView({
             Live Preview · {sponsorPlacementSummary || 'Choose Placement'}
           </span>
           <span className="text-[13px] font-mono text-white/80">
-            {sponsorPlacementZones.includes('Main Page Top Frame')
-              ? 'Publishes live in Top Frame + logs chosen placements'
-              : 'Custom sponsor placement logged directly to management'}
+            {'Preview only — goes live after payment is confirmed + approved'}
           </span>
         </div>
         <div className="max-w-[540px] mx-auto">
@@ -143,19 +146,20 @@ export function SponsorView({
             actionLabel="Book Another Sponsor Placement"
             onAction={() => setSponsorReceipt(null)}
           />
-          {onCloseModal && sponsorPlacementZones.includes('Main Page Top Frame') && (
-            <div className="flex justify-center">
-              <button
-                type="button"
-                onClick={() => {
-                  playIpodSound('confirm');
-                  onCloseModal();
-                }}
-                className="px-5 py-2.5 rounded-lg bg-[#F3D98B] hover:bg-[#FAF0CA] text-[#14110B] text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 cursor-pointer border-0 shadow-lg transition-colors"
+          {pendingAmountUsd !== null && (
+            <div className="space-y-2">
+              <p className="text-center text-xs font-semibold text-white/85">
+                Pending payment/approval — not live yet. Pay on Cash App ($thewclubbiggsllc), then Biggs activates your placement (up to 2 hrs run).
+              </p>
+              <a
+                href={adCashAppLink(pendingAmountUsd)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="w-full min-h-[48px] rounded-2xl bg-[#00D632] hover:bg-[#00BE2C] text-[#052E16] text-sm font-black inline-flex items-center justify-center gap-1.5 no-underline"
               >
-                <span>View Live in Main Page Top Frame</span>
+                <span>Pay on Cash App · ${pendingAmountUsd.toLocaleString()}</span>
                 <ArrowUpRight className="w-4 h-4" strokeWidth={2.4} />
-              </button>
+              </a>
             </div>
           )}
         </div>
@@ -174,7 +178,7 @@ export function SponsorView({
             Sponsor Placement Booking
           </h3>
           <p className="text-xs sm:text-[13px] font-medium text-[#2C2823] mt-1 leading-relaxed">
-            Pick exactly where your brand is featured across the site or type a custom placement. Top Frame selections publish live immediately.
+            Pick exactly where your brand is featured. Sponsorship is $500 / $1,500 / $3,000 (2 hr max run) and goes live only after payment is confirmed and Biggs approves it — submitting alone does not publish anything.
           </p>
         </div>
 
@@ -189,6 +193,15 @@ export function SponsorView({
             ) {
               return;
             }
+            if (!budgetValid) {
+              setFormError(
+                parsedBudgetUsd > AD_MAX_PRICE_USD
+                  ? `Top amount is $${AD_MAX_PRICE_USD.toLocaleString()} — enter that or less.`
+                  : `Sponsorship starts at $${AD_MIN_PRICE_USD} firm — enter a budget of $${AD_MIN_PRICE_USD} or more ($500 / $1,500 / $3,000 tiers).`
+              );
+              return;
+            }
+            setFormError(null);
             setSponsorSubmitting(true);
             try {
               const chosenLabel = sponsorPlacementSummary || 'Main Page Top Frame';
@@ -215,6 +228,7 @@ export function SponsorView({
                 contactEmail:
                   sponsorContactEmail.trim() || currentUser?.email || BIZ_CONTACT.email,
                 budget: sponsorBudget.trim() || undefined,
+                budgetUsd: parsedBudgetUsd,
               });
               playIpodSound('confirm');
               if (includesTopFrame) {
@@ -224,11 +238,8 @@ export function SponsorView({
                   ...prev.filter((item) => item.sponsorId !== sponsor.sponsorId),
                 ]);
               }
-              const formattedBudget = sponsorBudget.trim()
-                ? /^\d/.test(sponsorBudget.trim())
-                  ? `$${sponsorBudget.trim()}`
-                  : sponsorBudget.trim()
-                : `${sponsorRangeDays} ${sponsorRangeDays === 1 ? 'Day' : 'Days'}`;
+              const formattedBudget = `$${parsedBudgetUsd.toLocaleString()}`;
+              setPendingAmountUsd(parsedBudgetUsd);
               setSponsorReceipt({
                 receiptNumber: bookingRef,
                 title: 'SPONSOR PLACEMENT RECEIPT',
@@ -240,7 +251,7 @@ export function SponsorView({
                   {
                     label: sponsor.brandName,
                     detail: sponsor.tagline,
-                    amount: includesTopFrame ? 'LIVE' : 'BOOKED',
+                    amount: 'PENDING',
                   },
                   {
                     label: 'Chosen Placement(s)',
@@ -249,14 +260,8 @@ export function SponsorView({
                   },
                 ],
                 totalLabel: 'SLOT STATUS',
-                totalAmount: includesTopFrame
-                  ? 'LIVE ON SITE'
-                  : sponsorPlacementZones.some((zone) => VILLA_AD_PLACEMENTS.includes(zone))
-                  ? 'REQUEST SENT'
-                  : 'CONFIRMED',
-                statusLabel: includesTopFrame
-                  ? 'Published Live + Chosen Placements Logged'
-                  : 'Custom Sponsor Placement Logged · Management Notified',
+                totalAmount: 'PENDING PAYMENT',
+                statusLabel: 'Request logged · not live until payment is confirmed + approved',
                 notes: sponsor.websiteUrl ? `Link: ${sponsor.websiteUrl}` : undefined,
               });
               setSponsorBrandName('');
@@ -265,6 +270,8 @@ export function SponsorView({
               setSponsorLogoDataUrl('');
               setSponsorBudget('');
               setSponsorCustomPlacement('');
+            } catch (err) {
+              setFormError(err instanceof Error ? err.message : 'Could not send that right now — try again.');
             } finally {
               setSponsorSubmitting(false);
             }
@@ -475,7 +482,7 @@ export function SponsorView({
           <div className="space-y-2.5 p-3.5 rounded-2xl bg-[#F5F4F0] border border-black/8">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <label className="text-[13px] font-bold uppercase tracking-wider text-[#141311]">
-                Flexible Day-to-Day Ad Dates *
+                Requested Start Date * (runs up to 2 hrs once live)
               </label>
               <span className="text-[13px] font-mono font-bold text-[#141311] tabular-nums">
                 {sponsorDateSpanLabel}
@@ -584,20 +591,25 @@ export function SponsorView({
               </div>
               <div>
                 <label className="block text-[13px] font-semibold text-[#141311] mb-1.5">
-                  Budget / Offer (USD)
+                  Budget (USD) * — $500 minimum
                 </label>
                 <input
+                  required
                   type="text"
+                  inputMode="numeric"
                   maxLength={80}
                   value={sponsorBudget}
                   onChange={(e) => setSponsorBudget(e.target.value)}
-                  placeholder="e.g. $500 or custom offer"
+                  placeholder="$500, $1,500 or $3,000 takeover"
                   className="w-full min-h-[44px] bg-[#F5F4F0] rounded-xl px-3.5 py-2 border border-black/8 focus:border-[#141311] focus:ring-2 focus:ring-[#141311]/15 text-sm font-medium text-[#141311] placeholder:text-[#A8A29E] focus:outline-none transition-colors"
                 />
               </div>
             </div>
           </div>
 
+          {formError && (
+            <div role="alert" className="text-xs font-semibold text-rose-800 bg-rose-50 border border-rose-300 rounded-xl px-3 py-2">{formError}</div>
+          )}
           <button
             type="submit"
             disabled={sponsorSubmitting}
@@ -606,30 +618,26 @@ export function SponsorView({
             <Send className="w-3.5 h-3.5 shrink-0" />
             <span>
               {sponsorSubmitting
-                ? 'Booking Sponsor Placement...'
-                : sponsorPlacementZones.includes('Main Page Top Frame')
-                ? `Publish & Book Sponsor (${sponsorPlacementZones.length} ${
+                ? 'Sending Sponsor Request...'
+                : `Request Sponsor Placement (${sponsorPlacementZones.length} ${
                     sponsorPlacementZones.length === 1 ? 'Placement' : 'Placements'
-                  })`
-                : `Book Sponsor (${sponsorPlacementZones.length} ${
-                    sponsorPlacementZones.length === 1 ? 'Placement' : 'Placements'
-                  })`}
+                  }) · Pending Payment`}
             </span>
           </button>
         </form>
       </CrinkledNotebookScrap>
 
       {/* Active Featured Sponsors Board */}
-      {activeSponsors.length > 0 && (
+      {activeSponsors.some((sp) => sp.active === true) && (
         <CrinkledNotebookScrap className="space-y-3">
           <div className="flex items-center justify-between text-[13px] font-mono uppercase tracking-wider text-[#57534E]">
             <span className="inline-flex items-center gap-1.5 font-semibold">
               <Sparkles className="w-3.5 h-3.5 text-[#141311]" />
-              <span>Currently Live in Top Frame ({activeSponsors.length})</span>
+              <span>Currently Live in Top Frame ({activeSponsors.filter((sp) => sp.active === true).length})</span>
             </span>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-[220px] overflow-y-auto pr-1">
-            {activeSponsors.slice(0, 10).map((sp) => (
+            {activeSponsors.filter((sp) => sp.active === true).slice(0, 10).map((sp) => (
               <div
                 key={sp.sponsorId}
                 className="px-3.5 py-2.5 rounded-xl border border-black/8 bg-[#F5F4F0] flex items-center justify-between gap-2"

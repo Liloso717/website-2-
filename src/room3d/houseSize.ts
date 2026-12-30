@@ -83,7 +83,7 @@ export const BACK_WINDOWS: Record<'shop' | 'studio' | 'landing', Opening> = {
   /** Over the indoor pool, onto the outdoor one */
   studio: { x0: -6.35, x1: -4.42, y0: 0.95, y1: 2.12 },
   /** At the top of the stairs */
-  landing: { x0: -0.36, x1: 0.84, y0: 4.3, y1: 6.3 },
+  landing: { x0: -0.36, x1: 1.35, y0: 3.9, y1: 6.3 }, // widened east so the pool/patio sees the staircase tank through it
 };
 
 /** A wall with openings cut out of it, as the fewest pieces that don't have to be clever */
@@ -120,7 +120,7 @@ export const ROOF = {
   seat: { x: 3.7, z: 0.35 },
 };
 
-/** The walk-on glass window in the roof deck, with the fish tank under it */
+/** The walk-on glass window in the roof deck (glass floor only; the one fish tank is at the staircase) */
 export const ROOF_POND = { x0: 1.65, x1: 3.15, z0: 1.35, z1: 3.15 };
 
 /**
@@ -128,6 +128,14 @@ export const ROOF_POND = { x0: 1.65, x1: 3.15, z0: 1.35, z1: 3.15 };
  * and the stools. He stands between the stools, at `standX`, with the menu on the counter next to him.
  */
 export const BAR = { x: 4.62, z: 3.7, long: 2.5, top: 1.08, back: 5.5, stoolX: 3.98, stools: [2.86, 4.56], standX: 3.86, menuZ: 3.28 };
+
+/**
+ * The see-through section of the rooftop bar floor: the whole bar footprint
+ * (stools, counter, back shelves) is a single-face epoxy tiger sheet over a
+ * real cut in the roof slab, so standing at the bar you look straight down
+ * into Biggs's room. Walk height is still ROOF.y.
+ */
+export const BAR_GLASS: Rect = { x0: 3.3, x1: 5.82, z0: 2.2, z1: 5.15 };
 
 /** The glass case with his jewelry in it, out in the middle of the shop */
 export const JEWELRY_CASE = { x: 2.3, z: 3.0 };

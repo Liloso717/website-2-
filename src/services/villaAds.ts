@@ -7,7 +7,7 @@ import { collection, deleteDoc, doc, onSnapshot, setDoc } from 'firebase/firesto
 import { db } from '../firebase';
 import { getVillaAdSpace, type VillaAd, type VillaAdSpaceId } from '../room3d/adSpaces';
 
-import { isAdWindowExpired } from '../config/advertise';
+import { cleanAdBrandLink, isAdWindowExpired } from '../config/advertise';
 
 /** Matches the limit in firestore.rules */
 export const VILLA_AD_IMAGE_MAX_CHARS = 400_000;
@@ -15,17 +15,7 @@ export const VILLA_AD_IMAGE_MAX_CHARS = 400_000;
 export const isVillaAdOver = (ad: VillaAd): boolean => isAdWindowExpired(ad.expiresAt, ad.endsOn);
 
 /** Only ordinary web links, so an ad can't carry anything else */
-export function cleanAdLink(raw: string): string | undefined {
-  const text = raw.trim();
-  if (!text) return undefined;
-  try {
-    const url = new URL(/^https?:\/\//i.test(text) ? text : `https://${text}`);
-    if (!/^https?:$/.test(url.protocol) || !url.hostname.includes('.')) return undefined;
-    return url.toString().slice(0, 240);
-  } catch {
-    return undefined;
-  }
-}
+export const cleanAdLink = cleanAdBrandLink;
 
 /** Every ad that's up, including ones past their last day, so the owner can see them. */
 export function watchVillaAds(onData: (ads: VillaAd[]) => void, onError?: () => void): () => void {

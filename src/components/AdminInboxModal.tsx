@@ -33,16 +33,21 @@ import {
   ArtistTip,
   buildSafeISODateTime,
   CommunitySuggestion,
+  MemberEnrollment,
   PendingBooking,
   RadioAdSlot,
   SiteSponsor,
   TourCityRequest,
 } from '../types';
 import {
+  activateMembership,
+  activateRadioAdSlot,
+  activateSiteSponsor,
   AdminDeletableCollection,
   BIZ_CONTACT,
   deleteAdminRecord,
   subscribeArtistTips,
+  subscribeMemberships,
 } from '../services/community';
 import { playIpodSound } from '../utils/ipodSounds';
 import { VillaAdSpacesAdmin } from './VillaAdSpacesAdmin';
@@ -190,6 +195,8 @@ export function AdminInboxModal({
   const [confirmDeleteKey, setConfirmDeleteKey] = useState<string | null>(null);
   const [deletingKey, setDeletingKey] = useState<string | null>(null);
   const [artistTips, setArtistTips] = useState<ArtistTip[]>([]);
+  const [memberships, setMemberships] = useState<MemberEnrollment[]>([]);
+  const [activatingKey, setActivatingKey] = useState<string | null>(null);
 
   useEffect(() => {
     if (!isOwnerAdmin) return;
@@ -197,8 +204,10 @@ export function AdminInboxModal({
       (list) => setArtistTips(list),
       () => {}
     );
+    const unsubMembers = subscribeMemberships(setMemberships);
     return () => {
       unsubTips?.();
+      unsubMembers?.();
     };
   }, [isOwnerAdmin]);
 
@@ -265,8 +274,9 @@ export function AdminInboxModal({
   }, [radioAdSlots, normalizedQuery]);
 
   const filteredSponsors = useMemo(() => {
-    if (!normalizedQuery) return siteSponsors;
-    return siteSponsors.filter((s) =>
+    const real = siteSponsors.filter((s) => s.sponsorId !== 'featured-thewclubbiggs-llc');
+    if (!normalizedQuery) return real;
+    return real.filter((s) =>
       [s.brandName, s.tagline, s.slotTier, s.websiteUrl]
         .filter(Boolean)
         .join(' ')
@@ -285,6 +295,26 @@ export function AdminInboxModal({
         .includes(normalizedQuery)
     );
   }, [artistTips, normalizedQuery]);
+
+  const pendingAds = filteredAds.filter((a) => a.active !== true);
+  const liveAds = filteredAds.filter((a) => a.active === true);
+  const pendingSponsors = filteredSponsors.filter((sp) => sp.active !== true);
+  const liveSponsors = filteredSponsors.filter((sp) => sp.active === true);
+  const pendingMembers = memberships.filter((m) => m.status !== 'active');
+
+  const handleActivate = async (key: string, work: () => Promise<void>, label: string) => {
+    setActivatingKey(key);
+    try {
+      await work();
+      playIpodSound('confirm');
+      onNotify?.('Activated', `${label} is live now (payment confirmed by you)`);
+    } catch (err) {
+      console.warn('Activate error:', err);
+      onNotify?.('Could Not Activate', 'Publish the updated Firestore rules and sign in as owner, then try again');
+    } finally {
+      setActivatingKey(null);
+    }
+  };
 
   const handleCopyText = (id: string, text: string) => {
     navigator.clipboard?.writeText(text).catch(() => {});
@@ -496,7 +526,7 @@ export function AdminInboxModal({
               ${totalTipsUsd.toLocaleString()}
             </span>
             <span className="text-[13px] font-mono text-slate-400">
-              · {radioAdSlots.length + siteSponsors.length} live
+              · {radioAdSlots.filter((a) => a.active === true).length + siteSponsors.filter((sp) => sp.active === true && sp.sponsorId !== 'featured-thewclubbiggs-llc').length} live · {pendingAds.length + pendingSponsors.length + pendingMembers.length} pending
             </span>
           </div>
         </div>
@@ -1076,18 +1106,44 @@ export function AdminInboxModal({
       {activeTab === 'ads' && (
         <div className="space-y-4">
           <VillaAdSpacesAdmin />
+          {pendingAds.length > 0 && (
+            <section className="space-y-2.5">
+              <h3 className="text-xs font-mono uppercase tracking-[0.14em] text-amber-300 font-semibold">
+                Pending Radio Ads — activate only after Cash App payment confirms ({pendingAds.length})
+              </h3>
+              <div className="space-y-2">
+                {pendingAds.map((slot) => (
+                  <div key={slot.slotId} className="rounded-2xl border border-amber-400/30 bg-amber-500/[0.06] p-3.5 flex flex-wrap items-center justify-between gap-3">
+                    <div className="min-w-0 flex-1 space-y-0.5">
+                      <div className="text-sm font-bold text-white">{slot.stationOrBrand} · ${slot.rateUsd.toLocaleString()} · {slot.slotPlan}</div>
+                      <p className="text-xs text-slate-300">{slot.adCopy}</p>
+                      <p className="text-[12px] text-amber-200/80">Requested start {slot.startsAt?.slice(0, 10)} · up to 2 hrs once activated</p>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={activatingKey === `radio:${slot.slotId}`}
+                      onClick={() => void handleActivate(`radio:${slot.slotId}`, () => activateRadioAdSlot(slot), slot.stationOrBrand)}
+                      className="min-h-11 px-4 rounded-full bg-[#00D632] hover:bg-[#00BE2C] text-[#052E16] text-[13px] font-black cursor-pointer shrink-0 disabled:opacity-60"
+                    >
+                      {activatingKey === `radio:${slot.slotId}` ? 'Activating...' : 'Payment Confirmed · Activate'}
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
           <section className="space-y-2.5">
             <h3 className="text-xs font-mono uppercase tracking-[0.14em] text-[#FF9E5E] font-semibold flex items-center gap-1.5">
               <Radio className="w-3.5 h-3.5" />
-              <span>Live On-Air Radio Ad Slots ({filteredAds.length})</span>
+              <span>Live On-Air Radio Ad Slots ({liveAds.length})</span>
             </h3>
-            {filteredAds.length === 0 ? (
+            {liveAds.length === 0 ? (
               <div className="rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-6 text-center text-xs text-slate-400">
                 No active radio ad slots right now.
               </div>
             ) : (
               <div className="space-y-2">
-                {filteredAds.map((slot) => {
+                {liveAds.map((slot) => {
                   const deleteKey = `radio_ad_slots:${slot.slotId}`;
                   const isConfirming = confirmDeleteKey === deleteKey;
                   return (
@@ -1103,7 +1159,7 @@ export function AdminInboxModal({
                           </span>
                         </div>
                         <p className="text-xs text-slate-300">{slot.adCopy}</p>
-                        {slot.websiteUrl && (
+                        {slot.websiteUrl && /^https?:\/\//i.test(slot.websiteUrl) && (
                           <a
                             href={slot.websiteUrl}
                             target="_blank"
@@ -1135,18 +1191,69 @@ export function AdminInboxModal({
             )}
           </section>
 
+          {pendingSponsors.length > 0 && (
+            <section className="space-y-2.5">
+              <h3 className="text-xs font-mono uppercase tracking-[0.14em] text-amber-300 font-semibold">
+                Pending Sponsors — activate only after Cash App payment confirms ({pendingSponsors.length})
+              </h3>
+              <div className="space-y-2">
+                {pendingSponsors.map((sp) => (
+                  <div key={sp.sponsorId} className="rounded-2xl border border-amber-400/30 bg-amber-500/[0.06] p-3.5 flex flex-wrap items-center justify-between gap-3">
+                    <div className="min-w-0 flex-1 space-y-0.5">
+                      <div className="text-sm font-bold text-white">{sp.brandName} · {sp.slotTier}{sp.rateUsd ? ` · $${sp.rateUsd.toLocaleString()}` : ''}</div>
+                      <p className="text-xs text-slate-300">{sp.tagline}</p>
+                      <p className="text-[12px] text-amber-200/80">Requested start {sp.startsAt?.slice(0, 10)} · up to 2 hrs once activated</p>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={activatingKey === `sponsor:${sp.sponsorId}`}
+                      onClick={() => void handleActivate(`sponsor:${sp.sponsorId}`, () => activateSiteSponsor(sp), sp.brandName)}
+                      className="min-h-11 px-4 rounded-full bg-[#00D632] hover:bg-[#00BE2C] text-[#052E16] text-[13px] font-black cursor-pointer shrink-0 disabled:opacity-60"
+                    >
+                      {activatingKey === `sponsor:${sp.sponsorId}` ? 'Activating...' : 'Payment Confirmed · Activate'}
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+          {pendingMembers.length > 0 && (
+            <section className="space-y-2.5">
+              <h3 className="text-xs font-mono uppercase tracking-[0.14em] text-amber-300 font-semibold">
+                Pending VIP Memberships — activate only after Cash App payment confirms ({pendingMembers.length})
+              </h3>
+              <div className="space-y-2">
+                {pendingMembers.map((m) => (
+                  <div key={m.memberId} className="rounded-2xl border border-amber-400/30 bg-amber-500/[0.06] p-3.5 flex flex-wrap items-center justify-between gap-3">
+                    <div className="min-w-0 flex-1 space-y-0.5">
+                      <div className="text-sm font-bold text-white">{m.fullName} (@{m.handle}) · {m.tier}{m.priceUsd ? ` · $${m.priceUsd.toLocaleString()}` : ''}</div>
+                      <p className="text-xs text-slate-300">{m.email}</p>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={activatingKey === `member:${m.memberId}`}
+                      onClick={() => void handleActivate(`member:${m.memberId}`, () => activateMembership(m.memberId), m.fullName)}
+                      className="min-h-11 px-4 rounded-full bg-[#00D632] hover:bg-[#00BE2C] text-[#052E16] text-[13px] font-black cursor-pointer shrink-0 disabled:opacity-60"
+                    >
+                      {activatingKey === `member:${m.memberId}` ? 'Activating...' : 'Payment Confirmed · Activate VIP'}
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
           <section className="space-y-2.5">
             <h3 className="text-xs font-mono uppercase tracking-[0.14em] text-[#F7DF94] font-semibold flex items-center gap-1.5">
               <Sparkles className="w-3.5 h-3.5" />
-              <span>Live Main Page Sponsors ({filteredSponsors.length})</span>
+              <span>Live Main Page Sponsors ({liveSponsors.length})</span>
             </h3>
-            {filteredSponsors.length === 0 ? (
+            {liveSponsors.length === 0 ? (
               <div className="rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-6 text-center text-xs text-slate-400">
                 No active site sponsors right now.
               </div>
             ) : (
               <div className="space-y-2">
-                {filteredSponsors.map((sp) => {
+                {liveSponsors.map((sp) => {
                   const deleteKey = `site_sponsors:${sp.sponsorId}`;
                   const isConfirming = confirmDeleteKey === deleteKey;
                   return (
@@ -1160,7 +1267,7 @@ export function AdminInboxModal({
                           <span className="text-[13px] font-mono text-[#F7DF94]">{sp.slotTier}</span>
                         </div>
                         <p className="text-xs text-slate-300">{sp.tagline}</p>
-                        {sp.websiteUrl && (
+                        {sp.websiteUrl && /^https?:\/\//i.test(sp.websiteUrl) && (
                           <a
                             href={sp.websiteUrl}
                             target="_blank"

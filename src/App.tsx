@@ -96,7 +96,11 @@ import {
   subscribeLeaderboard,
   subscribeMentionNotifications,
   fetchListenerProfileByHandle,
+  clearLocalPendingMember,
+  loadLocalPendingMember,
   loadLocalSiteSponsors,
+  saveLocalMemberProfile,
+  subscribeMembership,
   subscribeRadioAdSlots,
   subscribeRecentTop10Lists,
   subscribeSiteSponsors,
@@ -108,6 +112,8 @@ import {
   withFeaturedSiteSponsor,
 } from './services/community';
 import { resolveVisibleRadioAdSlots, resolveVisibleSiteSponsors } from './config/advertise';
+import { watchVillaAds } from './services/villaAds';
+import type { VillaAd } from './room3d/adSpaces';
 import { stopStation, useStation } from './services/stationPlayer';
 import { videoJustStarted } from './services/videoTurns';
 import { StationPlayer } from './components/music/StationPlayer';
@@ -498,6 +504,7 @@ export default function App() {
     withFeaturedSiteSponsor(loadLocalSiteSponsors())
   );
   const [radioAdSlots, setRadioAdSlots] = useState<RadioAdSlot[]>([]);
+  const [villaAds, setVillaAds] = useState<VillaAd[]>([]);
   const [virtualWallet, setVirtualWallet] = useState<VirtualWalletState>(() =>
     loadVirtualWallet()
   );
@@ -540,17 +547,38 @@ export default function App() {
     };
   }, [isTabVisible]);
 
-  // Radio ad slots are only shown inside Book Me, Music, or Owner Inbox — never on the landing screen
-  const needsRadioAdSync =
-    activeModal === 'tour' || activeModal === 'inbox' || activeModal === 'music';
+  // Radio + villa ads sync site-wide so a $3,000 takeover on any surface
+  // suppresses competing ads on every other surface (shared resolver).
   useEffect(() => {
-    if (!isTabVisible || !needsRadioAdSync) return;
+    if (!isTabVisible) return;
     const unsubRadioAds = subscribeRadioAdSlots(
       (list) => setRadioAdSlots(list),
       () => {}
     );
-    return () => unsubRadioAds();
-  }, [isTabVisible, needsRadioAdSync]);
+    const unsubVillaAds = watchVillaAds(
+      (list) => setVillaAds(list),
+      () => {}
+    );
+    return () => {
+      unsubRadioAds();
+      unsubVillaAds();
+    };
+  }, [isTabVisible]);
+
+  // A pending VIP request unlocks only when the owner activates it after
+  // payment is confirmed — never straight from the sign-up form.
+  useEffect(() => {
+    if (memberProfile) return;
+    const pending = loadLocalPendingMember();
+    if (!pending) return;
+    return subscribeMembership(pending.memberId, (member) => {
+      if (member && member.status === 'active') {
+        saveLocalMemberProfile(member);
+        clearLocalPendingMember();
+        setMemberProfile(member);
+      }
+    });
+  }, [memberProfile]);
 
   useEffect(() => {
     // All Book Me routes (tour, ad-slots, sponsorships, brand collabs) open the one hub
@@ -4264,8 +4292,7 @@ export default function App() {
       onSelectOutfit={setActiveOutfitId}
       onPlayTrackIndex={(idx) => {
         selectSoundCloudTrack(idx, true);
-        setActiveModal(null);
-        setIpodBringUpSeq((n) => n + 1);
+        setActiveModal('music');
       }}
       onCloseModal={onClose}
       initialItem={initialItem}
@@ -4426,6 +4453,35 @@ export default function App() {
           />
         ) : undefined
       }
+    />
+  );
+
+  // VIP membership: its own page, and from the man cave lounge inside the house
+  const renderMemberHub = () => (
+    <MemberHubModal
+      memberProfile={memberProfile}
+      firebaseUser={currentUser}
+      freeProfileHandle={listenerProfile?.handle}
+      onMemberEnrolled={(enrolled) => {
+        triggerHaptic([12, 24, 16]);
+        if (enrolled.status === 'active') {
+          setMemberProfile(enrolled);
+          showMusicToast('Official Member Unlocked', 'Courses, Music Videos & Exclusive IRL Vids active');
+        } else {
+          showMusicToast('VIP Request Pending', 'Pay on Cash App — VIP unlocks once payment is confirmed');
+        }
+      }}
+      onMemberSignOut={() => {
+        setMemberProfile(null);
+        triggerHaptic(8);
+      }}
+      onSignInWithGoogle={async () => {
+        try {
+          await signInWithGoogleCalendar();
+        } catch {}
+      }}
+      onOpenFreeProfile={() => openModalView('profile')}
+      onOpenVisuals={() => openModalView('Lookbook')}
     />
   );
 
@@ -4680,7 +4736,7 @@ export default function App() {
 
       {/* MAIN PAGE TOP FRAME SLOT — OFFICIAL SITE SPONSORS */}
       <SiteSponsorFrameSlot
-        sponsors={resolveVisibleSiteSponsors(siteSponsors)}
+        sponsors={resolveVisibleSiteSponsors(siteSponsors, Date.now(), { radioAdSlots, villaAds })}
         heroScrollOpacity={heroScrollOpacity}
         hidden={Boolean(activeModal || pendingBooking || confirmedCalendarSummary || mobileMenuOpen || siteSearchOpen)}
         totalSiteVisits={totalSiteVisits}
@@ -5254,6 +5310,8 @@ export default function App() {
                         onTriggerHaptic={triggerHaptic}
                         onOpenBookMeWithDate={onBookDate}
                       />
+                    ) : page === 'member' ? (
+                      renderMemberHub()
                     ) : page === 'newsletter' ? (
                       renderContactModal('newsletter')
                     ) : (
@@ -5271,6 +5329,8 @@ export default function App() {
                     />
                   )}
                   siteVisits={totalSiteVisits > 1 ? totalSiteVisits : undefined}
+                  adSiteSponsors={siteSponsors}
+                  adRadioSlots={radioAdSlots}
                   onPrefillBooking={(date, city) =>
                     setTourBookingForm((prev) => ({ ...prev, date, ...(city ? { city } : {}) }))
                   }
@@ -5378,29 +5438,7 @@ export default function App() {
                 />
               )}
 
-              {activeModal === 'member' && (
-                <MemberHubModal
-                  memberProfile={memberProfile}
-                  firebaseUser={currentUser}
-                  freeProfileHandle={listenerProfile?.handle}
-                  onMemberEnrolled={(enrolled) => {
-                    setMemberProfile(enrolled);
-                    triggerHaptic([12, 24, 16]);
-                    showMusicToast('Official Member Unlocked', 'Courses, Music Videos & Exclusive IRL Vids active');
-                  }}
-                  onMemberSignOut={() => {
-                    setMemberProfile(null);
-                    triggerHaptic(8);
-                  }}
-                  onSignInWithGoogle={async () => {
-                    try {
-                      await signInWithGoogleCalendar();
-                    } catch {}
-                  }}
-                  onOpenFreeProfile={() => openModalView('profile')}
-                  onOpenVisuals={() => openModalView('Lookbook')}
-                />
-              )}
+              {activeModal === 'member' && renderMemberHub()}
 
               {activeModal === 'music' && (
                 <MusicPlayerModal
@@ -5483,7 +5521,7 @@ export default function App() {
                     setIpodExpandSeq((n) => n + 1);
                     triggerHaptic(10);
                   }}
-                  radioAdSlots={resolveVisibleRadioAdSlots(radioAdSlots, siteSponsors)}
+                  radioAdSlots={resolveVisibleRadioAdSlots(radioAdSlots, siteSponsors, Date.now(), villaAds)}
                   onOpenRadioAdSlots={() => {
                     openBookMe();
                   }}
@@ -5680,8 +5718,8 @@ export default function App() {
             }}
             onPlayTrackAndOpenIpod={(trackIndex) => {
               selectSoundCloudTrack(trackIndex, true);
-              setActiveModal(null);
-              setIpodBringUpSeq((n) => n + 1);
+              setSiteSearchOpen(false);
+              setActiveModal('music');
               triggerHaptic(10);
             }}
           />

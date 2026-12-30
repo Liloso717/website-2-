@@ -127,8 +127,12 @@ export function buildPatio(): PatioHandle {
   const { lagoon } = RIVER;
   const epoxyTiger = createEpoxyTigerWall();
   const sheet = (x0: number, x1: number, z0: number, z1: number, y: number) => {
-    const mesh = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, 0.05, z1 - z0), epoxyTiger);
-    mesh.position.set((x0 + x1) / 2, y, (z0 + z1) / 2);
+    // One top face at the old box's top, over the stage body below — a
+    // transparent box's bottom face blended through its top and z-fought
+    // the body it sat flush on
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, z1 - z0), epoxyTiger);
+    mesh.rotation.x = -Math.PI / 2;
+    mesh.position.set((x0 + x1) / 2, y + 0.025, (z0 + z1) / 2);
     mesh.receiveShadow = true;
     mesh.renderOrder = 1;
     group.add(mesh);

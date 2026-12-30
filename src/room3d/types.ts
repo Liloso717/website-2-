@@ -85,7 +85,7 @@ export type CameraPreset =
 export type StudioSet = 'pool' | 'dive' | 'treadmill' | 'lift' | 'selfie' | 'cave' | 'swim' | 'daybed' | 'fire' | 'stage' | 'roof';
 
 /** Parts of the site that open over the villa */
-export type VillaPage = 'bio' | 'media' | 'calendar' | 'newsletter';
+export type VillaPage = 'bio' | 'media' | 'calendar' | 'newsletter' | 'member';
 
 export type ShowroomPovMode = 'third-person' | 'second-person' | 'first-person';
 
@@ -199,6 +199,8 @@ export interface DriveHudState {
   isNight: boolean;
   destinationId: string | null;
   destinationName: string | null;
+  /** The place itself in city coords; the route line ends at its street */
+  destinationPin?: [number, number] | null;
   instruction: string | null;
   instructionIn: number;
   remaining: number;

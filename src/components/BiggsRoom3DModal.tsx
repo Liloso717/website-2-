@@ -32,6 +32,7 @@ import {
   Trash2,
   X,
   Zap,
+  Crown,
 } from 'lucide-react';
 import {
   createVillaScene,
@@ -156,6 +157,7 @@ import { publishCareerToBoard } from '../services/careerLeaderboard';
 import { watchVillaAds } from '../services/villaAds';
 import { resolveVisibleVillaAds } from '../config/advertise';
 import type { VillaAd, VillaAdSpaceId } from '../room3d/adSpaces';
+import type { RadioAdSlot, SiteSponsor } from '../types';
 import { watchBtcPrice, type BtcPrice } from '../services/btcPrice';
 import { CITY_PLACES } from '../room3d/city/places';
 import { IPOD_GLASS, VillaIpod } from './room/VillaIpod';
@@ -288,6 +290,9 @@ export interface BiggsRoom3DModalProps {
   memberHandle?: string;
   memberDisplayName?: string;
   profileWinsCount?: number;
+  /** Other ad surfaces, so a $3,000 takeover there suppresses villa ads too. */
+  adSiteSponsors?: SiteSponsor[];
+  adRadioSlots?: RadioAdSlot[];
 }
 
 const ACTIVITY_ITEMS: { id: BiggsActivityMode; label: string; shortLabel: string; floorHint?: string }[] = [
@@ -312,6 +317,7 @@ const PAGES: Record<VillaPage, { title: string; className: string }> = {
   media: { title: 'Photo & Visuals', className: 'visuals-3d-modal text-[#181A2C]' },
   calendar: { title: 'Live Calendar', className: 'lg-calendar-modal text-[#11151E]' },
   newsletter: { title: 'Newsletter', className: 'editorial-modal-surface text-white' },
+  member: { title: 'TheWclubbiggs VIP', className: 'bg-[#F5F5F7] text-[#111318]' },
 };
 
 /** How he shows off each kind of thing he puts on */
@@ -415,6 +421,8 @@ export function BiggsRoom3DModal({
   memberHandle,
   memberDisplayName,
   profileWinsCount = 0,
+  adSiteSponsors,
+  adRadioSlots,
 }: BiggsRoom3DModalProps) {
   const mountRef = useRef<HTMLDivElement | null>(null);
   const controllerRef = useRef<VillaSceneController | null>(null);
@@ -427,6 +435,9 @@ export function BiggsRoom3DModal({
   onOpenIpodWidgetRef.current = onOpenIpodWidget;
   const onSyncAudioModeRef = useRef<((mode: 'ipod' | 'radio') => void) | undefined>(onSyncAudioMode);
   onSyncAudioModeRef.current = onSyncAudioMode;
+  const adContextRef = useRef<{ siteSponsors?: SiteSponsor[]; radioAdSlots?: RadioAdSlot[] }>({});
+  adContextRef.current = { siteSponsors: adSiteSponsors, radioAdSlots: adRadioSlots };
+  const allVillaAdsRef = useRef<VillaAd[]>([]);
   const [activeAudioDevice, setActiveAudioDevice] = useState<VillaAudioDeviceMode | null>(null);
   const [carRadioOpen, setCarRadioOpen] = useState(false);
   const [gpsOpen, setGpsOpen] = useState(false);
@@ -450,6 +461,16 @@ export function BiggsRoom3DModal({
   useEffect(() => {
     controllerRef.current?.setAudioWidgetOpen?.(isIpodWidgetExpanded);
   }, [isIpodWidgetExpanded]);
+
+  useEffect(() => {
+    if (allVillaAdsRef.current.length === 0) return;
+    const up = resolveVisibleVillaAds(allVillaAdsRef.current, Date.now(), {
+      siteSponsors: adSiteSponsors,
+      radioAdSlots: adRadioSlots,
+    });
+    setVillaAds(up);
+    controllerRef.current?.setAds(up);
+  }, [adSiteSponsors, adRadioSlots]);
 
   /** A job being worked, on the runway out back; `run` changes on "Again" to start the mini-game over */
   const [showtime, setShowtime] = useState<{ job: CareerJob; run: number; fit: JobFit } | null>(null);
@@ -1652,7 +1673,8 @@ export function BiggsRoom3DModal({
       });
       // Expired ads come down automatically; an active $3,000 takeover owns all spaces with zero competing ads
       stopAds = watchVillaAds((all) => {
-        const up = resolveVisibleVillaAds(all);
+        allVillaAdsRef.current = all;
+        const up = resolveVisibleVillaAds(all, Date.now(), adContextRef.current);
         setVillaAds(up);
         if (controllerRef.current === ctrl) ctrl.setAds(up);
       });
@@ -2252,7 +2274,7 @@ export function BiggsRoom3DModal({
     },
     {
       id: 'studio',
-      label: 'UGC Studio',
+      label: 'TheWclubbiggs VIP',
       icon: Camera,
       onPick: () => {
         setClothingHudActive(false);
@@ -3049,13 +3071,14 @@ export function BiggsRoom3DModal({
               const showYardGame = snapshot.inYard && !snapshot.studioSet && !placesOpen;
               const showClosetAction = snapshot.place === 'closet' && !snapshot.isMoving && !placesOpen;
               const showIronMeridian = onManCaveSofa && ironMeridianUp && !placesOpen;
+              const showVipLounge = onManCaveSofa && !placesOpen;
               const showRoofControls =
                 snapshot.roamingRoof && !snapshot.sittingDown && !snapshot.isMoving && !placesOpen;
               const showSitControl =
                 !placesOpen &&
                 !showRoofControls &&
                 (snapshot.sittingDown || (snapshot.canSit && !snapshot.isMoving && !snapshot.readingWall));
-              if (!showYardGame && !showClosetAction && !showIronMeridian && !showRoofControls && !showSitControl) {
+              if (!showYardGame && !showClosetAction && !showIronMeridian && !showVipLounge && !showRoofControls && !showSitControl) {
                 return null;
               }
               return (
@@ -3088,6 +3111,21 @@ export function BiggsRoom3DModal({
                     >
                       <Gamepad2 className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                       Play Iron Meridian
+                    </button>
+                  )}
+                  {showVipLounge && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onTriggerHaptic?.(10);
+                        playIpodSound('select');
+                        setPlacesOpen(false);
+                        setPage({ id: 'member' });
+                      }}
+                      className="h-9 sm:h-10 px-3.5 sm:px-4 rounded-full bg-[#111318] hover:bg-black border border-amber-300/80 text-amber-200 text-xs sm:text-sm font-extrabold flex items-center gap-1.5 shadow-[0_6px_18px_rgba(0,0,0,0.3)] cursor-pointer active:scale-95 transition-transform"
+                    >
+                      <Crown className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                      VIP Membership
                     </button>
                   )}
                   {showRoofControls && (

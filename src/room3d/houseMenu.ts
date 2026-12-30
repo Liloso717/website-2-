@@ -50,7 +50,7 @@ export const HOUSE_MENU: HouseMenuSection[] = [
       { id: 'clock', name: 'Shop clock', note: 'Nashville time and live site visits' },
       { id: 'radio', name: 'Radio', note: 'Eight stations, or his songs' },
       { id: 'ipod', name: 'iPod', note: 'In his hand, wheel and all' },
-      { id: 'cave', name: 'Man cave', note: 'Play Iron Meridian' },
+      { id: 'cave', name: 'Man cave', note: 'VIP lounge · Iron Meridian' },
       { id: 'dive', name: 'Giant cereal bowl', note: 'Off the high dive' },
       { id: 'garage', name: 'Garage', note: 'The camo dually, under the neon smiley' },
       { id: 'donut', name: 'Giant donut', note: 'Take a selfie' },

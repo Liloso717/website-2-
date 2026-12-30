@@ -251,17 +251,28 @@ export function buildGarage(mats: GarageMaterials, walls: THREE.Group): GarageHa
   paintMural();
   void siteFonts().then(paintMural);
   // Lit like a wall, not like a screen
-  const muralPaint = new THREE.MeshStandardMaterial({ map: mural.material.map, roughness: 0.9, emissive: 0xffffff, emissiveMap: mural.material.map, emissiveIntensity: 0.22 });
+  const muralPaint = new THREE.MeshStandardMaterial({ map: mural.material.map, roughness: 0.9, emissive: 0xffffff, emissiveMap: mural.material.map, emissiveIntensity: 0.38 });
   muralPaint.addEventListener('dispose', () => mural.material.dispose());
   const shape = MURAL.w / MURAL.h;
   const overDoor = top - GARAGE_DOOR.top - 0.12;
   const alongSide = Math.min((z1 - z0 + 0.3) / shape, top - 0.3);
-  walls.add(
-    quads(muralPaint, [
-      { width: overDoor * shape, height: overDoor, at: new THREE.Matrix4().makeTranslation((x0 + x1) / 2 - 0.06, GARAGE_DOOR.top + 0.04 + overDoor / 2, z1 + 0.125) },
-      { width: alongSide * shape, height: alongSide, at: new THREE.Matrix4().makeRotationY(-Math.PI / 2).setPosition(x0 - 0.245, top - 0.12 - alongSide / 2, midZ) },
-    ])
-  );
+  const outsideMural = quads(muralPaint, [
+    { width: overDoor * shape, height: overDoor, at: new THREE.Matrix4().makeTranslation((x0 + x1) / 2 - 0.06, GARAGE_DOOR.top + 0.04 + overDoor / 2, z1 + 0.125) },
+    { width: alongSide * shape, height: alongSide, at: new THREE.Matrix4().makeRotationY(-Math.PI / 2).setPosition(x0 - 0.245, top - 0.12 - alongSide / 2, midZ) },
+  ]);
+  outsideMural.name = 'THE WORLD IS YOURS mural (outside)';
+  outsideMural.frustumCulled = false;
+  walls.add(outsideMural);
+  // Same mural inside, big on the west brick wall, in the room group (not
+  // the cutaway walls) so it shows from inside the garage at phone size
+  const insideMural = quads(muralPaint, [
+    { width: 6.2, height: 6.2 / shape, at: new THREE.Matrix4().makeRotationY(Math.PI / 2).setPosition(x0 + 0.045, 3.35, midZ + 0.4) },
+  ]);
+  insideMural.name = 'THE WORLD IS YOURS mural (inside garage)';
+  insideMural.frustumCulled = false;
+  insideMural.renderOrder = 1;
+  insideMural.userData.navPassable = true;
+  group.add(insideMural);
 
   // A bay number on the back wall
   const plate = drawnSurface(512, 160, true);

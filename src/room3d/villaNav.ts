@@ -84,7 +84,7 @@ const SOLID: Record<NavFloor, [number, number, number, number][]> = {
     [DIVE.x + 0.42, -3.42, 0.94, 1.6 + DEEPER],
     [DIVE.x - 0.42, DIVE.x + 0.42, DIVE.tip - 0.12, 1.6 + DEEPER],
     [-0.6, 0.62, ROOF.steps.head - 0.5, ROOF.steps.foot + 0.02], // steps up to the roof
-    [0.57, 1.09, 0.19, 3.86], // the reef aquarium, and the wall it's set in, beside the rooftop steps
+    [0.57, 1.15, -1.01, 4.01], // the one staircase fish tank, and the wall it's built into, beside the rooftop steps
     [-3.5, -3.4, -3.7, -2.96], // divider between photos and videos
     [1.26, 2.84, -3.6, -3.2], // sideboard under the bio wall
     [CLOSET.x1 - 0.16, 5.7, CLOSET.mirrorZ - 0.55, CLOSET.mirrorZ + 0.55], // the closet's mirror
@@ -119,7 +119,7 @@ export interface VillaNav {
   isOpen: (floor: NavFloor, x: number, z: number) => boolean;
   /** The closest spot he can stand on */
   nearest: (floor: NavFloor, x: number, z: number) => NavPoint;
-  /** Corners to walk through, without the start. The last one is the goal itself. */
+  /** Corners to walk through, without the start. Empty when there's no way there without crossing a wall. */
   path: (floor: NavFloor, from: NavPoint, to: NavPoint) => NavPoint[];
 }
 
@@ -134,7 +134,7 @@ function isNavPassable(obj: THREE.Object3D): boolean {
 
 export function createVillaNav(furniture: THREE.Object3D[]): VillaNav {
   const box = new THREE.Box3();
-  const grids = {} as Record<NavFloor, { cols: number; rows: number; blocked: Uint8Array }>;
+  const grids = {} as Record<NavFloor, { cols: number; rows: number; blocked: Uint8Array; part: Int32Array }>;
 
   (Object.keys(AREAS) as NavFloor[]).forEach((floor) => {
     const a = AREAS[floor];
@@ -167,7 +167,32 @@ export function createVillaNav(furniture: THREE.Object3D[]): VillaNav {
         block(box.min.x, box.max.x, box.min.z, box.max.z);
       });
     });
-    grids[floor] = { cols, rows, blocked };
+    // Which connected patch of open floor each cell belongs to (4-way, the
+    // same reach the search has: its diagonal steps need both side cells
+    // open, so they never join two patches). A goal may only snap to a cell
+    // in the patch he's standing in — snapping to the closest open cell
+    // anywhere could land the other side of a wall, and the last straight
+    // step to the goal then walked him through it.
+    const part = new Int32Array(cols * rows).fill(-1);
+    let parts = 0;
+    for (let i = 0; i < blocked.length; i++) {
+      if (blocked[i] || part[i] >= 0) continue;
+      const queue = [i];
+      part[i] = parts;
+      while (queue.length) {
+        const at = queue.pop()!;
+        const c = at % cols;
+        const next = [c > 0 ? at - 1 : -1, c < cols - 1 ? at + 1 : -1, at - cols, at + cols];
+        for (let k = 0; k < 4; k++) {
+          const j = next[k];
+          if (j < 0 || j >= blocked.length || blocked[j] || part[j] >= 0) continue;
+          part[j] = parts;
+          queue.push(j);
+        }
+      }
+      parts++;
+    }
+    grids[floor] = { cols, rows, blocked, part };
   });
 
   const toCell = (floor: NavFloor, x: number, z: number) => {
@@ -191,6 +216,23 @@ export function createVillaNav(furniture: THREE.Object3D[]): VillaNav {
     let bestDist = Infinity;
     for (let i = 0; i < blocked.length; i++) {
       if (blocked[i]) continue;
+      const p = toPoint(floor, i);
+      const d = (p.x - x) ** 2 + (p.z - z) ** 2;
+      if (d < bestDist) {
+        bestDist = d;
+        best = i;
+      }
+    }
+    return best;
+  };
+
+  /** The closest open cell in one connected patch, or -1 when the patch has none near */
+  const nearestCellInPart = (floor: NavFloor, x: number, z: number, partId: number) => {
+    const { blocked, part } = grids[floor];
+    let best = -1;
+    let bestDist = Infinity;
+    for (let i = 0; i < blocked.length; i++) {
+      if (blocked[i] || part[i] !== partId) continue;
       const p = toPoint(floor, i);
       const d = (p.x - x) ** 2 + (p.z - z) ** 2;
       if (d < bestDist) {
@@ -261,34 +303,6 @@ export function createVillaNav(furniture: THREE.Object3D[]): VillaNav {
     return null;
   };
 
-  /** Of all the spots with a way to `goal`, the closest to `from` */
-  const connected = (floor: NavFloor, goal: number, from: NavPoint): number => {
-    const { cols, rows, blocked } = grids[floor];
-    const seen = new Uint8Array(cols * rows);
-    const queue = [goal];
-    seen[goal] = 1;
-    let best = goal;
-    let bestDist = Infinity;
-    while (queue.length) {
-      const at = queue.pop()!;
-      const p = toPoint(floor, at);
-      const d = (p.x - from.x) ** 2 + (p.z - from.z) ** 2;
-      if (d < bestDist) {
-        bestDist = d;
-        best = at;
-      }
-      const c = at % cols;
-      const next = [c > 0 ? at - 1 : -1, c < cols - 1 ? at + 1 : -1, at - cols, at + cols];
-      for (let k = 0; k < 4; k++) {
-        const i = next[k];
-        if (i < 0 || i >= cols * rows || seen[i] || blocked[i]) continue;
-        seen[i] = 1;
-        queue.push(i);
-      }
-    }
-    return best;
-  };
-
   return {
     bounds: (floor) => AREAS[floor],
     contains: (floor, x, z) => {
@@ -308,18 +322,35 @@ export function createVillaNav(furniture: THREE.Object3D[]): VillaNav {
       // Direct straight-line fast path whenever there is an unobstructed line of sight!
       if (clear(floor, from, to)) return [to];
 
-      const goal = nearestCell(floor, to.x, to.z);
-      let cells = search(floor, nearestCell(floor, from.x, from.z), goal);
-      if (!cells) {
-        // Boxed in by furniture. Squeeze past to the closest spot that does lead there
-        const start = connected(floor, goal, from);
-        cells = search(floor, start, goal);
-        if (!cells) return [to];
+      const { blocked, part } = grids[floor];
+      // Where he stands. Inside a furniture footprint, the closest open cell
+      // is a step out of it; further than that he's somewhere the grid says
+      // he can't be, and snapping could put him the other side of a wall.
+      let start = toCell(floor, from.x, from.z);
+      const startBlocked = blocked[start] === 1;
+      if (startBlocked) {
+        start = nearestCell(floor, from.x, from.z);
+        const spot = toPoint(floor, start);
+        if (Math.hypot(spot.x - from.x, spot.z - from.z) > 1) return [];
       }
+      // The goal snaps only inside his own patch of floor. An open goal in
+      // another patch is a room he can't walk to from here: no route, and
+      // the caller keeps him where he is instead of walking through walls.
+      const goalCell = toCell(floor, to.x, to.z);
+      let goal: number;
+      if (!blocked[goalCell]) {
+        if (part[goalCell] !== part[start]) return [];
+        goal = goalCell;
+      } else {
+        goal = nearestCellInPart(floor, to.x, to.z, part[start]);
+        if (goal < 0) return [];
+      }
+      const cells = search(floor, start, goal);
+      if (!cells) return [];
       const points = cells.map((i) => toPoint(floor, i));
-      // The first spot only matters when he had to squeeze over to it
-      const squeezed = Math.hypot(points[0].x - from.x, points[0].z - from.z) > CELL * 2;
-      const out: NavPoint[] = squeezed ? [points[0]] : [];
+      // The first spot only matters when he had to step out of a footprint to it
+      const steppedOut = startBlocked || Math.hypot(points[0].x - from.x, points[0].z - from.z) > CELL * 2;
+      const out: NavPoint[] = steppedOut ? [points[0]] : [];
       let at = 0;
       while (at < points.length - 1) {
         let far = points.length - 1;
@@ -327,11 +358,18 @@ export function createVillaNav(furniture: THREE.Object3D[]): VillaNav {
         out.push(points[far]);
         at = far;
       }
-      // Trim redundant final point right next to exact destination
-      if (out.length > 0 && Math.hypot(out[out.length - 1].x - to.x, out[out.length - 1].z - to.z) < CELL * 1.4) {
+      // The exact goal only when the last step to it is clear; a goal inside
+      // furniture or a wall ends at the closest reachable cell instead of
+      // crossing whatever is in between
+      const last = out[out.length - 1] ?? points[0];
+      if (Math.hypot(last.x - to.x, last.z - to.z) < CELL * 1.4 && clear(floor, last, to)) {
         out.pop();
+        out.push(to);
+      } else if (clear(floor, last, to)) {
+        out.push(to);
+      } else if (!out.length) {
+        out.push(points[points.length - 1]);
       }
-      out.push(to);
       return out;
     },
   };

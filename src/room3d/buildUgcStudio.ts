@@ -226,7 +226,39 @@ export function buildUgcStudio(mats: StudioMaterials, reel: VideoReelHandle): Ug
   );
   box(2.1, 3.1, 0.04, plaster, -1.87, 1.6, BACK_Z - 0.0, walls);
   box(0.04, 3.1, GARAGE.z0 + 3.6, plaster, -6.6, 1.6, (GARAGE.z0 - 3.6) / 2, walls);
-  box(0.04, 3.1, 2.045 - BACK_WAY.z1, green, RIGHT_X, 1.6, (2.045 + BACK_WAY.z1) / 2, walls);
+  // Clear glass sections in the wall the UGC studio / man cave shares with
+  // the showroom, either side of the man cave TV: turning in the room
+  // catches the staircase tank through the showroom and its glass floor.
+  // Sightline glass only — the one tank stays at the staircase.
+  const sightGlass = new THREE.MeshStandardMaterial({
+    color: 0xa9dde0, // clear, tinted to match the teal epoxy floor/wall, blended in
+    transparent: true,
+    opacity: 0.06,
+    roughness: 0.03,
+    metalness: 0.1,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
+  const sightWindow = (at: number, z0: number, z1: number, y0: number, y1: number, name: string) => {
+    const pane = box(0.03, y1 - y0, z1 - z0, sightGlass, at, (y0 + y1) / 2, (z0 + z1) / 2, walls);
+    pane.name = name;
+    pane.renderOrder = 6;
+    pane.castShadow = pane.receiveShadow = false;
+    pane.raycast = () => {};
+    [y0, y1].forEach((y) => box(0.07, 0.07, z1 - z0 + 0.07, mats.black, at, y, (z0 + z1) / 2, walls));
+    [z0, z1, (z0 + z1) / 2].forEach((z) => box(0.07, y1 - y0, 0.06, mats.black, at, (y0 + y1) / 2, z, walls));
+  };
+  // The green wall, split round two glass sections (TV hangs between them)
+  box(0.04, 3.1, -1.75 - BACK_WAY.z1, green, RIGHT_X, 1.6, (-1.75 + BACK_WAY.z1) / 2, walls);
+  box(0.04, 3.1, 1.35 - -0.45, green, RIGHT_X, 1.6, (1.35 + -0.45) / 2, walls);
+  box(0.04, 3.1, 2.045 - 1.98, green, RIGHT_X, 1.6, (2.045 + 1.98) / 2, walls);
+  [-1.75, 1.35].forEach((z0) => {
+    const z1 = z0 === -1.75 ? -0.45 : 1.98;
+    box(0.04, 0.95, z1 - z0, green, RIGHT_X, 0.475, (z0 + z1) / 2, walls);
+    box(0.04, 3.15 - 2.55, z1 - z0, green, RIGHT_X, (3.15 + 2.55) / 2, (z0 + z1) / 2, walls);
+  });
+  sightWindow(RIGHT_X, -1.75, -0.45, 0.95, 2.55, 'UGC/man-cave to showroom sightline glass, toward staircase tank');
+  sightWindow(RIGHT_X, 1.35, 1.98, 0.95, 2.55, 'man-cave front sightline glass, toward staircase tank');
   box(0.04, 0.82, BACK_WAY.z1 + 3.625, green, RIGHT_X, 2.74, (BACK_WAY.z1 - 3.625) / 2, walls);
 
   // ---------- on to the back of the entry hall, and out into the tall hall ----------
@@ -243,8 +275,19 @@ export function buildUgcStudio(mats: StudioMaterials, reel: VideoReelHandle): Ug
 
   // The wall it shares with the entry hall, with a doorway across from the shop's
   const hallWall = (z0: number, z1: number, y0 = 0.05, y1 = 3.2) => box(0.1, y1 - y0, z1 - z0, mats.concrete, -3.24, (y0 + y1) / 2, (z0 + z1) / 2, walls);
-  hallWall(HALL.z0 - 0.1, HALL_DOORWAY.z0);
-  hallWall(HALL_DOORWAY.z1, TALL_HALL.z1);
+  // Clear glass sections in the entry hall's west wall, so the entry and
+  // the UGC/man-cave side see each other and on toward the staircase tank
+  const hallWindow = (z0: number, z1: number) => {
+    hallWall(z0, z1, 0.05, 1.0);
+    hallWall(z0, z1, 2.5, 3.2);
+    sightWindow(-3.24, z0, z1, 1.0, 2.5, 'entry hall to UGC/man-cave sightline glass, toward staircase tank');
+  };
+  hallWall(HALL.z0 - 0.1, 2.15);
+  hallWindow(2.15, 2.75);
+  hallWall(2.75, HALL_DOORWAY.z0);
+  hallWall(HALL_DOORWAY.z1, 5.45);
+  hallWindow(5.45, 6.35);
+  hallWall(6.35, TALL_HALL.z1);
   hallWall(HALL_DOORWAY.z0, HALL_DOORWAY.z1, HALL_DOORWAY.top);
 
   // Old brick up to the roof, on the garage's outside wall
@@ -1043,7 +1086,7 @@ export function buildUgcStudio(mats: StudioMaterials, reel: VideoReelHandle): Ug
         ctx.fillText(text, 512, y, 960);
         ctx.shadowBlur = 0;
       };
-      neon('UGC Studio', 128, 150, '#fff3f7', '#ff5c93');
+      neon('TheWclubbiggs VIP', 128, 150, '#fff3f7', '#ff5c93');
       if (seal) {
         ctx.save();
         ctx.beginPath();

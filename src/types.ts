@@ -451,9 +451,15 @@ export interface SiteSponsor {
   logoDataUrl?: string;
   slotTier: SiteSponsorTier;
   tierUsd?: 500 | 1500 | 3000;
+  /** Budget offered (USD, $500 floor); tierUsd is derived from it. */
+  rateUsd?: number;
   exclusiveTakeover?: boolean;
   durationHours?: number;
+  startsAt?: string;
   expiresAt?: string;
+  startsAtMs?: number;
+  expiresAtMs?: number;
+  /** False = pending payment/approval; only the owner activates a sponsor. */
   active: boolean;
   createdAt: string;
 }
@@ -470,10 +476,15 @@ export interface RadioAdSlot {
   slotPlan: RadioAdSlotPlan;
   durationUnits: number;
   rateUsd: number;
+  /** Actual run window length in hours, capped at 2 (plan/units are the request). */
+  durationHours?: number;
   startsAt: string;
   expiresAt: string;
+  startsAtMs?: number;
+  expiresAtMs?: number;
   accentTone: RadioAdSlotAccent;
   exclusiveTakeover?: boolean;
+  /** False = pending payment/approval; only the owner activates a slot. */
   active: boolean;
   createdAt: string;
 }

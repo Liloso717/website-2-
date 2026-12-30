@@ -36,7 +36,7 @@ const VIEWS: { id: VillaView; label: string; title: string; icon: LucideIcon }[]
 
 const PLACES: { id: VillaPlace; label: string }[] = [
   { id: 'shop', label: 'Showroom' },
-  { id: 'studio', label: 'UGC studio' },
+  { id: 'studio', label: 'TheWclubbiggs VIP' },
   { id: 'garage', label: 'Garage' },
   { id: 'loft', label: 'Loft' },
   { id: 'calendar', label: 'Live calendar' },

@@ -430,11 +430,18 @@ export function buildBackyard(): BackyardHandle {
     box(back, 0.1, 0.34, 0.12, x, 1.85, -4.04, black);
     backGlow.add(place(new THREE.SphereGeometry(0.075, 12, 10), x, 1.85, -4.14), tint(0xffb066, 1.6));
   });
-  // A step down to the patio
-  const step = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.05, 0.75), createEpoxyTigerFloor());
-  step.position.set(DOOR_X, 0.065, -4.32);
+  // A step down to the patio: a face each way at the old box's top and
+  // bottom, never one transparent box blending through itself
+  const stepMat = createEpoxyTigerFloor();
+  const step = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.75), stepMat);
+  step.rotation.x = -Math.PI / 2;
+  step.position.set(DOOR_X, 0.09, -4.32);
   step.renderOrder = 2;
-  facade.add(step);
+  const stepUnder = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.75), stepMat);
+  stepUnder.rotation.x = Math.PI / 2;
+  stepUnder.position.set(DOOR_X, 0.04, -4.32);
+  stepUnder.renderOrder = 2;
+  facade.add(step, stepUnder);
 
   // ---------- the sign, on the house and on the far fence ----------
   const signArt = paintGameSign();

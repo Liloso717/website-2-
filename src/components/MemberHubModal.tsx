@@ -21,9 +21,11 @@ import {
 } from 'lucide-react';
 import { User as FirebaseUser } from 'firebase/auth';
 import { MemberEnrollment, VipAccountType, VipBillingCycle } from '../types';
+import { cashAppLink } from '../config/advertise';
 import {
   clearLocalMemberProfile,
   enrollOfficialMember,
+  loadLocalPendingMember,
 } from '../services/community';
 import { formatUsd } from '../utils/coreMetrics';
 import { CrumpleReceipt, CrumpleReceiptData } from './CrumpleReceipt';
@@ -38,6 +40,10 @@ export interface MemberHubModalProps {
   onOpenFreeProfile: () => void;
   onOpenVisuals: () => void;
 }
+
+
+/** Mike's YouTube channel — the members-only videos live there. */
+const YOUTUBE_CHANNEL_URL = 'https://www.youtube.com/@Thewclubbiggs';
 
 const VIP_PLANS: Record<
   VipAccountType,
@@ -171,6 +177,9 @@ export function MemberHubModal({
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [memberReceipt, setMemberReceipt] = useState<CrumpleReceiptData | null>(null);
+  const [pendingMember, setPendingMember] = useState<MemberEnrollment | null>(() =>
+    loadLocalPendingMember()
+  );
 
   const isMember = Boolean(memberProfile && memberProfile.status === 'active');
 
@@ -197,7 +206,7 @@ export function MemberHubModal({
     e.preventDefault();
     setErrorMsg(null);
     if (!fullName.trim() || !email.trim() || !email.includes('@')) {
-      setErrorMsg('Please enter your name and a valid email address to activate VIP membership.');
+      setErrorMsg('Please enter your name and a valid email address to request VIP membership.');
       return;
     }
     setSubmitting(true);
@@ -212,6 +221,7 @@ export function MemberHubModal({
         priceUsd: billingSummary.billedTodayUsd,
         uid: firebaseUser?.uid,
       });
+      setPendingMember(enrolled);
       onMemberEnrolled(enrolled);
       setMemberReceipt({
         receiptNumber: `VIP-${Date.now().toString().slice(-6)}`,
@@ -224,7 +234,7 @@ export function MemberHubModal({
           day: 'numeric',
           year: 'numeric',
         }),
-        statusLabel: 'VIP MEMBERSHIP ACTIVE',
+        statusLabel: 'VIP REQUEST PENDING — not active until payment is confirmed',
         items: [
           {
             label: selectedPlan.tierName,
@@ -235,17 +245,17 @@ export function MemberHubModal({
             amount: formatUsd(billingSummary.billedTodayUsd),
           },
           {
-            label: 'VIP Perks Unlocked',
-            detail: 'Code WCLUBVIP25 (25% Merch) · 30% Off Events',
-            amount: 'INCLUDED',
+            label: 'VIP Perks',
+            detail: 'Unlock after payment is confirmed + approved',
+            amount: 'PENDING',
           },
         ],
         totalLabel: billingCycle === 'yearly' ? 'Annual Total' : 'Monthly Total',
         totalAmount: formatUsd(billingSummary.billedTodayUsd),
-        notes: 'Welcome to W Club VIP. Click receipt to crumple & toss.',
+        notes: 'Pay on Cash App ($thewclubbiggsllc) — VIP unlocks once Biggs confirms payment. This receipt alone does not activate VIP.',
       });
     } catch {
-      setErrorMsg('Could not complete VIP sign up right now. Please try again.');
+      setErrorMsg('Could not send your VIP request right now. Please try again.');
     } finally {
       setSubmitting(false);
     }
@@ -253,6 +263,29 @@ export function MemberHubModal({
 
   return (
     <div className="space-y-5">
+      {/* YouTube members-only — the man cave lounge opens this modal */}
+      <div className="rounded-[24px] bg-[#111318] text-white border border-white/10 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="space-y-1">
+          <div className="inline-flex items-center gap-1.5 text-[13px] font-extrabold uppercase tracking-[0.14em] text-red-400">
+            <Play className="w-3.5 h-3.5 fill-current" />
+            <span>YouTube Members Only</span>
+          </div>
+          <p className="text-xs text-slate-300 leading-relaxed max-w-md">
+            Members-only videos, early premieres and behind-the-scenes live on Biggs's YouTube
+            channel. Join there to watch them.
+          </p>
+        </div>
+        <a
+          href={YOUTUBE_CHANNEL_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="shrink-0 min-h-[48px] px-5 rounded-2xl bg-[#FF0033] hover:bg-[#E6002E] text-white text-sm font-black inline-flex items-center justify-center gap-2 no-underline"
+        >
+          <Play className="w-4 h-4 fill-current" />
+          <span>Watch Members-Only on YouTube</span>
+        </a>
+      </div>
+
       {/* Polished VIP Header & Clear Monthly <-> Yearly Toggle */}
       <div className="rounded-[24px] bg-[#0F172A] text-white border border-slate-800 p-5 space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-4">
@@ -465,6 +498,29 @@ export function MemberHubModal({
         />
       )}
 
+      {!isMember && pendingMember && (
+        <div className="rounded-2xl bg-amber-50 border border-amber-300 p-4 space-y-2.5">
+          <div className="text-sm font-black text-amber-900">
+            VIP request pending — not active yet
+          </div>
+          <p className="text-xs text-amber-900/80 leading-relaxed">
+            {pendingMember.tier} for @{pendingMember.handle} is logged. Pay{' '}
+            {pendingMember.priceUsd ? `$${pendingMember.priceUsd.toLocaleString()}` : 'your plan amount'} on
+            Cash App ($thewclubbiggsllc); VIP perks unlock only after Biggs confirms payment and activates you.
+          </p>
+          {pendingMember.priceUsd ? (
+            <a
+              href={cashAppLink(pendingMember.priceUsd)}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="w-full min-h-[48px] rounded-2xl bg-[#00D632] hover:bg-[#00BE2C] text-[#052E16] text-sm font-black inline-flex items-center justify-center no-underline"
+            >
+              {`Pay on Cash App · $${pendingMember.priceUsd.toLocaleString()}`}
+            </a>
+          ) : null}
+        </div>
+      )}
+
       {/* Enrollment Form (when not yet an Official VIP Member) */}
       {!isMember && (
         <form
@@ -474,13 +530,16 @@ export function MemberHubModal({
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
               <h4 className="text-[16px] font-black text-[#111318]">
-                Activate {selectedPlan.tierName} — {formatUsd(billingSummary.billedTodayUsd)}/
+                Request {selectedPlan.tierName} — {formatUsd(billingSummary.billedTodayUsd)}/
                 {billingCycle === 'yearly' ? 'yr' : 'mo'}
               </h4>
               <p className="text-[12px] text-slate-500">
                 {billingCycle === 'yearly'
                   ? `Annual plan saves ${formatUsd(billingSummary.annualSavingsUsd, false)} (${billingSummary.annualSavingsPct}% off).`
                   : 'Monthly flexible billing. Switch to Yearly anytime to save up to 27%.'}
+              </p>
+              <p className="text-[12px] font-semibold text-amber-700">
+                Request only — VIP activates after Cash App payment is confirmed, not on submit.
               </p>
             </div>
             {!firebaseUser && (
@@ -550,8 +609,8 @@ export function MemberHubModal({
             <ShieldCheck className="w-4 h-4 text-amber-300" />
             <span>
               {submitting
-                ? 'Activating VIP Membership...'
-                : `Join ${selectedPlan.tierName} · ${formatUsd(billingSummary.billedTodayUsd)}/${
+                ? 'Sending VIP Request...'
+                : `Request ${selectedPlan.tierName} · ${formatUsd(billingSummary.billedTodayUsd)}/${
                     billingCycle === 'yearly' ? 'yr' : 'mo'
                   }`}
             </span>

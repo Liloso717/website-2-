@@ -35,6 +35,33 @@ const rememberVotedCity = (key: string) => {
   }
 };
 
+// A vote that saved but whose contact didn't: retry sends contact only,
+// never a second vote. Stored without the contact itself (no PII at rest).
+const PENDING_CONTACT_KEY = 'wcb-tour-city-pending-contact-v1';
+interface PendingCityContact {
+  requestId: string;
+  city: string;
+  stateOrCountry?: string;
+  voteKey: string;
+}
+const loadPendingContact = (): PendingCityContact | null => {
+  try {
+    const raw = window.localStorage.getItem(PENDING_CONTACT_KEY);
+    const parsed = raw ? (JSON.parse(raw) as PendingCityContact) : null;
+    return parsed && parsed.requestId && parsed.city && parsed.voteKey ? parsed : null;
+  } catch {
+    return null;
+  }
+};
+const savePendingContact = (pending: PendingCityContact | null) => {
+  try {
+    if (pending) window.localStorage.setItem(PENDING_CONTACT_KEY, JSON.stringify(pending));
+    else window.localStorage.removeItem(PENDING_CONTACT_KEY);
+  } catch {
+    // Private browsing: retry still works within this session via state.
+  }
+};
+
 /** Loose email-or-phone check, matching what firestore.rules accepts for tour_city_contacts. */
 const looksLikeContact = (value: string) =>
   /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(value) || /^[+0-9][0-9\s\-().]{6,31}$/.test(value);
@@ -105,6 +132,9 @@ export function TicketsView({
 }: TicketsViewProps) {
   const [reqContact, setReqContact] = useState('');
   const [voteNotice, setVoteNotice] = useState<string | null>(null);
+  const [pendingContact, setPendingContact] = useState<PendingCityContact | null>(() =>
+    loadPendingContact()
+  );
 
   // City demand leaderboard: every public city request, grouped and ranked.
   const cityDemand = useMemo<CityDemandRow[]>(() => {
@@ -218,15 +248,21 @@ export function TicketsView({
             e.preventDefault();
             if (!reqCity.trim() || !reqSong.trim() || reqSubmitting) return;
             const voteKey = cityVoteKey(reqCity, reqState);
-            if (loadVotedCities().includes(voteKey)) {
+            const cleanContact = reqContact.trim();
+            // Contact-only retry: the vote already saved, only the contact failed.
+            const retry = pendingContact && pendingContact.voteKey === voteKey ? pendingContact : null;
+            if (!retry && loadVotedCities().includes(voteKey)) {
               setVoteNotice(
                 `You already voted for ${reqCity.trim()} on this device — your vote is counted. Pick a different city to vote again.`
               );
               return;
             }
-            const cleanContact = reqContact.trim();
             if (cleanContact && !looksLikeContact(cleanContact)) {
               setVoteNotice('That contact does not look like an email or phone number — check it, or leave it blank.');
+              return;
+            }
+            if (retry && !cleanContact) {
+              setVoteNotice('Your vote for this city already counted — add your email or phone above and tap again to save just the contact.');
               return;
             }
             setVoteNotice(null);
@@ -243,29 +279,51 @@ export function TicketsView({
                   ? `$${cleanBudget}`
                   : cleanBudget
                 : 'Fan Vote';
-              const savedRequest = await submitTourCityRequest({
-                city: cleanCity,
-                stateOrCountry: cleanState || undefined,
-                songTitle: cleanBudget
-                  ? `${cleanSong} · Budget: ${formattedBudget}`
-                  : cleanSong,
-                fanName: reqFanName.trim() || currentUser?.displayName || undefined,
-              });
-              rememberVotedCity(voteKey);
+              let requestId = retry?.requestId;
+              if (!retry) {
+                const savedRequest = await submitTourCityRequest({
+                  city: cleanCity,
+                  stateOrCountry: cleanState || undefined,
+                  songTitle: cleanBudget
+                    ? `${cleanSong} · Budget: ${formattedBudget}`
+                    : cleanSong,
+                  fanName: reqFanName.trim() || currentUser?.displayName || undefined,
+                });
+                requestId = savedRequest.requestId;
+              }
               let contactNote = '';
-              if (cleanContact) {
+              if (cleanContact && requestId) {
                 try {
                   // Private collection only — contact details never go in the public request.
                   await submitTourCityContact({
-                    requestId: savedRequest.requestId,
+                    requestId,
                     city: cleanCity,
                     stateOrCountry: cleanState || undefined,
                     contact: cleanContact,
                   });
                   contactNote = ' We will hit you if a show lands there.';
                 } catch {
-                  contactNote = ' Your vote counted, but we could not save your contact — try again next time.';
+                  // Vote counted, contact not saved: keep the form filled and
+                  // remember nothing as "voted" yet, so retry is contact-only.
+                  const pending: PendingCityContact = {
+                    requestId,
+                    city: cleanCity,
+                    stateOrCountry: cleanState || undefined,
+                    voteKey,
+                  };
+                  setPendingContact(pending);
+                  savePendingContact(pending);
+                  setVoteNotice(
+                    `Your vote for ${cleanCity} counted, but we could not save your contact. Tap Submit again to retry just the contact — you won't vote twice.`
+                  );
+                  return;
                 }
+              }
+              // Only now — vote and contact both saved — mark this city voted.
+              rememberVotedCity(voteKey);
+              if (pendingContact?.voteKey === voteKey) {
+                setPendingContact(null);
+                savePendingContact(null);
               }
               playIpodSound('confirm');
               setReqSuccess(`Logged! ${cleanCity} requesting "${cleanSong}".${contactNote}`);
@@ -295,6 +353,8 @@ export function TicketsView({
               setReqSong('');
               setReqBudget('');
               setReqContact('');
+            } catch {
+              setVoteNotice('Could not send that right now — check your connection and tap Submit again. Nothing was saved yet.');
             } finally {
               setReqSubmitting(false);
             }

@@ -296,7 +296,7 @@ service cloud.firestore {
              data.note is string && data.note.size() > 0 && data.note.size() <= 280 &&
              (!('trackTag' in data) || (data.trackTag is string && data.trackTag.size() <= 120)) &&
              (!('pinType' in data) || (data.pinType in ['note', 'clip', 'battle', 'fan_art'])) &&
-             (!('mediaUrl' in data) || (data.mediaUrl is string && data.mediaUrl.size() <= 350000)) &&
+             (!('mediaUrl' in data) || (data.mediaUrl is string && data.mediaUrl.size() <= 300 && data.mediaUrl.matches('^https://[^/]+\\.[^/]+(/.*)?$'))) &&
              (!('taggedHandles' in data) || (
                data.taggedHandles is list &&
                data.taggedHandles.size() <= 10 &&
@@ -538,27 +538,34 @@ service cloud.firestore {
 
     function isValidAdRequest(data) {
       return data.keys().hasAll([
-               'requestId', 'name', 'contact', 'packageId', 'packageName',
+               'requestId', 'name', 'contact', 'brandLink', 'packageId', 'packageName',
                'tierUsd', 'priceUsd', 'adCount', 'durationHours', 'exclusiveTakeover',
+               'startsAt', 'expiresAt', 'startsAtMs', 'expiresAtMs',
                'status', 'createdAt'
              ]) &&
              data.keys().hasOnly([
                'requestId', 'name', 'contact', 'brandLink', 'packageId', 'packageName',
                'tierUsd', 'priceUsd', 'adCount', 'durationHours', 'exclusiveTakeover',
-               'startDate', 'startTime', 'message', 'status', 'createdAt'
+               'startDate', 'startTime', 'startsAt', 'expiresAt', 'startsAtMs', 'expiresAtMs',
+               'message', 'status', 'createdAt'
              ]) &&
              isValidId(data.requestId) &&
              data.name is string && data.name.size() > 0 && data.name.size() <= 100 &&
              data.contact is string && data.contact.size() > 3 && data.contact.size() <= 150 &&
-             (!('brandLink' in data) || (data.brandLink is string && data.brandLink.size() <= 240 && data.brandLink.matches('^https?://.*'))) &&
+             (data.brandLink is string && data.brandLink.size() <= 240 && data.brandLink.matches('^https?://[^/]+\\.[^/]+(/.*)?$')) &&
              data.packageId is string && data.packageId.size() > 0 && data.packageId.size() <= 40 &&
              data.packageName is string && data.packageName.size() > 0 && data.packageName.size() <= 80 &&
              data.tierUsd in [500, 1500, 3000] &&
              data.adCount is number && data.adCount >= 1 && data.adCount <= 10 &&
              (data.tierUsd != 3000 || data.adCount == 1) &&
              data.priceUsd is number && data.priceUsd >= 500 && data.priceUsd >= data.tierUsd * data.adCount && data.priceUsd <= 50000 &&
-             data.durationHours is number && data.durationHours > 0 && data.durationHours <= 2 &&
+             data.durationHours is number && data.durationHours >= 0.5 && data.durationHours <= 2 &&
              data.exclusiveTakeover is bool && data.exclusiveTakeover == (data.tierUsd == 3000) &&
+             data.startsAt is string && data.startsAt.size() > 0 && data.startsAt.size() <= 40 &&
+             data.expiresAt is string && data.expiresAt.size() > 0 && data.expiresAt.size() <= 40 &&
+             data.startsAtMs is number && data.startsAtMs > 0 &&
+             data.expiresAtMs is number &&
+             data.expiresAtMs == data.startsAtMs + data.durationHours * 3600000 &&
              (!('startDate' in data) || (data.startDate is string && data.startDate.size() == 10)) &&
              (!('startTime' in data) || (data.startTime is string && data.startTime.size() == 5)) &&
              (!('message' in data) || (data.message is string && data.message.size() <= 500)) &&
@@ -619,7 +626,7 @@ service cloud.firestore {
 
     // Entity Validation: MemberEnrollment
     function isValidMembership(data) {
-      return data.keys().hasAll(['memberId', 'fullName', 'email', 'handle', 'tier', 'status', 'createdAt']) &&
+      return data.keys().hasAll(['memberId', 'fullName', 'email', 'handle', 'tier', 'accountType', 'billingCycle', 'priceUsd', 'status', 'createdAt']) &&
              data.keys().hasOnly([
                'memberId', 'uid', 'fullName', 'email', 'handle', 'tier',
                'accountType', 'billingCycle', 'priceUsd', 'status', 'createdAt'
@@ -629,20 +636,24 @@ service cloud.firestore {
              data.fullName is string && data.fullName.size() > 0 && data.fullName.size() <= 100 &&
              data.email is string && data.email.size() > 3 && data.email.size() <= 150 &&
              data.handle is string && data.handle.size() > 0 && data.handle.size() <= 32 &&
-             data.tier in ['All-Access Member', 'VIP Studio Member', 'Creator VIP', 'Brand VIP Club'] &&
-             (!('accountType' in data) || data.accountType in ['creator', 'brand']) &&
-             (!('billingCycle' in data) || data.billingCycle in ['monthly', 'yearly']) &&
-             (!('priceUsd' in data) || (data.priceUsd is number && data.priceUsd >= 0 && data.priceUsd <= 100000)) &&
+             (
+               (data.tier == 'Creator VIP' && data.accountType == 'creator' &&
+                ((data.billingCycle == 'monthly' && data.priceUsd == 19) ||
+                 (data.billingCycle == 'yearly' && data.priceUsd == 168))) ||
+               (data.tier == 'Brand VIP Club' && data.accountType == 'brand' &&
+                ((data.billingCycle == 'monthly' && data.priceUsd == 79) ||
+                 (data.billingCycle == 'yearly' && data.priceUsd == 696)))
+             ) &&
              data.status in ['active', 'pending'] &&
              data.createdAt is string && data.createdAt.size() > 0 && data.createdAt.size() <= 40;
     }
 
     // Entity Validation: VillaAd (Public ad on the 3D villa's billboard or signs — zero PII)
     function isValidVillaAd(data) {
-      return data.keys().hasAll(['spaceId', 'brandName', 'updatedAt']) &&
+      return data.keys().hasAll(['spaceId', 'brandName', 'tierUsd', 'exclusiveTakeover', 'durationHours', 'startsAt', 'expiresAt', 'updatedAt']) &&
              data.keys().hasOnly([
                'spaceId', 'brandName', 'tagline', 'websiteUrl', 'imageDataUrl',
-               'tierUsd', 'exclusiveTakeover', 'durationHours', 'expiresAt',
+               'tierUsd', 'exclusiveTakeover', 'durationHours', 'startsAt', 'expiresAt',
                'endsOn', 'updatedAt'
              ]) &&
              data.spaceId in ['billboard', 'street-sign', 'studio-banner', 'shop-tv'] &&
@@ -650,11 +661,11 @@ service cloud.firestore {
              (!('tagline' in data) || (data.tagline is string && data.tagline.size() <= 110)) &&
              (!('websiteUrl' in data) || (data.websiteUrl is string && data.websiteUrl.size() <= 240 && data.websiteUrl.matches('^https?://.*'))) &&
              (!('imageDataUrl' in data) || (data.imageDataUrl is string && data.imageDataUrl.size() <= 400000 && data.imageDataUrl.matches('^data:image/jpeg;base64,.*'))) &&
-             (!('tierUsd' in data) || data.tierUsd in [500, 1500, 3000]) &&
-             (!('exclusiveTakeover' in data) || data.exclusiveTakeover is bool) &&
-             (!('exclusiveTakeover' in data) || data.exclusiveTakeover == false || ('tierUsd' in data && data.tierUsd == 3000)) &&
-             (!('durationHours' in data) || (data.durationHours is number && data.durationHours > 0 && data.durationHours <= 2)) &&
-             (!('expiresAt' in data) || (data.expiresAt is string && data.expiresAt.size() > 0 && data.expiresAt.size() <= 40)) &&
+             data.tierUsd in [500, 1500, 3000] &&
+             data.exclusiveTakeover is bool && data.exclusiveTakeover == (data.tierUsd == 3000) &&
+             data.durationHours is number && data.durationHours >= 0.5 && data.durationHours <= 2 &&
+             data.startsAt is string && data.startsAt.size() > 0 && data.startsAt.size() <= 40 &&
+             data.expiresAt is string && data.expiresAt.size() > 0 && data.expiresAt.size() <= 40 &&
              (!('endsOn' in data) || isValidDateKey(data.endsOn)) &&
              data.updatedAt is string && data.updatedAt.size() > 0 && data.updatedAt.size() <= 40;
     }
@@ -662,12 +673,16 @@ service cloud.firestore {
     // Entity Validation: SiteSponsor (Public main-page frame showcase — zero PII)
     function isValidSiteSponsor(data) {
       return data.keys().hasAll([
-               'sponsorId', 'brandName', 'tagline', 'accentTone', 'slotTier', 'active', 'createdAt'
+               'sponsorId', 'brandName', 'tagline', 'accentTone', 'slotTier',
+               'tierUsd', 'rateUsd', 'exclusiveTakeover', 'durationHours',
+               'startsAt', 'expiresAt', 'startsAtMs', 'expiresAtMs',
+               'active', 'createdAt'
              ]) &&
              data.keys().hasOnly([
                'sponsorId', 'brandName', 'tagline', 'websiteUrl', 'badgeText',
-               'accentTone', 'logoDataUrl', 'slotTier', 'tierUsd',
-               'exclusiveTakeover', 'durationHours', 'expiresAt', 'active', 'createdAt'
+               'accentTone', 'logoDataUrl', 'slotTier', 'tierUsd', 'rateUsd',
+               'exclusiveTakeover', 'durationHours', 'startsAt', 'expiresAt',
+               'startsAtMs', 'expiresAtMs', 'active', 'createdAt'
              ]) &&
              isValidId(data.sponsorId) &&
              data.brandName is string && data.brandName.size() > 0 && data.brandName.size() <= 60 &&
@@ -676,11 +691,18 @@ service cloud.firestore {
              (!('badgeText' in data) || (data.badgeText is string && data.badgeText.size() > 0 && data.badgeText.size() <= 18)) &&
              data.accentTone in ['gold', 'cobalt', 'orange', 'emerald', 'rose', 'obsidian'] &&
              (!('logoDataUrl' in data) || (data.logoDataUrl is string && data.logoDataUrl.size() <= 90000)) &&
-             data.slotTier in ['$500 Tier', '$1,500 Tier', '$3,000 Takeover', '1-Day Frame', '7-Day Frame', '30-Day Frame', 'Season Partner'] &&
-             (!('tierUsd' in data) || data.tierUsd in [500, 1500, 3000]) &&
-             (!('exclusiveTakeover' in data) || data.exclusiveTakeover is bool) &&
-             (!('durationHours' in data) || (data.durationHours is number && data.durationHours > 0 && data.durationHours <= 2)) &&
-             (!('expiresAt' in data) || (data.expiresAt is string && data.expiresAt.size() > 0 && data.expiresAt.size() <= 40)) &&
+             data.tierUsd in [500, 1500, 3000] &&
+             data.rateUsd is number && data.rateUsd >= 500 && data.rateUsd <= 50000 &&
+             ((data.tierUsd == 500 && data.rateUsd < 1500 && data.slotTier == '$500 Tier') ||
+              (data.tierUsd == 1500 && data.rateUsd >= 1500 && data.rateUsd < 3000 && data.slotTier == '$1,500 Tier') ||
+              (data.tierUsd == 3000 && data.rateUsd >= 3000 && data.slotTier == '$3,000 Takeover')) &&
+             data.exclusiveTakeover is bool && data.exclusiveTakeover == (data.tierUsd == 3000) &&
+             data.durationHours is number && data.durationHours >= 0.5 && data.durationHours <= 2 &&
+             data.startsAt is string && data.startsAt.size() > 0 && data.startsAt.size() <= 40 &&
+             data.expiresAt is string && data.expiresAt.size() > 0 && data.expiresAt.size() <= 40 &&
+             data.startsAtMs is number && data.startsAtMs > 0 &&
+             data.expiresAtMs is number &&
+             data.expiresAtMs == data.startsAtMs + data.durationHours * 3600000 &&
              data.active is bool &&
              data.createdAt is string && data.createdAt.size() > 0 && data.createdAt.size() <= 40;
     }
@@ -720,11 +742,15 @@ service cloud.firestore {
     function isValidRadioAdSlot(data) {
       return data.keys().hasAll([
                'slotId', 'stationOrBrand', 'adCopy', 'slotPlan', 'durationUnits',
-               'rateUsd', 'startsAt', 'expiresAt', 'accentTone', 'active', 'createdAt'
+               'durationHours', 'rateUsd', 'startsAt', 'expiresAt',
+               'startsAtMs', 'expiresAtMs', 'accentTone', 'exclusiveTakeover',
+               'active', 'createdAt'
              ]) &&
              data.keys().hasOnly([
                'slotId', 'stationOrBrand', 'adCopy', 'websiteUrl', 'slotPlan',
-               'durationUnits', 'rateUsd', 'startsAt', 'expiresAt', 'accentTone', 'active', 'createdAt'
+               'durationUnits', 'durationHours', 'rateUsd', 'startsAt', 'expiresAt',
+               'startsAtMs', 'expiresAtMs', 'accentTone', 'exclusiveTakeover',
+               'active', 'createdAt'
              ]) &&
              isValidId(data.slotId) &&
              data.stationOrBrand is string && data.stationOrBrand.size() > 0 && data.stationOrBrand.size() <= 60 &&
@@ -732,9 +758,14 @@ service cloud.firestore {
              (!('websiteUrl' in data) || (data.websiteUrl is string && data.websiteUrl.size() <= 240 && data.websiteUrl.matches('^https?://.*'))) &&
              data.slotPlan in ['Hourly', 'Daily', 'Weekly'] &&
              data.durationUnits is number && data.durationUnits >= 1 && data.durationUnits <= 24 &&
-             data.rateUsd is number && data.rateUsd >= 1 && data.rateUsd <= 50000 &&
+             data.durationHours is number && data.durationHours >= 0.5 && data.durationHours <= 2 &&
+             data.rateUsd is number && data.rateUsd >= 500 && data.rateUsd <= 50000 &&
+             data.exclusiveTakeover is bool && data.exclusiveTakeover == (data.rateUsd >= 3000) &&
              data.startsAt is string && data.startsAt.size() > 0 && data.startsAt.size() <= 40 &&
              data.expiresAt is string && data.expiresAt.size() > 0 && data.expiresAt.size() <= 40 &&
+             data.startsAtMs is number && data.startsAtMs > 0 &&
+             data.expiresAtMs is number &&
+             data.expiresAtMs == data.startsAtMs + data.durationHours * 3600000 &&
              data.accentTone in ['orange', 'cobalt', 'gold', 'emerald', 'rose'] &&
              data.active is bool &&
              data.createdAt is string && data.createdAt.size() > 0 && data.createdAt.size() <= 40;
@@ -1667,23 +1698,32 @@ service cloud.firestore {
 
     // Official Member Sign Ups (PII protected: owner or admin read only)
     match /memberships/{memberId} {
+      // Public sign-up is a pending request only — no free VIP. When the caller
+      // has any account (Google or guest) the record must be bound to that uid;
+      // a caller with no account at all may still leave a pending request.
       allow create: if isValidId(memberId) &&
                     incoming().memberId == memberId &&
-                    isValidMembership(incoming());
-      allow read: if isAdmin() || (isSignedIn() && existing().uid == request.auth.uid);
+                    isValidMembership(incoming()) &&
+                    (isAdmin() || incoming().status == 'pending') &&
+                    (!hasAnyAuth() || ('uid' in incoming() && incoming().uid == request.auth.uid)) &&
+                    (!('uid' in incoming()) || (hasAnyAuth() && incoming().uid == request.auth.uid));
+      allow read: if isAdmin() || (hasAnyAuth() && 'uid' in existing() && existing().uid == request.auth.uid);
+      allow update: if isValidId(memberId) &&
+                    isAdmin() &&
+                    isValidMembership(incoming()) &&
+                    incoming().memberId == existing().memberId &&
+                    incoming().createdAt == existing().createdAt;
       allow delete: if isValidId(memberId) && isAdmin();
     }
 
     // Site Sponsors featured in the Main Page Top Frame Slot (Public display, zero PII)
     match /site_sponsors/{sponsorId} {
       allow read: if true;
+      // Public create is pending/inactive only; the owner activates after payment.
       allow create: if isValidId(sponsorId) &&
                     incoming().sponsorId == sponsorId &&
-                    incoming().active == true &&
                     isValidSiteSponsor(incoming()) &&
-                    ((!('exclusiveTakeover' in incoming()) || incoming().exclusiveTakeover == false) &&
-                     incoming().slotTier != '$3,000 Takeover' &&
-                     (!('tierUsd' in incoming()) || incoming().tierUsd != 3000) || isAdmin());
+                    (incoming().active == false || isAdmin());
       allow update: if isValidId(sponsorId) &&
                     isAdmin() &&
                     isValidSiteSponsor(incoming()) &&
@@ -1734,10 +1774,11 @@ service cloud.firestore {
     // Paid Radio On-Air Ad Slots (Hourly, Daily, Weekly — Public display, zero PII)
     match /radio_ad_slots/{slotId} {
       allow read: if true;
+      // Public create is pending/inactive only; the owner activates after payment.
       allow create: if isValidId(slotId) &&
                     incoming().slotId == slotId &&
-                    incoming().active == true &&
-                    isValidRadioAdSlot(incoming());
+                    isValidRadioAdSlot(incoming()) &&
+                    (incoming().active == false || isAdmin());
       allow update: if isValidId(slotId) &&
                     isAdmin() &&
                     isValidRadioAdSlot(incoming()) &&
@@ -2339,7 +2380,7 @@ service cloud.firestore {
                     incoming().transferId == transferId &&
                     isValidUgcTransfer(incoming()) &&
                     (
-                      (incoming().transferType == 'pay' && incoming().status == 'completed') ||
+                      (incoming().transferType == 'pay' && incoming().status in ['pending', 'completed']) ||
                       (incoming().transferType == 'request' && incoming().status == 'pending')
                     );
       allow update: if hasAnyAuth() &&

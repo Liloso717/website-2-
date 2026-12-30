@@ -1,6 +1,7 @@
 import { useState, type Dispatch, type SetStateAction } from 'react';
 import type { User as FirebaseUser } from 'firebase/auth';
 import { Calendar, CheckCircle2, DollarSign, Ticket } from 'lucide-react';
+import { cashAppLink } from '../../config/advertise';
 import { BIZ_CONTACT, submitEventTicketBooking } from '../../services/community';
 import {
   createUgcTransfer,
@@ -110,6 +111,7 @@ export function BookMeView({
         .slice(0, 20) || 'client'}`;
       const tx = await createUgcTransfer({
         transferType: 'pay',
+        pledge: true,
         amountUsd: amount,
         note:
           step2Memo.trim() ||
@@ -127,12 +129,12 @@ export function BookMeView({
         prev
           ? {
               ...prev,
-              statusLabel: `PAID $${tx.amountUsd.toLocaleString()} to @mrbiggs717o · Booking Locked`,
+              statusLabel: `Pledge logged $${tx.amountUsd.toLocaleString()} · NOT paid/locked until Cash App payment is confirmed`,
               items: [
                 ...prev.items,
                 {
-                  label: 'Step 2 Payment Sent',
-                  detail: `To @mrbiggs717o · Ref ${tx.transferId.slice(-6).toUpperCase()}`,
+                  label: 'Step 2 Pledge Logged (pending)',
+                  detail: `Pay $thewclubbiggsllc on Cash App · Ref ${tx.transferId.slice(-6).toUpperCase()}`,
                   amount: `$${tx.amountUsd.toLocaleString()}`,
                 },
               ],
@@ -141,7 +143,7 @@ export function BookMeView({
       );
     } catch (err) {
       setStep2Error(
-        err instanceof Error ? err.message : 'Could not send payment right now.'
+        err instanceof Error ? err.message : 'Could not log that pledge right now.'
       );
     } finally {
       setStep2Paying(false);
@@ -154,7 +156,7 @@ export function BookMeView({
       <CrinkledNotebookScrap className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <div className="text-[12px] font-semibold uppercase tracking-[0.14em] text-[#78716C]">
-            {customShowRef ? 'Step 2 of 2 · Pay to Lock Booking' : 'Step 1 of 2 · Booking Offer'}
+            {customShowRef ? 'Step 2 of 2 · Pledge + Pay on Cash App' : 'Step 1 of 2 · Booking Offer'}
           </div>
           <h3
             className="text-xl sm:text-2xl font-bold text-[#141311] mt-0.5 leading-tight"
@@ -205,26 +207,40 @@ export function BookMeView({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <div className="text-[11px] font-black uppercase tracking-[0.14em] text-[#00D632]">
-                  Step 2 · Pay Mrbiggs717o (@mrbiggs717o)
+                  Step 2 · Pledge, then pay Mrbiggs717o on Cash App
                 </div>
                 <h4 className="text-base font-extrabold text-white mt-0.5">
-                  Lock Your {tourBookingForm.type} Booking
+                  {tourBookingForm.type} Booking — pending until payment is confirmed
                 </h4>
+                <p className="text-xs text-white/70 mt-1">
+                  Logging a pledge here does not pay or lock anything. Pay $thewclubbiggsllc on Cash App; the booking locks only once Biggs confirms it.
+                </p>
               </div>
               <span className="text-xs font-mono text-white/65">Ref {customShowRef}</span>
             </div>
 
             {step2Transfer ? (
-              <div className="rounded-2xl bg-[#062411] border border-[#00D632]/40 p-4 flex items-center gap-3">
-                <CheckCircle2 className="w-7 h-7 text-[#00D632] shrink-0" />
-                <div className="min-w-0">
-                  <div className="text-sm font-black text-white tabular-nums">
-                    Paid ${step2Transfer.amountUsd.toLocaleString()} to Mrbiggs717o
-                  </div>
-                  <div className="text-xs text-emerald-200 truncate">
-                    {step2Transfer.note || 'Booking payment confirmed'}
+              <div className="space-y-3">
+                <div className="rounded-2xl bg-white/10 border border-white/20 p-4 flex items-center gap-3">
+                  <CheckCircle2 className="w-7 h-7 text-[#00D632] shrink-0" />
+                  <div className="min-w-0">
+                    <div className="text-sm font-black text-white tabular-nums">
+                      Pledge logged: ${step2Transfer.amountUsd.toLocaleString()} — not paid yet
+                    </div>
+                    <div className="text-xs text-white/75">
+                      Booking is not locked until your Cash App payment to $thewclubbiggsllc is confirmed.
+                    </div>
                   </div>
                 </div>
+                <a
+                  href={cashAppLink(step2Transfer.amountUsd)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="w-full min-h-[48px] rounded-2xl bg-[#00D632] hover:bg-[#00BE2C] text-[#052E16] text-sm font-black inline-flex items-center justify-center gap-1.5 no-underline"
+                >
+                  <DollarSign className="w-4 h-4 stroke-[2.75]" />
+                  {`Pay on Cash App · $${step2Transfer.amountUsd.toLocaleString()}`}
+                </a>
               </div>
             ) : (
               <>
@@ -283,8 +299,8 @@ export function BookMeView({
                   <DollarSign className="w-4 h-4 stroke-[2.75]" />
                   <span>
                     {step2Paying
-                      ? 'Sending Payment...'
-                      : `Pay Mrbiggs717o${
+                      ? 'Logging Pledge...'
+                      : `Log Pledge for Mrbiggs717o${
                           parseBudgetNumber(step2Amount) > 0
                             ? ` · $${parseBudgetNumber(step2Amount).toLocaleString()}`
                             : ''
@@ -375,7 +391,7 @@ export function BookMeView({
               ],
               totalLabel: 'INVOICE / BUDGET',
               totalAmount: formattedBudget,
-              statusLabel: 'Step 1 Logged · Complete Step 2 Above to Pay Mrbiggs717o',
+              statusLabel: 'Step 1 Logged · Step 2: pledge + pay on Cash App (not locked until confirmed)',
               notes: tourBookingForm.notes.trim() || undefined,
             });
           } finally {

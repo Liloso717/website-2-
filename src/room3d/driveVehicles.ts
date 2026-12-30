@@ -412,16 +412,16 @@ export interface CarBay {
   x: number;
   z: number;
   yaw: number;
-  /** Which reserved spot this is: 'bay:<car>', 'pickup', 'platform', 'spare', 'cityBay', 'cityExit' */
+  /** Which reserved spot this is: 'bay:<car>', 'platform', 'spare', 'cityBay', 'cityExit' */
   id?: string;
 }
 
 /**
- * Each car's own bay: a nose-east row, driver doors to the lane along the hedge, clear of the pickup
- * spot, the platform lane and each other by full footprint (not centre
+ * Each car's own bay: a nose-east row, driver doors to the lane along the hedge, clear of the
+ * platform lane and each other by full footprint (not centre
  * distance — centre checks are how the truck and a car ended up stacked).
- * The valet lane along the house front (z 8.3) clears every bay, so a car
- * coming from its bay never has to move another car first.
+ * The lane along the house front (z 8.3) clears every bay, so a car
+ * rolling from its bay to the platform never has to move another car first.
  */
 export const CAR_BAYS: Record<string, CarBay> = {
   'Maybach Two-Tone': { x: -5.9, z: 10.82, yaw: 1.5, id: 'bay:Maybach Two-Tone' },
@@ -444,7 +444,9 @@ export const CITY_SPARE_BAYS: CarBay[] = [
   { x: 12, z: 30, yaw: Math.PI / 2, id: 'cityBay' },
 ];
 
-/** Street-level spawn on Riverfront Drive outside the garage tunnel, facing east toward Downtown bridges */
+/** On the elevator platform, nose to the house; the platform turntables it round on the ride */
+export const PLATFORM_SPOT: CarBay = { x: -9.28, z: 3.35, yaw: Math.PI, id: 'platform' };
+
 export const CITY_EXIT_SPOT: CarBay = { x: -9.28, z: 30, yaw: -Math.PI / 2, id: 'cityExit' };
 
 /** Full body footprint per car (detailed bodies where they exist), for anti-stack checks */
@@ -515,3 +517,237 @@ export function footprintSeparation(a: Footprint, b: Footprint, margin = 0): num
 
 export const footprintsOverlap = (a: Footprint, b: Footprint, margin = 0): boolean =>
   footprintSeparation(a, b, margin) < 0;
+
+export interface AutoMoveRun {
+  /** Waypoints still to drive through, last one is the bay */
+  path: { x: number; z: number }[];
+  bay: CarBay;
+  /** Seconds spent waiting for the player to get out of the way */
+  waiting: number;
+  /** Seconds this run has been going, for the never-stuck watchdog */
+  age: number;
+  /** The destination turned out occupied: stopped short instead of settling onto another car */
+  blocked?: boolean;
+  /** Smoothed route the car follows, built on first step */
+  curve?: { x: number; z: number }[];
+  /** Metres travelled along the curve */
+  travelled?: number;
+  /** Total curve length */
+  total?: number;
+}
+
+const GARAGE_DOOR_POINT = { x: -9.3, z: 8.7 };
+/** The clear lane along the house front, north of the bay row */
+const LANE_Z = 8.7;
+/** West swing point: loop round here to nose onto the platform heading north */
+const LOOP_POINT = { x: -10.55, z: 10.4 };
+
+/**
+ * An auto-move route, one car at a time, brisk and readable. Biggs is in
+ * the car for the platform/bay rolls; the only driverless moves are
+ * elevator sole-occupancy blockers on the level he can't reach.
+ * - to the platform (nose north): along the lane, swing west, nose in;
+ * - to a bay (nose east): along the lane, turn in behind the bay row;
+ * - in Nashville: out of the tunnel to the exit/bay, or back in to the platform.
+ * No teleporting, no snap-turns at the end.
+ */
+export function planAutoMove(state: VehicleState, bay: CarBay): AutoMoveRun {
+  const path: { x: number; z: number }[] = [];
+  const fx = Math.sin(bay.yaw);
+  const fz = Math.cos(bay.yaw);
+  const pre = { x: bay.x - fx * 3.1, z: bay.z - fz * 3.1 };
+  if (state.y < -10) {
+    if (bay.id === 'platform') {
+      // Back into the tunnel, nose north onto the platform
+      if (state.z > 20 || Math.abs(state.x + 9.28) > 2.5) path.push({ x: -9.28, z: 22 });
+      path.push({ x: -9.28, z: 12 });
+    } else if (bay.id === 'cityExit') {
+      // Straight out of the tunnel; hand over driving as soon as he's clear
+    } else {
+      if (state.z < 20 && Math.abs(state.x + 9.28) < 3) path.push({ x: -9.28, z: 24 });
+      path.push(pre);
+    }
+  } else if (bay.id === 'platform') {
+    const inGarage = state.z < 8.6 && state.x < -6.4;
+    if (inGarage) {
+      // Already in the garage: centre up and roll on
+      if (Math.abs(state.x - GARAGE_DOOR_POINT.x) > 0.5) path.push({ x: GARAGE_DOOR_POINT.x, z: Math.max(state.z, 6.4) });
+    } else if (Math.abs(state.x - GARAGE_DOOR_POINT.x) < 1.2 && state.z > 7.4 && state.z < 9.6 && Math.abs(Math.abs(state.yaw) - Math.PI) < 0.5) {
+      // Already nose-in at the garage door: straight north onto the platform
+    } else {
+      if (state.z > LANE_Z + 0.4) path.push({ x: state.x - 0.6, z: LANE_Z });
+      path.push({ x: LOOP_POINT.x, z: LANE_Z }, { ...LOOP_POINT });
+    }
+  } else {
+    // To a bay or spare on the grounds: along the lane, then drop in
+    // from the north so the approach never crosses a neighbouring bay
+    const inGarage = state.z < 8.6 && state.x < -6.4;
+    if (inGarage) path.push({ ...GARAGE_DOOR_POINT });
+    path.push({ x: bay.x + 0.35, z: LANE_Z }, { x: bay.x + 0.15, z: bay.z - 1.6 });
+  }
+  path.push({ x: bay.x, z: bay.z });
+  // Facing away from the route: roll forward first and loop round, so the
+  // tail never swings through a neighbouring car while turning on the spot
+  const first = path[0];
+  if (first) {
+    const dx = first.x - state.x;
+    const dz = first.z - state.z;
+    const gap = Math.hypot(dx, dz);
+    const dot = gap > 0.01 ? (dx * Math.sin(state.yaw) + dz * Math.cos(state.yaw)) / gap : 1;
+    if (dot < -0.25 && state.y > -10 && state.z < 9.9) {
+      path.unshift({
+        x: state.x + Math.sin(state.yaw) * 2.4,
+        z: Math.min(9.0, state.z + Math.cos(state.yaw) * 2.4),
+      });
+    }
+  }
+  return {
+    path: path.filter(
+      (p, i) =>
+        Math.hypot(p.x - state.x, p.z - state.z) > 0.35 &&
+        (i === 0 || Math.hypot(p.x - path[i - 1].x, p.z - path[i - 1].z) > 0.4)
+    ),
+    bay,
+    waiting: 0,
+    age: 0,
+  };
+}
+
+/**
+ * One step of auto-move driving. The car follows its route as a smoothed
+ * curve (corner-cut polyline through the waypoints), easing out and in,
+ * heading along the tangent and blending onto the bay's heading at the
+ * end. Deterministic: no orbiting a waypoint, no overshoot into the
+ * next bay, timing is just route length over pace.
+ *
+ * Anti-stack: `destClear` is asked before the settle. If the reserved
+ * spot is occupied, the car stops short and flags run.blocked for the
+ * caller to replan — it never settles/snaps onto another car.
+ */
+export function stepAutoMove(
+  state: VehicleState,
+  run: AutoMoveRun,
+  dt: number,
+  playerAt: { x: number; z: number } | null,
+  destClear: () => boolean = () => true
+): boolean {
+  const park = (): boolean => {
+    if (!destClear()) {
+      run.blocked = true;
+      state.speed = 0;
+      state.yawRate = 0;
+      return false;
+    }
+    state.x = run.bay.x;
+    state.z = run.bay.z;
+    state.yaw = run.bay.yaw;
+    state.speed = 0;
+    state.steer = 0;
+    state.smoothThrottle = 0;
+    state.yawRate = 0;
+    run.path.length = 0;
+    return true;
+  };
+  run.age += dt;
+  if (!run.curve) {
+    // Corner-cut the waypoint polyline twice for a smooth driving line,
+    // keeping the start and the bay exactly where they are
+    let pts = [{ x: state.x, z: state.z }, ...run.path];
+    for (let pass = 0; pass < 2; pass += 1) {
+      const next: { x: number; z: number }[] = [pts[0]];
+      for (let i = 0; i < pts.length - 1; i += 1) {
+        const a = pts[i];
+        const b = pts[i + 1];
+        next.push({ x: a.x * 0.72 + b.x * 0.28, z: a.z * 0.72 + b.z * 0.28 });
+        next.push({ x: a.x * 0.28 + b.x * 0.72, z: a.z * 0.28 + b.z * 0.72 });
+      }
+      next.push(pts[pts.length - 1]);
+      pts = next.filter((pt, i) => i === 0 || Math.hypot(pt.x - next[i - 1].x, pt.z - next[i - 1].z) > 0.02);
+    }
+    run.curve = pts;
+    run.travelled = 0;
+    run.total = 0;
+    for (let i = 1; i < pts.length; i += 1) {
+      run.total += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z);
+    }
+    if (run.total < 0.25) return park();
+  }
+  const curve = run.curve;
+  const total = run.total ?? 0;
+  const remaining = total - (run.travelled ?? 0);
+  if (remaining <= 0.03) return park();
+  if (run.age > 30) {
+    run.blocked = true;
+    state.speed = 0;
+    state.yawRate = 0;
+    return false;
+  }
+  // Don't run the player over: pause, then creep past after a moment
+  let creep = false;
+  if (playerAt) {
+    const fx = Math.sin(state.yaw);
+    const fz = Math.cos(state.yaw);
+    const px = playerAt.x - state.x;
+    const pz = playerAt.z - state.z;
+    const ahead = px * fx + pz * fz;
+    const side = px * fz - pz * fx;
+    if (ahead > -0.5 && ahead < 3.0 && Math.abs(side) < 1.6) {
+      run.waiting += dt;
+      if (run.waiting < 1.5) {
+        state.speed = Math.max(0, state.speed - dt * 9);
+        state.yawRate = 0;
+        return false;
+      }
+      creep = true;
+    }
+  }
+  if (!creep) run.waiting = 0;
+  const inCity = state.y < -10;
+  const paceCap = inCity ? 15 : 6.6;
+  let pace = Math.min(paceCap, 1.55 + remaining * (inCity ? 1.5 : 1.45));
+  if (creep) pace = Math.min(pace, 0.8);
+  const accel = pace < state.speed ? 9 : inCity ? 8.5 : 7;
+  state.speed += Math.max(-accel * dt, Math.min(accel * dt, pace - state.speed));
+  run.travelled = Math.min(total, (run.travelled ?? 0) + state.speed * dt);
+  // Point + tangent at the travelled distance
+  let acc = 0;
+  let px = curve[curve.length - 1].x;
+  let pz = curve[curve.length - 1].z;
+  let tx = Math.sin(run.bay.yaw);
+  let tz = Math.cos(run.bay.yaw);
+  for (let i = 1; i < curve.length; i += 1) {
+    const seg = Math.hypot(curve[i].x - curve[i - 1].x, curve[i].z - curve[i - 1].z);
+    if (acc + seg >= (run.travelled ?? 0) || i === curve.length - 1) {
+      const t = seg > 0 ? Math.min(1, Math.max(0, ((run.travelled ?? 0) - acc) / seg)) : 0;
+      px = curve[i - 1].x + (curve[i].x - curve[i - 1].x) * t;
+      pz = curve[i - 1].z + (curve[i].z - curve[i - 1].z) * t;
+      if (seg > 0) {
+        tx = (curve[i].x - curve[i - 1].x) / seg;
+        tz = (curve[i].z - curve[i - 1].z) / seg;
+      }
+      break;
+    }
+    acc += seg;
+  }
+  state.x = px;
+  state.z = pz;
+  // Heading along the tangent, blending onto the bay heading for the settle
+  let targetYaw = Math.atan2(tx, tz);
+  if (remaining < 1.6) {
+    let dyaw = run.bay.yaw - targetYaw;
+    while (dyaw > Math.PI) dyaw -= Math.PI * 2;
+    while (dyaw < -Math.PI) dyaw += Math.PI * 2;
+    targetYaw += dyaw * (1 - remaining / 1.6);
+  }
+  let dyaw = targetYaw - state.yaw;
+  while (dyaw > Math.PI) dyaw -= Math.PI * 2;
+  while (dyaw < -Math.PI) dyaw += Math.PI * 2;
+  const turn = Math.max(-3.4 * dt, Math.min(3.4 * dt, dyaw));
+  state.yaw += turn;
+  while (state.yaw > Math.PI) state.yaw -= Math.PI * 2;
+  while (state.yaw < -Math.PI) state.yaw += Math.PI * 2;
+  state.yawRate = dt > 0 ? turn / dt : 0;
+  state.steer = Math.max(-0.6, Math.min(0.6, -state.yawRate * 0.4));
+  state.longAccel = 0;
+  return remaining - state.speed * dt <= 0.03 ? park() : false;
+}

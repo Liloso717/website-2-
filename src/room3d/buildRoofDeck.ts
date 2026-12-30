@@ -8,8 +8,8 @@ import { Joiner, leaves, place, seeded, tint, type Tint } from '../squads/shapes
 import { buildHydrationBar } from './buildHydrationBar';
 import { buildAquarium } from './buildAquarium';
 import { buildRoofPond } from './buildRoofPond';
-import { ROOF, LEDGE, ROOF_POND } from './houseSize';
-import { createEpoxyTigerWall, createMarbleFloors } from './marble';
+import { ROOF, LEDGE, ROOF_POND, BAR_GLASS, around } from './houseSize';
+import { createEpoxyTigerFloor, createEpoxyTigerWall, createMarbleFloors } from './marble';
 import { buildCoatedLogo } from './buildStorefrontSign';
 import { softBox } from './softBox';
 
@@ -22,8 +22,10 @@ export interface RoofDeckHandle {
   sofa: THREE.Object3D;
   /** The hydration bar, for tapping */
   bar: THREE.Object3D;
-  /** The glass floor over the fish tank */
+  /** The walk-on glass floor window in the deck (no tank up here) */
   pond: THREE.Group;
+  /** The one staircase fish tank, built into the wall and floor */
+  aquarium: THREE.Group;
   /** The cushion on the front edge */
   ledge: THREE.Object3D;
 }
@@ -47,15 +49,12 @@ export function buildRoofDeck(): RoofDeckHandle {
   const midX = (x0 + x1) / 2;
 
   // One seamless sheet of Mike's teal epoxy, and a black edge. No boards.
-  // Laid in four pieces round the fish window; the pour is mapped in house
+  // Laid in four pieces round the glass floor window; the pour is mapped in house
   // metres, so the joins don't show.
-  const P = ROOF_POND;
-  const pieces: [number, number, number, number][] = [
-    [x0, x1, z0, P.z0],
-    [x0, x1, P.z1, z1],
-    [x0, P.x0, P.z0, P.z1],
-    [P.x1, x1, P.z0, P.z1],
-  ];
+  // Cut round the glass floor window and round the bar's see-through floor
+  const pieces: [number, number, number, number][] = around(ROOF.deck, ROOF_POND)
+    .flatMap((r) => around(r, BAR_GLASS))
+    .map((r) => [r.x0, r.x1, r.z0, r.z1]);
   const plain = createMarbleFloors().white;
   const printed = createEpoxyTigerWall();
   pieces.forEach(([ax, bx, az, bz]) => {
@@ -73,6 +72,28 @@ export function buildRoofDeck(): RoofDeckHandle {
   });
   const pond = buildRoofPond();
   top.add(pond);
+  // The bar floor: one see-through sheet in the house floor pattern — the
+  // same teal epoxy tiger, poured in house metres, so it runs unbroken
+  // into the deck round it. Single faces top and bottom (never a
+  // transparent box, which flickers), top flush at the walk height, over
+  // a real cut in the roof slab: Biggs's room shows straight through it.
+  const G = BAR_GLASS;
+  const barFloorMat = createEpoxyTigerFloor();
+  const barTop = new THREE.Mesh(new THREE.PlaneGeometry(G.x1 - G.x0, G.z1 - G.z0), barFloorMat);
+  barTop.rotation.x = -Math.PI / 2;
+  barTop.position.set((G.x0 + G.x1) / 2, Y, (G.z0 + G.z1) / 2);
+  barTop.name = 'rooftop bar floor, see-through epoxy tiger over Biggs room';
+  barTop.receiveShadow = true;
+  barTop.renderOrder = 1;
+  const barUnder = new THREE.Mesh(new THREE.PlaneGeometry(G.x1 - G.x0, G.z1 - G.z0), barFloorMat);
+  barUnder.rotation.x = Math.PI / 2;
+  barUnder.position.set((G.x0 + G.x1) / 2, Y - 0.05, (G.z0 + G.z1) / 2);
+  barUnder.name = "Biggs's room ceiling at the bar, see-through epoxy tiger";
+  barUnder.renderOrder = 1;
+  top.add(barTop, barUnder);
+  // Slim dark edge round the cut, like the deck's own edge
+  [G.z0, G.z1].forEach((z) => box(solid, G.x1 - G.x0 + 0.06, 0.07, 0.06, (G.x0 + G.x1) / 2, Y - 0.03, z, ink, 0));
+  [G.x0, G.x1].forEach((x) => box(solid, 0.06, 0.07, G.z1 - G.z0, x, Y - 0.03, (G.z0 + G.z1) / 2, ink, 0));
   [z0, z1].forEach((z) => box(solid, x1 - x0 + 0.1, 0.07, 0.06, midX, Y - 0.03, z, ink, 0));
   [x0, x1].forEach((x) => box(solid, 0.06, 0.07, z1 - z0, x, Y - 0.03, (z0 + z1) / 2, ink, 0));
   // A path from the hatch
@@ -97,8 +118,8 @@ export function buildRoofDeck(): RoofDeckHandle {
   // and round the hatch, open where he steps off
   const h = ROOF.hatch;
   rail(h.x0, h.z1, h.x1, h.z1);
-  // Side rails stop where the aquarium tunnel dome comes through the hatch;
-  // the curved tank itself is the barrier there
+  // Side rails stop where the tank's dry glass straw comes through the hatch;
+  // the straw itself is the barrier there
   rail(h.x0, h.z0, h.x0, 1.8);
 
   // The sofa: an L of deep cushions, open to the view
@@ -224,8 +245,10 @@ export function buildRoofDeck(): RoofDeckHandle {
   const climbMesh = new THREE.Mesh(climb.build(), paint);
   climbMesh.castShadow = climbMesh.receiveShadow = true;
   steps.add(climbMesh);
-  // The reef aquarium wall and curved tunnel over the climb
-  steps.add(buildAquarium());
+  // The one staircase fish tank, built into the wall and floor, with its
+  // dry glass straw over the climb
+  const aquarium = buildAquarium();
+  steps.add(aquarium);
 
   const finish = (joiner: Joiner, mat: THREE.Material, shadow: boolean) => {
     const mesh = new THREE.Mesh(joiner.build(), mat);
@@ -235,5 +258,5 @@ export function buildRoofDeck(): RoofDeckHandle {
   finish(solid, paint, true);
   finish(green, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.86, side: THREE.DoubleSide }), true);
   finish(glow, new THREE.MeshBasicMaterial({ vertexColors: true }), false);
-  return { top, steps, sofa, bar, pond, ledge };
+  return { top, steps, sofa, bar, pond, aquarium, ledge };
 }
