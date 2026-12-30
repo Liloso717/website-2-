@@ -6,6 +6,7 @@
 import { doc, setDoc } from 'firebase/firestore';
 import { db } from '../firebase';
 import { cleanAdLink } from './villaAds';
+import { AD_MAX_DAYS, AD_MIN_DAYS, AD_MIN_PRICE_USD } from '../config/advertise';
 
 export interface AdRequestInput {
   name: string;
@@ -14,11 +15,21 @@ export interface AdRequestInput {
   packageId: string;
   packageName: string;
   priceUsd: number;
+  days: number;
+  startDate: string;
+  startTime: string;
   message: string;
 }
 
 /** Saves a paid-advertising request privately (admin-read only, see firestore.rules). */
 export async function submitAdRequest(input: AdRequestInput): Promise<string> {
+  if (!Number.isFinite(input.priceUsd) || input.priceUsd < AD_MIN_PRICE_USD) {
+    throw new Error(`Flexible pricing — $${AD_MIN_PRICE_USD.toLocaleString()} minimum, firm.`);
+  }
+  const days = Math.round(input.days);
+  if (!Number.isFinite(days) || days < AD_MIN_DAYS || days > AD_MAX_DAYS) {
+    throw new Error(`Pick ${AD_MIN_DAYS}–${AD_MAX_DAYS} days — flexible, your call.`);
+  }
   const requestId = `ad_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
   const record: Record<string, unknown> = {
     requestId,
@@ -26,12 +37,15 @@ export async function submitAdRequest(input: AdRequestInput): Promise<string> {
     contact: input.contact.trim().slice(0, 150),
     packageId: input.packageId.slice(0, 40),
     packageName: input.packageName.slice(0, 80),
-    priceUsd: Math.max(1, Math.min(50000, Math.round(input.priceUsd))),
+    priceUsd: Math.max(AD_MIN_PRICE_USD, Math.min(50000, Math.round(input.priceUsd))),
+    days,
     status: 'pending-payment',
     createdAt: new Date().toISOString().slice(0, 40),
   };
   const link = cleanAdLink(input.brandLink);
   if (link) record.brandLink = link;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(input.startDate.trim())) record.startDate = input.startDate.trim();
+  if (/^\d{2}:\d{2}$/.test(input.startTime.trim())) record.startTime = input.startTime.trim();
   if (input.message.trim()) record.message = input.message.trim().slice(0, 500);
   await setDoc(doc(db, 'ad_requests', requestId), record);
   return requestId;
