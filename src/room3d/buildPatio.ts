@@ -12,6 +12,7 @@ import { softBox } from './softBox';
 import type { StudioSet } from './types';
 import { drawnSurface, HEADING, loadPicture, siteFonts } from './wallPictures';
 import { quads } from './quads';
+import { createEpoxyTigerWall } from './marble';
 
 /** How far the patio pushes the field back from the house */
 export const PATIO = 9.8;
@@ -114,17 +115,24 @@ export function buildPatio(): PatioHandle {
     to.add(place(softBox(w, h, d, Math.min(round, w / 3, h / 3, d / 3), 1), x, y, z, turn), color);
   const post = (r: number, h: number, x: number, z: number, color: Tint, y = h / 2, to = solid) =>
     to.add(place(new THREE.CylinderGeometry(r, r, h, 14), x, y, z), color);
-  // ---------- teak deck along the water ----------
+  // ---------- pool deck / patio along the water ----------
+  // The see-through teal epoxy pour with the tiger print over it, same as the
+  // walls. The water itself stays water; the deck round it is epoxy glass.
+  // Same footprint and top height as the old teak planks, so walking is unchanged.
   const deck = { x0: -9.4, x1: -1.15, z0: -13.7, z1: -5 };
-  const plank = 0.17;
   const { lagoon } = RIVER;
-  for (let z = deck.z0; z < deck.z1 - 0.01; z += plank) {
-    const mid = z + plank / 2;
-    const shade = tint(0xa87348, 0.86 + rand() * 0.28);
-    const inWater = mid > lagoon.z0 - 0.2 && mid < lagoon.z1 + 0.2;
-    const across = inWater ? [[lagoon.x1 + 0.24, deck.x1]] : mid < lagoon.z0 ? [[lagoon.x0 + 0.28, deck.x1]] : [[deck.x0, deck.x1]];
-    across.forEach(([a, b]) => box(b - a, 0.05, plank - 0.012, (a + b) / 2, 0.06, mid, shade, 0));
-  }
+  const epoxyTiger = createEpoxyTigerWall();
+  const sheet = (x0: number, x1: number, z0: number, z1: number, y: number) => {
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, 0.05, z1 - z0), epoxyTiger);
+    mesh.position.set((x0 + x1) / 2, y, (z0 + z1) / 2);
+    mesh.receiveShadow = true;
+    mesh.renderOrder = 1;
+    group.add(mesh);
+    return mesh;
+  };
+  sheet(lagoon.x0 + 0.28, deck.x1, deck.z0, lagoon.z0 - 0.2, 0.06);
+  sheet(lagoon.x1 + 0.24, deck.x1, lagoon.z0 - 0.2, lagoon.z1 + 0.2, 0.06);
+  sheet(deck.x0, deck.x1, lagoon.z1 + 0.2, deck.z1, 0.06);
   box(0.08, 0.07, deck.z1 - deck.z0 + 0.08, deck.x1 + 0.04, 0.062, (deck.z0 + deck.z1) / 2, black, 0);
   // Rails to get in and out by
   [-8.55, -9.35].forEach((z) => {
@@ -152,7 +160,8 @@ export function buildPatio(): PatioHandle {
   const sz = (STAGE.z0 + STAGE.z1) / 2;
   const sd = STAGE.z1 - STAGE.z0;
   box(sw, STAGE.top - 0.1, sd, sx, 0.05 + (STAGE.top - 0.1) / 2, sz, black, 0.01);
-  for (let i = 0; i < 14; i++) box(sw + 0.06, 0.05, sd / 14 - 0.01, sx, STAGE.top - 0.025, STAGE.z0 + ((i + 0.5) * sd) / 14, tint(0x7c5433, 0.8 + rand() * 0.24), 0);
+  // The stage surface: the same see-through epoxy tiger sheet, top at the same height he stands on
+  sheet(STAGE.x0 - 0.03, STAGE.x1 + 0.03, STAGE.z0, STAGE.z1, STAGE.top - 0.025);
   // Front: tiger stripes between two lines of light
   box(sw - 0.1, 0.46, 0.03, sx, 0.4, STAGE.z1 + 0.01, teal, 0.01);
   for (let i = 0; i < 19; i++) {

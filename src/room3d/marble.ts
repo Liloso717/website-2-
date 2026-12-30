@@ -151,8 +151,12 @@ function pourEpoxy(): THREE.CanvasTexture {
   return texture;
 }
 
+/** The pour is made once and shared by the floors and the walls */
+let sharedPour: THREE.CanvasTexture | undefined;
+const pour = () => (sharedPour ??= pourEpoxy());
+
 export function createMarbleFloors(): MarbleFloors {
-  const picture = { value: pourEpoxy() };
+  const picture = { value: pour() };
 
   const lay = (glass: boolean) => {
     const mat = new THREE.MeshPhysicalMaterial({
@@ -191,4 +195,97 @@ export function createMarbleFloors(): MarbleFloors {
   const white = lay(false);
   white.addEventListener('dispose', () => picture.value.dispose());
   return { white, checked: white, glass: lay(true) };
+}
+
+/** The W Club tiger stripe. It repeats without a seam; bump ?v= if it's ever redrawn */
+const STRIPES = '/assets/villa/stripes.webp?v=1';
+/** How big one repeat of the tiger print is on the wall, in metres — as it always was */
+const STRIPE_REPEAT = { wide: 1.72, high: 1.815 };
+
+let sharedWall: THREE.MeshPhysicalMaterial | undefined;
+
+/**
+ * The walls, in the museum floor's pattern: the same see-through teal epoxy
+ * pour, with the tiger print kept over it in its own colour. The dark stripes
+ * stay near-solid so the print reads clearly; the epoxy field between them is
+ * tinted glass, so rooms and light show through somewhat. One shared material
+ * for every interior wall — one pass, no extra render targets, and the pour
+ * and stripes are sampled in house metres so the flow runs continuously
+ * wall to wall instead of tiling per panel.
+ */
+export function createEpoxyTigerWall(): THREE.MeshPhysicalMaterial {
+  if (sharedWall) return sharedWall;
+  const epoxy = { value: pour() };
+  // Plain tiger-teal until the print's here, so the wall is epoxy-only for a beat
+  const blank = document.createElement('canvas');
+  blank.width = blank.height = 1;
+  const blankCtx = blank.getContext('2d')!;
+  blankCtx.fillStyle = '#33afb7';
+  blankCtx.fillRect(0, 0, 1, 1);
+  const stripes: { value: THREE.Texture } = { value: new THREE.CanvasTexture(blank) };
+  new THREE.TextureLoader().load(
+    STRIPES,
+    (tex: THREE.Texture) => {
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      // The long walls are mostly seen at a slant, so keep the stripes sharp down their length, phone included
+      tex.anisotropy = 8;
+      stripes.value = tex;
+    },
+    undefined,
+    () => undefined
+  );
+
+  const mat = new THREE.MeshPhysicalMaterial({
+    color: 0xffffff,
+    roughness: 0.08,
+    metalness: 0,
+    clearcoat: 1,
+    clearcoatRoughness: 0.06,
+    envMapIntensity: 1.25,
+    emissive: 0x062a30,
+    emissiveIntensity: 0.45,
+    transparent: true,
+    opacity: 1,
+    // See-through walls must not hide each other or what's behind them;
+    // depth testing still keeps art and TVs hung on them in front
+    depthWrite: false,
+  });
+  mat.customProgramCacheKey = () => 'epoxy-tiger-wall';
+  mat.onBeforeCompile = (shader: any) => {
+    shader.uniforms.epoxy = epoxy;
+    shader.uniforms.stripes = stripes;
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vWallAt;\nvarying vec3 vWallFacing;')
+      .replace(
+        '#include <begin_vertex>',
+        '#include <begin_vertex>\n  vWallAt = (modelMatrix * vec4(transformed, 1.0)).xyz;\n  vWallFacing = mat3(modelMatrix) * normal;'
+      );
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        '#include <common>\nuniform sampler2D epoxy;\nuniform sampler2D stripes;\nvarying vec3 vWallAt;\nvarying vec3 vWallFacing;'
+      )
+      .replace(
+        '#include <map_fragment>',
+        `
+  {
+    vec3 facing = normalize(vWallFacing);
+    // Along the wall as you look at it, whichever way it faces, in metres;
+    // flat surfaces (the pool deck, the patio) are poured in plan, like a floor
+    float along = abs(facing.x) > abs(facing.z) ? -sign(facing.x) * vWallAt.z : sign(facing.z) * vWallAt.x;
+    vec2 at = abs(facing.y) > 0.7 ? vWallAt.xz : vec2(along, vWallAt.y);
+    vec4 poured = textureGrad(epoxy, at / ${SPAN.toFixed(2)}, dFdx(at / ${SPAN.toFixed(2)}), dFdy(at / ${SPAN.toFixed(2)}));
+    vec2 printAt = vec2(at.x / ${STRIPE_REPEAT.wide.toFixed(3)}, at.y / ${STRIPE_REPEAT.high.toFixed(3)});
+    vec4 print = textureGrad(stripes, printAt, dFdx(printAt), dFdy(printAt));
+    // The print is dark stripes on teal: the dark part is the tiger, kept in
+    // its own colour and near-solid; the teal field gives way to the pour
+    float tiger = smoothstep(0.24, 0.13, dot(print.rgb, vec3(0.2126, 0.7152, 0.0722)));
+    diffuseColor.rgb = mix(poured.rgb, print.rgb, tiger);
+    diffuseColor.a *= mix(mix(0.30, 0.68, poured.a), 0.97, tiger);
+  }`
+      );
+  };
+  sharedWall = mat;
+  return mat;
 }

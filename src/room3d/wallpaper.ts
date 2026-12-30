@@ -5,10 +5,9 @@
 
 import * as THREE from 'three';
 import { BACK_WAY, BACK_WINDOWS, DEEPER, HALL, HALL_DOORWAY, LANDING_DOORWAY, LANDING_WAY, wallPieces, type Opening } from './houseSize';
+import { createEpoxyTigerWall } from './marble';
 
-/** The W Club tiger stripe. It repeats without a seam; bump ?v= if it's ever redrawn */
-const STRIPES = '/assets/villa/stripes.webp?v=1';
-/** How big one repeat of it is on the wall, in metres */
+/** How big one repeat of the tiger print is on the wall, in metres (the material samples it the same way) */
 const REPEAT = { wide: 1.72, high: 1.815 };
 /** How far off the wall the paper is, so the two never fight over which one's in front */
 const OFF = 0.004;
@@ -55,23 +54,8 @@ const FACES: Face[] = [
  * `shell` goes with the walls in the cut-away; `hall` is on a wall that stays, so it stays with it.
  */
 export function buildWallpaper(): { shell: THREE.Mesh; hall: THREE.Mesh } {
-  // Plain teal until the picture's here
-  const paper = new THREE.MeshStandardMaterial({ color: 0x33afb7, roughness: 0.78, metalness: 0 });
-  new THREE.TextureLoader().load(
-    STRIPES,
-    (tex: THREE.Texture) => {
-      tex.colorSpace = THREE.SRGBColorSpace;
-      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-      // The long walls are mostly seen at a slant, so keep the stripes sharp down their length, phone included
-      tex.anisotropy = 8;
-      paper.map = tex;
-      paper.color.set(0xffffff);
-      paper.needsUpdate = true;
-    },
-    undefined,
-    () => undefined
-  );
-  paper.addEventListener('dispose', () => paper.map?.dispose());
+  // The museum floor's see-through epoxy pour, tiger print kept over it
+  const paper = createEpoxyTigerWall();
 
   const hang = (faces: Face[]) => {
     const position: number[] = [];
@@ -105,6 +89,8 @@ export function buildWallpaper(): { shell: THREE.Mesh; hall: THREE.Mesh } {
     geo.setIndex(index);
     const mesh = new THREE.Mesh(geo, paper);
     mesh.receiveShadow = true;
+    // After the window glass, so the tint layers the right way round
+    mesh.renderOrder = 1;
     mesh.raycast = () => {}; // taps go through to the wall
     return mesh;
   };

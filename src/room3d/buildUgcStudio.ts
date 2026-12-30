@@ -16,6 +16,7 @@ import type { StudioSet } from './types';
 import type { VideoReelHandle } from './videoReel';
 import { BODY, drawnSurface, HEADING, loadPicture, siteFonts } from './wallPictures';
 import { isMobileOrLowMemDevice, releaseCanvas } from '../dressup/utils/mobilePerf';
+import { createEpoxyTigerWall } from './marble';
 
 interface StudioMaterials {
   concrete: THREE.Material;
@@ -172,7 +173,8 @@ export function buildUgcStudio(mats: StudioMaterials, reel: VideoReelHandle): Ug
   group.add(walls);
   const glowing = (color: number, amount: number, settings: Record<string, unknown> = {}) =>
     new THREE.MeshStandardMaterial({ color, roughness: 0.9, emissive: color, emissiveIntensity: amount, ...settings });
-  const plaster = glowing(0xf4efe6, 0.2);
+  // The walls: the museum floor's see-through epoxy pour, tiger print kept over it
+  const plaster = createEpoxyTigerWall();
   const green = glowing(0x0f3732, 0.3);
   const white = glowing(0xffffff, 0.12, { roughness: 0.55 });
   const teal = glowing(0x17938e, 0.18, { roughness: 0.5 });
@@ -282,7 +284,7 @@ export function buildUgcStudio(mats: StudioMaterials, reel: VideoReelHandle): Ug
   [0.08, 0.82, 1.56, 2.3, 3.1, 3.95, 4.8, 5.65, 6.5].forEach((y) => box(3.36, 0.06, 0.09, mats.black, -4.93, y, TALL_HALL.z1, walls));
 
   // =========================================================
-  // POOL
+  // POOL — deck rim and coping in the see-through epoxy tiger; the water stays water
   // =========================================================
   const pool = setPiece('pool', 'Indoor pool');
   const tileMap = printed(512, 512, (ctx) => {
@@ -302,12 +304,12 @@ export function buildUgcStudio(mats: StudioMaterials, reel: VideoReelHandle): Ug
   const T = 0.14;
   const rimH = POOL.rim - FLOOR;
   const wallY = FLOOR + rimH / 2;
-  box(pw, rimH, T, tile, px, wallY, POOL.z1 - T / 2, pool);
-  box(pw, rimH, T, tile, px, wallY, POOL.z0 + T / 2, pool);
-  box(T, rimH, pd, tile, POOL.x0 + T / 2, wallY, pz, pool);
-  box(T, rimH, pd, tile, POOL.x1 - T / 2, wallY, pz, pool);
-  soft(pw + 0.06, 0.05, T + 0.08, 0.02, white, px, POOL.rim, POOL.z1 - T / 2, pool);
-  soft(T + 0.08, 0.05, pd, 0.02, white, POOL.x1 - T / 2, POOL.rim, pz, pool);
+  box(pw, rimH, T, plaster, px, wallY, POOL.z1 - T / 2, pool);
+  box(pw, rimH, T, plaster, px, wallY, POOL.z0 + T / 2, pool);
+  box(T, rimH, pd, plaster, POOL.x0 + T / 2, wallY, pz, pool);
+  box(T, rimH, pd, plaster, POOL.x1 - T / 2, wallY, pz, pool);
+  soft(pw + 0.06, 0.05, T + 0.08, 0.02, plaster, px, POOL.rim, POOL.z1 - T / 2, pool);
+  soft(T + 0.08, 0.05, pd, 0.02, plaster, POOL.x1 - T / 2, POOL.rim, pz, pool);
   add(new THREE.PlaneGeometry(pw, pd), tile, px, 0.1, pz, pool).rotation.x = -Math.PI / 2;
 
   // Water: the light that dances on a pool, over the W Club seal at the bottom
