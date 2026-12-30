@@ -797,7 +797,7 @@ const POSE_TARGETS: Record<Exclude<BiggsResolvedPose, 'walk'>, PoseTarget> = {
   },
   work: {
     floor: 'upstairs',
-    pos: new THREE.Vector3(4.40, UPPER_Y, 1.06),
+    pos: new THREE.Vector3(4.40, UPPER_Y, 1.24),
     facingY: 0,
     clip: 'work',
     label: 'On WClubBiggs VIP · Studio PC',

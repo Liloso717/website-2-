@@ -116,12 +116,10 @@ export function buildFrontRooms(): FrontRoomsHandle {
   // LOFT: a pool table with room to walk all the way round, and a bar on the wall
   // =========================================================
   const U = 3.6;
-  const tableX = 2.5;
-  // Pulled north (z 4.0 -> 3.4, Mike: "Pool table blocking walkway"): at
-  // z 4.0 its south end (5.25) nearly touched the closet wall (5.32),
-  // sealing the museum-doorway -> calendar/closet walkway. Now the south
-  // gap is 0.67m and the east side is a clear corridor; lamp moves with it.
-  const tableZ = 3.4;
+  // East wall bed/desk bay (Mike: pool table blocking walkway, again):
+  // south loft walkway now 1.31m clear, west corridor 2.06m, lamp follows
+  const tableX = 4.52;
+  const tableZ = -0.38;
   piece((box, join) => {
     [-0.95, 0.95].forEach((dz) => [-0.48, 0.48].forEach((dx) => box(0.16, 0.62, 0.16, tableX + dx, U + 0.31, tableZ + dz, ink, 0.02)));
     box(1.36, 0.2, 2.5, tableX, U + 0.7, tableZ, walnut, 0.04);
@@ -137,7 +135,7 @@ export function buildFrontRooms(): FrontRoomsHandle {
       for (let c = 0; c <= r; c++) join.add(place(new THREE.SphereGeometry(0.036, 14, 10), tableX + (c - r / 2) * 0.074, U + 0.854, tableZ - 0.5 - r * 0.065), tint(colors[k++]));
     join.add(place(new THREE.SphereGeometry(0.036, 14, 10), tableX + 0.06, U + 0.854, tableZ + 0.62), tint(0xffffff));
     // A cue lying across the corner
-    join.add(place(new THREE.CylinderGeometry(0.008, 0.015, 1.4, 10).rotateX(Math.PI / 2).rotateY(0.35), tableX + 0.3, U + 0.9, tableZ + 0.75), tint(0xe0b878));
+    join.add(place(new THREE.CylinderGeometry(0.008, 0.015, 1.4, 10).rotateX(Math.PI / 2).rotateY(0.35), tableX + 0.3, U + 0.9, tableZ + 0.35), tint(0xe0b878));
   });
   // Long lamp over it, hung from the steel
   const lamp = new Joiner();

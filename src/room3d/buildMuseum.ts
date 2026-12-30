@@ -121,8 +121,8 @@ export function buildMuseum(mats: MuseumMaterials, covers: VideoCoversHandle, re
   box(3.36, 2.98, 0.04, wall, -5.12, 5.08, -3.63, walls);
   box(2.66, 2.98, 0.04, wall, -2.12, 5.08, -3.63, walls);
   box(0.03, 2.98, 4.6, wall, -6.685, 5.08, -1.35, walls);
-  box(0.05, 2.98, LANDING_DOORWAY.z0 - LANDING_WAY.z1, wall, -0.825, 5.08, (LANDING_DOORWAY.z0 + LANDING_WAY.z1) / 2, walls);
-  box(0.05, 2.98, -0.28 + DEEPER - LANDING_DOORWAY.z1, wall, -0.825, 5.08, (-0.28 + DEEPER + LANDING_DOORWAY.z1) / 2, walls);
+  // west tank north arm faces museum directly — no epoxy skin over it
+  // west tank south panel faces museum directly
   box(0.05, 0.7, LANDING_DOORWAY.z1 - LANDING_DOORWAY.z0, wall, -0.825, 6.22, (LANDING_DOORWAY.z0 + LANDING_DOORWAY.z1) / 2, walls);
   box(0.05, 0.84, 3.62 + LANDING_WAY.z1, wall, -0.825, 6.15, (LANDING_WAY.z1 - 3.62) / 2, walls);
   box(0.1, 2.98, 0.75, wall, -3.45, 5.08, -3.3, walls);

@@ -110,13 +110,17 @@ export const TANK_RUNS: TankBox[] = [
   // Frame carved round the Live Calendar + tour map: opening z 2.02..5.30,
   // y 3.86..5.98 holds their backing (z 2.03..5.29, y 3.89..5.91) exactly
   // as placed — the tank wraps them, never covers or moves them
-  { name: 'tank frame over the live calendar and tour map', x0: 5.28, x1: 5.62, y0: 5.98, y1: 6.62, z0: 1.7, z1: 5.62 },
+  { name: 'tank frame over the live calendar and tour map', x0: 5.28, x1: 5.62, y0: 5.98, y1: 6.9, z0: 1.7, z1: 5.62 },
   { name: 'tank frame under the live calendar and tour map', x0: 5.28, x1: 5.62, y0: 3.3, y1: 3.86, z0: 1.7, z1: 5.62 },
   { name: 'tank frame beside the live calendar', x0: 5.28, x1: 5.62, y0: 3.3, y1: 6.2, z0: 1.7, z1: 2.02 },
   { name: 'tank frame beside the tour map', x0: 5.28, x1: 5.62, y0: 3.3, y1: 6.2, z0: 5.3, z1: 5.62 },
   // East wall expansion wall-to-wall (back to front, x 5.28..5.62)
-  { name: 'tank east wall upper run north of calendar', x0: 5.28, x1: 5.62, y0: 5.98, y1: 6.62, z0: -3.63, z1: 1.75 },
-  { name: 'tank east wall lower run north of calendar', x0: 5.28, x1: 5.62, y0: 3.3, y1: 3.86, z0: -1.52, z1: 1.75 },
+  { name: 'tank east wall upper run north of calendar', x0: 5.28, x1: 5.62, y0: 5.98, y1: 6.9, z0: -3.63, z1: 1.75 },
+  { name: 'tank east wall lower run north of calendar', x0: 5.28, x1: 5.62, y0: 3.3, y1: 3.86, z0: -3.28, z1: 1.75 },
+  // East wall middle panel (Mike: missing part of fishtank/wall Biggs room):
+  // fills the bare-glass rectangle the VIP lounge used to mask
+  { name: 'tank east wall middle panel Biggs room', x0: 5.28, x1: 5.62, y0: 3.86, y1: 5.98, z0: -3.28, z1: 1.7 },
+  { name: 'tank east wall south panel over closet', x0: 5.28, x1: 5.62, y0: 3.3, y1: 6.02, z0: 5.62, z1: 7.66 },
   { name: 'tank north-east corner riser', x0: 5.28, x1: 5.62, y0: 3.62, y1: 6.62, z0: -3.63, z1: -3.28 },
   { name: 'tank east wall upper run south over closet', x0: 5.28, x1: 5.62, y0: 6.02, y1: 6.56, z0: 5.56, z1: 7.66 },
   // On over the closet wall to the doorway carved frame
@@ -127,7 +131,7 @@ export const TANK_RUNS: TankBox[] = [
   // South front wall upper valance tank connecting west wall, closet doorway frame, and east wall
   { name: 'tank south front wall upper valance', x0: -0.8, x1: 5.62, y0: 6.05, y1: 6.56, z0: 7.34, z1: 7.66 },
   // Under-floor tank run expanded wall-to-wall BOTH sides underfoot through the see-through epoxy floor
-  { name: 'tank under the floor at the stair foot', x0: 0.7, x1: 1.85, y0: 3.16, y1: 3.9, z0: 3.0, z1: 3.9 },
+  { name: 'tank under the floor at the stair foot', x0: 0.7, x1: 1.72, y0: 3.16, y1: 3.9, z0: 3.0, z1: 3.9 },
   { name: 'tank in the floor wall to wall', x0: -0.8, x1: 5.62, y0: 3.16, y1: 3.55, z0: 2.6, z1: 4.4 },
   // Left / west wall of the staircase expanded wall-to-wall (back to front):
   // x0 = -0.78 on north arm stays clear of museum video screens at x = -0.85;
@@ -137,7 +141,7 @@ export const TANK_RUNS: TankBox[] = [
   { name: 'tank west wall lintel over landing doorway', x0: -0.8, x1: -0.56, y0: 5.9, y1: 6.62, z0: 2.98, z1: 5.06 },
   { name: 'tank west wall south panel', x0: -0.8, x1: -0.56, y0: 3.62, y1: 6.62, z0: 5.0, z1: 7.66 },
   // Museum wall aquarium connected directly into the 360° staircase tank via overhead & under-glass-floor channels
-  { name: 'museum wall aquarium', x0: -3.68, x1: -3.3, y0: 3.72, y1: 6.42, z0: 4.68, z1: 5.88 },
+  { name: 'museum wall aquarium', x0: -3.68, x1: -3.3, y0: 3.6, y1: 6.58, z0: 4.68, z1: 5.88 },
   { name: 'tank ceiling channel to museum aquarium', x0: -3.68, x1: -0.56, y0: 6.22, y1: 6.58, z0: 4.85, z1: 5.65 },
   { name: 'tank under-floor channel to museum aquarium', x0: -3.68, x1: -0.56, y0: 3.16, y1: 3.52, z0: 4.85, z1: 5.65 },
   // Flush floor-through & under-doorway ties joining the under-glass-floor museum channel
@@ -164,7 +168,7 @@ export const UNDER_STAIRS = { x0: -0.68, x1: 0.7, z0: 0.92, z1: 3.02, y0: 3.6 };
  * overhead: bottom edge on the straw canopy top (stair + 2.12), 0.38
  * thick, spanning full width across both stair tank walls. */
 export const STAIR_CEILING = { x0: -0.8, x1: 0.82, z0: 1.55, z1: 3.75, thick: 0.38 };
-const stairCeilingBottom = (z: number) => Math.max(roofStairY(z), 3.6) + 2.12;
+const stairCeilingBottom = (z: number) => Math.min(Math.max(roofStairY(z), 3.6) + 2.12, 7.08); // cap: meets stair wall tops, no floating gap
 const stairWallBottom = (z: number) => roofStairY(z) - 0.35;
 const stairWallTop = (z: number) => Math.min(stairCeilingBottom(z) + 0.08, 7.08);
 /** z where stairCeilingBottom(z) + 0.08 meets the roof cap 7.08 */
@@ -567,12 +571,17 @@ export function buildAquarium(): THREE.Group {
     // Glass sheets on the room faces only: a face whose centre sits inside
     // another run, AQUARIUM, STAIR_TANK_WALLS, UNDER_STAIRS, or STAIR_CEILING
     // is a junction, not a wall — no pane there, so sections join seamlessly
-    if (!joined(b.x0, my, mz)) sheet(d, h, b.x0 + 0.004, my, mz, -Math.PI / 2).name = `${b.name} glass`;
-    if (!joined(b.x1, my, mz)) sheet(d, h, b.x1 - 0.004, my, mz, Math.PI / 2).name = `${b.name} glass`;
-    if (!joined(mx, my, b.z0)) sheet(w, h, mx, my, b.z0 + 0.004, Math.PI).name = `${b.name} glass`;
-    if (!joined(mx, my, b.z1)) sheet(w, h, mx, my, b.z1 - 0.004, 0).name = `${b.name} glass`;
-    if (!joined(mx, b.y0, mz)) sheet(w, d, mx, b.y0 + 0.004, mz, 0, Math.PI / 2).name = `${b.name} glass underside`;
-    if (!joined(mx, b.y1, mz)) sheet(w, d, mx, b.y1 - 0.004, mz, 0, -Math.PI / 2).name = `${b.name} glass top`;
+    // Draw a pane unless the WHOLE face is a junction (9-point sample):
+    // centre-only test dropped mostly-exposed faces = missing tank parts
+    const faceJoined = (pts: [number, number, number][]) => pts.every(([x, y, z]) => joined(x, y, z));
+    const grid = (f: (a: number, c: number) => [number, number, number]) =>
+      [0.08, 0.5, 0.92].flatMap((a) => [0.08, 0.5, 0.92].map((c) => f(a, c)));
+    if (!faceJoined(grid((a, c) => [b.x0, b.y0 + h * a, b.z0 + d * c]))) sheet(d, h, b.x0 + 0.004, my, mz, -Math.PI / 2).name = `${b.name} glass`;
+    if (!faceJoined(grid((a, c) => [b.x1, b.y0 + h * a, b.z0 + d * c]))) sheet(d, h, b.x1 - 0.004, my, mz, Math.PI / 2).name = `${b.name} glass`;
+    if (!faceJoined(grid((a, c) => [b.x0 + w * a, b.y0 + h * c, b.z0]))) sheet(w, h, mx, my, b.z0 + 0.004, Math.PI).name = `${b.name} glass`;
+    if (!faceJoined(grid((a, c) => [b.x0 + w * a, b.y0 + h * c, b.z1]))) sheet(w, h, mx, my, b.z1 - 0.004, 0).name = `${b.name} glass`;
+    if (!faceJoined(grid((a, c) => [b.x0 + w * a, b.y0, b.z0 + d * c]))) sheet(w, d, mx, b.y0 + 0.004, mz, 0, Math.PI / 2).name = `${b.name} glass underside`;
+    if (!faceJoined(grid((a, c) => [b.x0 + w * a, b.y1, b.z0 + d * c]))) sheet(w, d, mx, b.y1 - 0.004, mz, 0, -Math.PI / 2).name = `${b.name} glass top`;
     // Polished frameless edges + soft blue glow line round the room-facing rim
     const corners: THREE.Vector3[] = [];
     [b.x0, b.x1].forEach((x) => [b.y0, b.y1].forEach((y) => [b.z0, b.z1].forEach((z) => corners.push(new THREE.Vector3(x, y, z)))));
@@ -968,7 +977,7 @@ export function buildAquarium(): THREE.Group {
     [-0.72, -0.64, 6.0, 6.52, 3.2, 4.85], // 46: lintel over LANDING_DOORWAY
     [-0.55, 0.55, 5.82, 6.0, 3.08, 3.62], // 47: sloped stair ceiling, foot flat
     [-0.55, 0.55, 6.46, 6.58, 2.62, 2.68], // 48: sloped stair ceiling, mid climb
-    [-0.55, 0.55, 7.46, 7.56, 2.05, 2.11], // 49: sloped stair ceiling, upper hatch arch
+    [-0.55, 0.55, 7.14, 7.24, 2.05, 2.11], // 49: capped stair ceiling slab
     [-0.72, -0.64, 5.2, 6.35, 2.0, 2.45], // 50: left stair tank wall, upper-mid
     [-0.72, -0.64, 3.95, 5.2, 2.55, 2.92], // 51: left stair tank wall, low
     [-0.45, 0.45, 3.8, 4.55, 2.15, 2.65], // 52: under the stairs, lower-mid

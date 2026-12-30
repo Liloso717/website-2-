@@ -1350,13 +1350,13 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
     // Left divider wall, with a doorway to the museum at the back and a big
     // clear glass section (z 0.1..2.3) so the museum looks straight at the
     // staircase tank's west face from anywhere along the gallery
-    shadowBox(0.24, 3.05, 0.1 - LANDING_WAY.z1, interiorWallMat, -0.68, 5.08, (0.1 + LANDING_WAY.z1) / 2),
+    // west tank north arm is the wall here (z -2.5..0.98) — no solid divider burying it
     shadowBox(0.24, 3.05, LANDING_DOORWAY.z0 - 2.3, interiorWallMat, -0.68, 5.08, (LANDING_DOORWAY.z0 + 2.3) / 2),
     shadowBox(0.24, 4.15 - 3.555, 2.3 - 0.1, interiorWallMat, -0.68, (3.555 + 4.15) / 2, (0.1 + 2.3) / 2),
     shadowBox(0.24, 6.605 - 6.25, 2.3 - 0.1, interiorWallMat, -0.68, (6.25 + 6.605) / 2, (0.1 + 2.3) / 2),
-    shadowBox(0.24, 3.05, 1.6 + DEEPER - LANDING_DOORWAY.z1, interiorWallMat, -0.68, 5.08, (1.6 + DEEPER + LANDING_DOORWAY.z1) / 2),
-    shadowBox(0.24, 0.72, LANDING_DOORWAY.z1 - LANDING_DOORWAY.z0, interiorWallMat, -0.68, 6.245, (LANDING_DOORWAY.z0 + LANDING_DOORWAY.z1) / 2),
-    shadowBox(0.24, 0.86, 3.8 + LANDING_WAY.z1, interiorWallMat, -0.68, 6.175, (LANDING_WAY.z1 - 3.8) / 2),
+    // west tank south panel is the wall here (z 5.0..7.66)
+    // tank lintel over landing doorway replaces header
+    // tank lintel over landing way replaces header
     shadowBox(0.32, 3.05, 1.25, concreteMidMat, 5.76, 5.08, -3.15)
   );
   sightWindow('x', -0.68, 0.1, 2.3, 4.15, 6.25, 'museum to staircase tank sightline glass');
@@ -1468,7 +1468,7 @@ around({ x0: -0.39, x1: 5.8, z0: -3.76, z1: 1.8 + DEEPER }, STAIRWELL)
 
   // Plush Tufted Dark Espresso Leather Executive Swivel Chair (exact silhouette from IMG_4312!)
   const execChair = new THREE.Group();
-  execChair.position.set(4.40, 3.6, 1.06);
+  execChair.position.set(4.40, 3.6, 1.24); // nudged south: pool table now in bed/desk bay
   const leatherMat = new THREE.MeshStandardMaterial({ color: 0x2a2421, roughness: 0.45, metalness: 0.12 });
   // 5-star caster base
   for (let l = 0; l < 5; l++) {
