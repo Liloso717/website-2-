@@ -120,6 +120,9 @@ export const ROOF = {
   seat: { x: 3.7, z: 0.35 },
 };
 
+/** The walk-on glass window in the roof deck, with the fish tank under it */
+export const ROOF_POND = { x0: 1.65, x1: 3.15, z0: 1.35, z1: 3.15 };
+
 /**
  * The hydration bar at the front of the roof deck. The counter's middle, how long and high it is, the shelves behind it
  * and the stools. He stands between the stools, at `standX`, with the menu on the counter next to him.

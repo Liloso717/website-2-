@@ -70,7 +70,7 @@ import type { IpodColorTheme } from '../utils/ipodColors';
 import { LOFT_SOFA, SEAT_HEIGHT, SEATS, type Seat } from './seats';
 import { SHOP_CLOCK } from './buildShopClock';
 import { CAVE_SOFA, DONUT, IRON_MERIDIAN, POOL, STUDIO_ROOM, TREADMILL } from './buildUgcStudio';
-import { BAR, GARAGE, GLOBE, LEDGE, SCOPE, TRUCK, JEWELRY_CASE, LANDING_WAY, SCHEDULE_WALL, STAIRS, STAIRWELL, LIBRARY, LOOKBOOK_SHELF, SHOP_RACK_AT, BOWL, CLOSET, DEEPER, DIVE, FRONT_DOOR, HALL, ROOF, TALL_HALL, TRAP_DOOR } from './houseSize';
+import { BAR, GARAGE, GLOBE, LEDGE, SCOPE, TRUCK, JEWELRY_CASE, LANDING_WAY, SCHEDULE_WALL, STAIRS, STAIRWELL, LIBRARY, LOOKBOOK_SHELF, SHOP_RACK_AT, BOWL, CLOSET, DEEPER, DIVE, FRONT_DOOR, HALL, ROOF, ROOF_POND, TALL_HALL, TRAP_DOOR } from './houseSize';
 import { lightAllForGallery, PERSON_IN_GALLERY } from './galleryLight';
 import { JEWELRY_PIECES, MUSEUM_PHOTOS, type VillaExhibitSelection } from './museumCatalog';
 import type {
@@ -3295,6 +3295,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   /** Beside the roof sofa, where he sits down from */
   /** Just behind the cushion on the front edge */
   const LEDGE_SIDE: NavPoint = { x: LEDGE.x, z: LEDGE.z - 0.62 };
+  const POND_SIDE: NavPoint = { x: ROOF_POND.x0 - 0.05, z: ROOF_POND.z0 - 0.3 };
   const ROOF_SEAT_SIDE: NavPoint = { x: ROOF.seat.x - 0.25, z: ROOF.seat.z - 0.62 };
 
   /** Gets him on his feet up on the roof, to be walked anywhere on it. He stays up there until he takes the hatch or is sent somewhere else. */
@@ -5385,7 +5386,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   /** Out back, the house's own things are behind a wall */
   const inReach = () =>
     onRoof() && act?.set === 'roof'
-      ? villa.interactables.filter((o) => o === villa.adSpaces.billboard || o.userData.villaLabel === 'Roof deck' || o.userData.villaLabel === 'Roof ledge' || o.userData.villaLabel === 'Trap door slide' || o.userData.villaAction === 'bar' || o.userData.villaAction === 'city') // the rooms are under his feet
+      ? villa.interactables.filter((o) => o === villa.adSpaces.billboard || o.userData.villaLabel === 'Roof deck' || o.userData.villaLabel === 'Roof ledge' || o.userData.villaLabel === 'Trap door slide' || o.userData.villaAction === 'bar' || o.userData.villaAction === 'feed' || o.userData.villaAction === 'city') // the rooms are under his feet
       : yardInView()
       ? tappable().filter((o) => OUT_BACK.includes(o.userData.villaAction as string))
       : tappable().filter((o) => o.userData.villaAction !== 'patio');
@@ -5408,6 +5409,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       ['sofa', 'Roof deck', 'Sit down', new THREE.Vector3(ROOF_SEAT_SIDE.x, ROOF.y, ROOF_SEAT_SIDE.z), [ROOF.seat.x - 0.25, ROOF.y + 1.05, ROOF.seat.z + 0.2]],
       ['sofa', 'Roof ledge', 'Sit on the ledge', new THREE.Vector3(LEDGE_SIDE.x, ROOF.y, LEDGE_SIDE.z), [LEDGE.x, ROOF.y + 0.55, LEDGE.z - 0.16]],
       ['telescope', 'Telescope', 'See the city', new THREE.Vector3(SCOPE_SIDE.x, ROOF.y, SCOPE_SIDE.z), [SCOPE.x, SCOPE.y + 1.78, SCOPE.z]],
+      ['waves', 'Roof fish tank', 'Feed the fish', new THREE.Vector3(POND_SIDE.x, ROOF.y, POND_SIDE.z), [(ROOF_POND.x0 + ROOF_POND.x1) / 2, ROOF.y + 0.7, (ROOF_POND.z0 + ROOF_POND.z1) / 2]],
       ['cup', 'Hydration bar', 'See the menu', new THREE.Vector3(BAR_SPOT.x, ROOF.y, BAR_SPOT.z), [BAR.x - 0.2, ROOF.y + 1.98, BAR.menuZ]],
       ['slide', 'Trap door slide', 'Trap door slide', new THREE.Vector3(TRAP_DOOR.stand.x, ROOF.y, TRAP_DOOR.stand.z), [TRAP_DOOR.x, ROOF.y + 1.5, TRAP_DOOR.z]],
       ['calendar', 'Live Calendar', 'Live Calendar', SCHEDULE_STOPS.calendar.pos, [SCHEDULE_WALL.x - 0.12, 5.95, SCHEDULE_WALL.calendarZ]],
@@ -5985,6 +5987,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
         | 'roof'
         | 'slide'
         | 'bar'
+        | 'feed'
         | 'city'
         | 'tv'
         | 'museumBench'
@@ -6126,6 +6129,12 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       if (rawAction === 'bar') {
         if (atBar()) options.onOpenHouseMenu?.();
         else goToRoof('menu');
+        return true;
+      }
+      if (rawAction === 'feed') {
+        prop('Roof fish tank')?.userData.feed?.();
+        if (onRoof()) walkRoofTo(POND_SIDE);
+        else goToRoof('stand');
         return true;
       }
       if (rawAction === 'city') {
