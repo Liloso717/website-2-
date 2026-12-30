@@ -27,7 +27,7 @@ import { buildScheduleWall, type ScheduleWallHandle } from './buildScheduleWall'
 import { buildStorefrontSign } from './buildStorefrontSign';
 import { buildUgcStudio, type UgcStudioHandle } from './buildUgcStudio';
 import { buildVillaAudioProps, type VillaAudioPropsHandle } from './buildAudioProps';
-import { JEWELRY_CASE, LOOKBOOK_SHELF, SHOP_RACK_AT, around, BACK_WAY, BACK_WINDOWS, DEEPER, FRONT_DOOR, FRONT_POTS, GARAGE, HALL_DOORWAY, TRAP_DOOR, LANDING_DOORWAY, ROOF, LANDING_WAY, SCHEDULE_WALL, STAIRS, STAIRWELL, TALL_HALL, wallPieces } from './houseSize';
+import { JEWELRY_CASE, LOOKBOOK_SHELF, SHOP_RACK_AT, around, BACK_WAY, BACK_WINDOWS, DEEPER, FRONT_DOOR, FRONT_POTS, GARAGE, HALL_DOORWAY, TRAP_DOOR, ROOF_POND, LANDING_DOORWAY, ROOF, LANDING_WAY, SCHEDULE_WALL, STAIRS, STAIRWELL, TALL_HALL, wallPieces } from './houseSize';
 import type { Rect } from './houseSize';
 import { standIn } from './detailedRooms';
 import { buildAdSpaces, type AdSpacesHandle } from './buildAdSpaces';
@@ -66,6 +66,7 @@ export interface InteractiveZoneHit {
     | 'mailbox'
     | 'bitcoin'
     | 'frontDoor'
+    | 'feed'
     | 'roof'
     | 'slide'
     | 'bar'
@@ -538,12 +539,12 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   // between them, drawn after opaque and before the shopfront glass, and
   // a slim dark edge round the perimeter so the slab reads as one thick
   // piece of epoxy glass from the side
-  const showroomBacking = shadowBox(6.35, 0.025, 5.6 + DEEPER, createEpoxyFloorBacking(), 2.6, 0.0125, -0.95 + DEEPER / 2, false, true);
+  const showroomBacking = shadowBox(6.35, 0.025, 5.6 + DEEPER, createEpoxyFloorBacking(true), 2.6, 0.0125, -0.95 + DEEPER / 2, false, true);
   showroomBacking.name = 'showroom floor backing, offset epoxy pour';
   const showroomSheet = new THREE.Mesh(new THREE.PlaneGeometry(6.35, 5.6 + DEEPER), createEpoxyTigerFloor());
   showroomSheet.rotation.x = -Math.PI / 2;
   showroomSheet.position.set(2.6, 0.06, -0.95 + DEEPER / 2);
-  showroomSheet.receiveShadow = true;
+  showroomSheet.receiveShadow = false;
   showroomSheet.renderOrder = 1;
   showroomSheet.name = 'showroom floor, see-through epoxy tiger';
   group.add(showroomBacking, showroomSheet);
@@ -1103,7 +1104,10 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
       group.add(shadowBox(r.x1 - r.x0, 0.04, r.z1 - r.z0, tigerFloorMat, (r.x0 + r.x1) / 2, 3.57, (r.z0 + r.z1) / 2, false, true));
     });
   // Right wing, over the shop
-  around({ x0: -0.32, x1: 6.08, z0: -3.85, z1: 2.1 + DEEPER }, STAIRWELL).forEach((r) => group.add(slab(r)));
+  // Cut out under Biggs's room like the museum's, so the showroom shows through its glass floor
+  around({ x0: -0.32, x1: 6.08, z0: -3.85, z1: 2.1 + DEEPER }, STAIRWELL)
+    .flatMap((r) => around(r, { x0: -0.2, x1: 5.68, z0: -3.64, z1: 1.68 + DEEPER }))
+    .forEach((r) => group.add(slab(r)));
   // The W Club Biggs logo sign over the shopfront glass, fixed to the ledge between floors
   const storefrontSign = buildStorefrontSign();
   storefrontSign.position.set(2.95, 3.5, 2.32 + DEEPER);
@@ -1146,6 +1150,7 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   tagInteractable(roofDeck.sofa, { action: 'roof', label: 'Roof deck' }, interactables);
   tagInteractable(roofDeck.ledge, { action: 'roof', label: 'Roof ledge' }, interactables);
   tagInteractable(roofDeck.bar, { action: 'bar', label: 'Hydration bar' }, interactables);
+  tagInteractable(roofDeck.pond, { action: 'feed', label: 'Roof fish tank' }, interactables);
   const telescope = buildTelescope();
   tagInteractable(telescope, { action: 'city', label: 'Telescope' }, interactables);
   cutawayRoofGroup.add(telescope);
@@ -1261,22 +1266,16 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   // metres over and darker (createEpoxyFloorBacking), top at y = 3.57.
   // It used to be the plain pour flush under the sheet, pattern aligned,
   // which cancelled the see-through out and read as solid
-  around({ x0: -0.39, x1: 5.8, z0: -3.76, z1: 1.8 + DEEPER }, STAIRWELL).forEach((r) =>
-    group.add(shadowBox(r.x1 - r.x0, 0.04, r.z1 - r.z0, createEpoxyFloorBacking(), (r.x0 + r.x1) / 2, 3.55, (r.z0 + r.z1) / 2, false, true))
-  );
-  // Biggs's room floor in the wall design: see-through teal epoxy with the
-  // tiger print, one single-face sheet at y = 3.603 — the same top he has
-  // always walked on — over the offset backing 33mm below, so the depth
-  // shows and nothing z-fights. The walk-in closet sits on this same
-  // floor, so its floor gets the design too; walk height, bed, ceiling
-  // mirror, action figure and closet are all untouched
+  // Biggs's room floor, the museum floor exactly: the same see-through sheet
+  // with the strong tiger print, nothing under it but the room below.
+  // Same top he has always walked on; the walk-in closet sits on it too.
   around({ x0: -0.39, x1: 5.8, z0: -3.76, z1: 1.8 + DEEPER }, STAIRWELL).forEach((r) => {
     const sheet = new THREE.Mesh(new THREE.PlaneGeometry(r.x1 - r.x0, r.z1 - r.z0), createEpoxyTigerFloor());
     sheet.rotation.x = -Math.PI / 2;
     sheet.position.set((r.x0 + r.x1) / 2, 3.603, (r.z0 + r.z1) / 2);
-    sheet.receiveShadow = true;
+    sheet.receiveShadow = false;
     sheet.name = "Biggs's room and closet floor, see-through epoxy tiger";
-    sheet.renderOrder = 1;
+    sheet.renderOrder = 2;
     group.add(sheet);
   });
   // Low glass round the stairwell, open at the back where the stairs come up. From across the room everything on the
@@ -1565,11 +1564,13 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
     // With a hatch in it for the steps up to the deck
     ...around({ x0: -3.955, x1: 6.195, z0: -3.995, z1: 2.355 + DEEPER }, ROOF.hatch)
       .flatMap((r) => around(r, { x0: TRAP_DOOR.x - TRAP_DOOR.half, x1: TRAP_DOOR.x + TRAP_DOOR.half, z0: TRAP_DOOR.z - TRAP_DOOR.half, z1: TRAP_DOOR.z + TRAP_DOOR.half }))
+      .flatMap((r) => around(r, ROOF_POND))
       .map((r) =>
       shadowBox(r.x1 - r.x0, 0.48, r.z1 - r.z0, concreteLightMat, (r.x0 + r.x1) / 2, 6.84, (r.z0 + r.z1) / 2)
     ),
     ...around({ x0: -3.73, x1: 5.97, z0: -3.77, z1: 2.13 + DEEPER }, ROOF.hatch)
       .flatMap((r) => around(r, { x0: TRAP_DOOR.x - TRAP_DOOR.half, x1: TRAP_DOOR.x + TRAP_DOOR.half, z0: TRAP_DOOR.z - TRAP_DOOR.half, z1: TRAP_DOOR.z + TRAP_DOOR.half }))
+      .flatMap((r) => around(r, ROOF_POND))
       .map((r) =>
       shadowBox(r.x1 - r.x0, 0.05, r.z1 - r.z0, roofMembraneMat, (r.x0 + r.x1) / 2, 7.1, (r.z0 + r.z1) / 2, false, true)
     ),
@@ -1588,10 +1589,12 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   around({ x0: -0.39, x1: 5.8, z0: -3.76, z1: 1.8 + DEEPER }, ROOF.hatch)
     .flatMap((r) => around(r, { x0: 3.58, x1: 5.46, z0: -3.66, z1: -1.58 }))
     .forEach((r) => {
-      const sheet = shadowBox(r.x1 - r.x0, 0.02, r.z1 - r.z0, createEpoxyTigerWall(), (r.x0 + r.x1) / 2, 6.585, (r.z0 + r.z1) / 2, false, true);
+      const sheet = shadowBox(r.x1 - r.x0, 0.02, r.z1 - r.z0, createEpoxyTigerFloor(), (r.x0 + r.x1) / 2, 6.585, (r.z0 + r.z1) / 2, false, true);
       sheet.name = "Biggs's ceiling, see-through epoxy tiger";
       sheet.renderOrder = 1;
-      cutawayRoofGroup.add(sheet);
+      // The pour behind it, so the glass has the same depth and not bare concrete
+      const behind = shadowBox(r.x1 - r.x0, 0.004, r.z1 - r.z0, createEpoxyFloorBacking(true), (r.x0 + r.x1) / 2, 6.598, (r.z0 + r.z1) / 2, false, false);
+      cutawayRoofGroup.add(sheet, behind);
     });
 
   // Warm recessed ceiling downlight discs with machined dark trim bezels (upper & ground ceilings)

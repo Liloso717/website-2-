@@ -227,6 +227,7 @@ let sharedWall: THREE.MeshPhysicalMaterial | undefined;
 let sharedSolidFloor: THREE.MeshPhysicalMaterial | undefined;
 let sharedSeeThroughFloor: THREE.MeshPhysicalMaterial | undefined;
 let sharedFloorBacking: THREE.MeshPhysicalMaterial | undefined;
+let sharedLitBacking: THREE.MeshPhysicalMaterial | undefined;
 
 /**
  * The opaque layer under a see-through floor: the same pour, sampled a few
@@ -237,8 +238,10 @@ let sharedFloorBacking: THREE.MeshPhysicalMaterial | undefined;
  * It sits a few centimetres under the sheet (never flush, so no z-fight
  * at phone grazing angles) and writes depth like any solid floor.
  */
-export function createEpoxyFloorBacking(): THREE.MeshPhysicalMaterial {
-  if (sharedFloorBacking) return sharedFloorBacking;
+export function createEpoxyFloorBacking(lit = false): THREE.MeshPhysicalMaterial {
+  // Lit: as bright as looking through the museum floor into the studio
+  const made = lit ? sharedLitBacking : sharedFloorBacking;
+  if (made) return made;
   const picture = { value: pour() };
   const mat = new THREE.MeshPhysicalMaterial({
     color: 0xffffff,
@@ -247,15 +250,18 @@ export function createEpoxyFloorBacking(): THREE.MeshPhysicalMaterial {
     clearcoat: 0.6,
     clearcoatRoughness: 0.12,
     envMapIntensity: 0.9,
+    emissive: lit ? 0x0a3a40 : 0x000000,
+    emissiveIntensity: 0.6,
   });
   mat.addEventListener('dispose', () => {
     if (sharedFloorBacking === mat) sharedFloorBacking = undefined;
+    if (sharedLitBacking === mat) sharedLitBacking = undefined;
     if (sharedPour === picture.value) {
       sharedPour = undefined;
       picture.value.dispose();
     }
   });
-  mat.customProgramCacheKey = () => 'epoxy-floor-backing';
+  mat.customProgramCacheKey = () => (lit ? 'epoxy-floor-backing-lit' : 'epoxy-floor-backing');
   mat.onBeforeCompile = (shader: any) => {
     shader.uniforms.epoxy = picture;
     shader.vertexShader = shader.vertexShader
@@ -269,11 +275,12 @@ export function createEpoxyFloorBacking(): THREE.MeshPhysicalMaterial {
   {
     vec2 at = (vFloor + vec2(3.17, 1.93)) / ${SPAN.toFixed(2)};
     vec3 poured = epoxyDecode(texture(epoxy, at).rgb);
-    diffuseColor.rgb *= poured * 0.62;
+    diffuseColor.rgb *= poured * ${lit ? '1.0' : '0.62'};
   }`
       );
   };
-  sharedFloorBacking = mat;
+  if (lit) sharedLitBacking = mat;
+  else sharedFloorBacking = mat;
   return mat;
 }
 

@@ -7,7 +7,8 @@ import * as THREE from 'three';
 import { Joiner, leaves, place, seeded, tint, type Tint } from '../squads/shapes';
 import { buildHydrationBar } from './buildHydrationBar';
 import { buildAquarium } from './buildAquarium';
-import { ROOF, LEDGE } from './houseSize';
+import { buildRoofPond } from './buildRoofPond';
+import { ROOF, LEDGE, ROOF_POND } from './houseSize';
 import { createEpoxyTigerWall, createMarbleFloors } from './marble';
 import { buildCoatedLogo } from './buildStorefrontSign';
 import { softBox } from './softBox';
@@ -21,6 +22,8 @@ export interface RoofDeckHandle {
   sofa: THREE.Object3D;
   /** The hydration bar, for tapping */
   bar: THREE.Object3D;
+  /** The glass floor over the fish tank */
+  pond: THREE.Group;
   /** The cushion on the front edge */
   ledge: THREE.Object3D;
 }
@@ -44,20 +47,32 @@ export function buildRoofDeck(): RoofDeckHandle {
   const midX = (x0 + x1) / 2;
 
   // One seamless sheet of Mike's teal epoxy, and a black edge. No boards.
-  const deckSheet = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, 0.05, z1 - z0), createMarbleFloors().white);
-  deckSheet.name = 'rooftop deck, teal epoxy';
-  deckSheet.position.set(midX, Y - 0.025, (z0 + z1) / 2);
-  deckSheet.receiveShadow = true;
-  top.add(deckSheet);
-  // The wall pattern on the rooftop floor too, matching its ceiling:
-  // see-through teal epoxy with the tiger print over it, sheeted over the
-  // plain pour for a solid backing feel, top flush at the same walk height
-  const deckTiger = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, 0.02, z1 - z0), createEpoxyTigerWall());
-  deckTiger.name = 'rooftop floor, see-through epoxy tiger';
-  deckTiger.position.set(midX, Y - 0.01, (z0 + z1) / 2);
-  deckTiger.receiveShadow = true;
-  deckTiger.renderOrder = 1;
-  top.add(deckTiger);
+  // Laid in four pieces round the fish window; the pour is mapped in house
+  // metres, so the joins don't show.
+  const P = ROOF_POND;
+  const pieces: [number, number, number, number][] = [
+    [x0, x1, z0, P.z0],
+    [x0, x1, P.z1, z1],
+    [x0, P.x0, P.z0, P.z1],
+    [P.x1, x1, P.z0, P.z1],
+  ];
+  const plain = createMarbleFloors().white;
+  const printed = createEpoxyTigerWall();
+  pieces.forEach(([ax, bx, az, bz]) => {
+    const under = new THREE.Mesh(new THREE.BoxGeometry(bx - ax, 0.05, bz - az), plain);
+    under.name = 'rooftop deck, teal epoxy';
+    under.position.set((ax + bx) / 2, Y - 0.025, (az + bz) / 2);
+    under.receiveShadow = true;
+    // The wall pattern over it, matching its ceiling, flush at the walk height
+    const over = new THREE.Mesh(new THREE.BoxGeometry(bx - ax, 0.02, bz - az), printed);
+    over.name = 'rooftop floor, see-through epoxy tiger';
+    over.position.set((ax + bx) / 2, Y - 0.01, (az + bz) / 2);
+    over.receiveShadow = true;
+    over.renderOrder = 1;
+    top.add(under, over);
+  });
+  const pond = buildRoofPond();
+  top.add(pond);
   [z0, z1].forEach((z) => box(solid, x1 - x0 + 0.1, 0.07, 0.06, midX, Y - 0.03, z, ink, 0));
   [x0, x1].forEach((x) => box(solid, 0.06, 0.07, z1 - z0, x, Y - 0.03, (z0 + z1) / 2, ink, 0));
   // A path from the hatch
@@ -220,5 +235,5 @@ export function buildRoofDeck(): RoofDeckHandle {
   finish(solid, paint, true);
   finish(green, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.86, side: THREE.DoubleSide }), true);
   finish(glow, new THREE.MeshBasicMaterial({ vertexColors: true }), false);
-  return { top, steps, sofa, bar, ledge };
+  return { top, steps, sofa, bar, pond, ledge };
 }
