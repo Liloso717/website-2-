@@ -63,8 +63,27 @@ export function buildBoards(light = false): { geometry: THREE.BufferGeometry; pi
     ctx.textAlign = 'center';
     ctx.font = `700 58px ${HEADING}`;
     ctx.fillText('WELCOME TO', 700, 130, 540);
-    ctx.font = `800 108px ${HEADING}`;
-    ctx.fillText('NASHVILLE', 700, 238, 570);
+    // ca$hville in the same spot and size NASHVILLE had:
+    // chunky white letters, green $, no outline, bouncing a little letter to letter
+    const word = 'ca$hville';
+    const rounded = `'Arial Rounded MT Bold', 'Nunito', ${HEADING}`;
+    let size = 108;
+    ctx.font = `900 ${size}px ${rounded}`;
+    const widths = [...word].map((ch) => ctx.measureText(ch).width * 0.94);
+    size = Math.floor((size * 570) / widths.reduce((a, b) => a + b, 0));
+    ctx.font = `900 ${size}px ${rounded}`;
+    const scaled = widths.map((w) => (w * size) / 108);
+    let cursor = 700 - scaled.reduce((a, b) => a + b, 0) / 2;
+    [...word].forEach((ch, i) => {
+      const w = scaled[i];
+      ctx.save();
+      ctx.translate(cursor + w / 2, 238 + [3, -2, 1, -3, 2, -1, 3, -2, 2][i]);
+      ctx.rotate([-0.045, 0.03, -0.02, 0.04, -0.035, 0.025, -0.03, 0.035, -0.04][i]);
+      ctx.fillStyle = ch === '$' ? '#1faa3c' : '#ffffff';
+      ctx.fillText(ch, 0, 0);
+      ctx.restore();
+      cursor += w;
+    });
     ctx.fillStyle = '#f4b93a';
     ctx.fillRect(430, 322, 540, 9);
 
