@@ -132,6 +132,8 @@ export function createMirrors(specs: MirrorSpec[], { renderer, scene, isMobile, 
 
   /** The part of the screen this glass covers, in -1..1. Null if it's out of view or seen from behind */
   const covers = (mirror: Mirror, camera: any): [number, number, number, number] | null => {
+    // Hidden with its room/roof in cutaway view: never spend a render pass on it
+    for (let at: THREE.Object3D | null = mirror.mesh; at; at = at.parent) if (!at.visible) return null;
     normal.set(0, 0, 1).transformDirection(mirror.mesh.matrixWorld);
     centre.copy(mirror.middle).applyMatrix4(mirror.mesh.matrixWorld);
     if (camera.isOrthographicCamera) camera.getWorldDirection(from).negate();

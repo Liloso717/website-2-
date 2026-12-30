@@ -126,7 +126,7 @@ export interface VillaArchitectureHandle {
   closet: ClosetHandle;
   bitcoinBoard: BitcoinBoardHandle;
   mailbox: MailboxHandle;
-  /** The glass of the mirrors in the showroom and the gym */
+  /** Mike's four house mirrors: showroom, UGC studio wall, walk-in closet, bed ceiling */
   mirrors: MirrorSpec[];
   stairwayConfig: {
     xCenter: number;
@@ -697,30 +697,27 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
     });
   });
 
-  // Secondary Angled Full-Length Corner Fit-Check Mirror on Right Showroom Wall
-  const sideMirrorGroup = new THREE.Group();
-  sideMirrorGroup.position.set(5.32, 1.16, -2.32);
-  sideMirrorGroup.rotation.y = -Math.PI * 0.44;
-  sideMirrorGroup.add(
+  // Angled corner frame on the right showroom wall. Mike keeps only four mirrors in
+  // the house, so this is framed monogram art now, not a second showroom mirror.
+  const cornerArtGroup = new THREE.Group();
+  cornerArtGroup.position.set(5.32, 1.16, -2.32);
+  cornerArtGroup.rotation.y = -Math.PI * 0.44;
+  cornerArtGroup.add(
     new THREE.Mesh(new THREE.BoxGeometry(0.84, 1.88, 0.04), warmGlowMat),
     standIn('showroom', shadowBox(0.78, 1.82, 0.05, brushedGoldMat, 0, 0, 0.02, false, false))
   );
-  const sideMirrorGlass = new THREE.Mesh(
+  const cornerArtTex = textures.biggsMonogramWall.clone();
+  cornerArtTex.repeat.set(1, 1);
+  cornerArtTex.needsUpdate = true;
+  const cornerArt = new THREE.Mesh(
     new THREE.PlaneGeometry(0.68, 1.72),
-    new THREE.MeshPhysicalMaterial({
-      color: 0xe4eef6,
-      roughness: 0.04,
-      metalness: 0.96,
-      clearcoat: 1.0,
-      clearcoatRoughness: 0.02,
-      envMapIntensity: 1.4,
-    })
+    new THREE.MeshStandardMaterial({ map: cornerArtTex, roughness: 0.62, metalness: 0.05 })
   );
-  sideMirrorGlass.position.z = 0.052;
-  sideMirrorGroup.add(sideMirrorGlass);
-  sideMirrorGroup.userData.navPassable = true;
-  tagInteractable(sideMirrorGroup, { action: 'showroom', label: 'Corner Fit Mirror' }, interactables);
-  group.add(sideMirrorGroup);
+  cornerArt.position.z = 0.052;
+  cornerArtGroup.add(cornerArt);
+  cornerArtGroup.userData.navPassable = true;
+  tagInteractable(cornerArtGroup, { action: 'showroom', label: 'Corner monogram art' }, interactables);
+  group.add(cornerArtGroup);
 
   // Structural white cylindrical corner column inside front-right glass corner (IMG_4312!)
   const gfCornerCol = new THREE.Mesh(
@@ -1066,13 +1063,16 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   // 5. MID-LEVEL CONCRETE SLAB (y = 3.20 .. 3.55) WITH STAIRWELL CUTOUT
   // =========================================================
   const slab = (r: Rect) => shadowBox(r.x1 - r.x0, 0.35, r.z1 - r.z0, concreteLightMat, (r.x0 + r.x1) / 2, 3.375, (r.z0 + r.z1) / 2);
-  // Left wing, over the hall and the man cave
+  // Left wing, over the hall and the man cave. The museum floor is see-through
+  // glass, so the slab is cut out under it and the studio shows through.
   [
     { x0: -7.12, x1: -0.32, z0: -3.85, z1: GARAGE.z0 },
     { x0: -6.62, x1: -0.32, z0: GARAGE.z0, z1: 2.05 + DEEPER },
   ]
     .flatMap((r) => around(r, { ...TALL_HALL, x0: -7.2 }))
     .flatMap((r) => around(r, STAIRWELL))
+    .flatMap((r) => around(r, { x0: -6.77, x1: -3.47, z0: -3.675, z1: 0.975 }))
+    .flatMap((r) => around(r, { x0: -3.515, x1: -0.765, z0: -3.675, z1: 5.675 }))
     .forEach((r) => group.add(slab(r)));
   // Right wing, over the shop
   around({ x0: -0.32, x1: 6.08, z0: -3.85, z1: 2.1 + DEEPER }, STAIRWELL).forEach((r) => group.add(slab(r)));
@@ -1416,6 +1416,24 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   actionFigure.position.set(3.28, 4.52, -3.44);
   group.add(actionFigure);
 
+  // The bed ceiling mirror: one of Mike's four house mirrors, real reflection
+  // looking down at the bed. It goes with the roof in cutaway view.
+  const bedMirrorGroup = new THREE.Group();
+  bedMirrorGroup.position.set(4.52, 6.575, -2.62);
+  const bedMirrorGlow = new THREE.Mesh(new THREE.BoxGeometry(1.82, 0.03, 2.02), warmGlowMat);
+  bedMirrorGlow.position.y = 0.012;
+  const bedMirrorFrame = new THREE.Mesh(new THREE.BoxGeometry(1.72, 0.05, 1.92), brushedGoldMat);
+  const bedMirrorGlass = new THREE.Mesh(
+    new THREE.PlaneGeometry(1.58, 1.78),
+    new THREE.MeshStandardMaterial({ color: 0xdfeaf0, roughness: 0.05, metalness: 0.9 })
+  );
+  bedMirrorGlass.rotation.x = Math.PI / 2; // front (+z) faces down at the bed
+  bedMirrorGlass.position.y = -0.028;
+  bedMirrorGroup.add(bedMirrorGlow, bedMirrorFrame, bedMirrorGlass);
+  bedMirrorGroup.userData.navPassable = true;
+  tagInteractable(bedMirrorGroup, { action: 'sleep', label: 'Bed ceiling mirror' }, interactables);
+  cutawayRoofGroup.add(bedMirrorGroup);
+
   // 7D. Back-Left Credenza, with Biggs's bio and socials on the wall above it
   group.add(shadowBox(1.65, 0.68, 0.44, walnutMat, 2.05, 3.94, -3.38));
   const bioWall = buildBioWall(brushedGoldMat);
@@ -1521,7 +1539,7 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
     [1.6, 6.58, 0.6],
     [3.8, 6.58, 0.6],
     [1.6, 6.58, -1.8],
-    [4.1, 6.58, -2.0],
+    [3.3, 6.58, -2.0], // clear of the bed ceiling mirror
     [1.6, 3.18, 0.5],
     [4.0, 3.18, 0.5],
     [2.6, 3.18, -2.2],
@@ -1531,9 +1549,7 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
       [1.6, 3.18, lz],
       [4.0, 3.18, lz],
     ]),
-    [-2.0, 3.18, 2.9],
-    [-2.0, 3.18, 5.2],
-  ];
+  ]; // no downlights under the museum: its floor is glass now
   recessedCoords.forEach(([lx, ly, lz]) => {
     const bezel = new THREE.Mesh(new THREE.CylinderGeometry(0.142, 0.142, 0.018, 16), mullionMat);
     bezel.position.set(lx, ly + 0.006, lz);
@@ -1642,9 +1658,9 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
     mailbox,
     mirrors: [
       { mesh: mirrorGlass, x0: -0.4, x1: 0.4, y0: -0.92, y1: 0.92, z: 0 },
-      { mesh: sideMirrorGlass, x0: -0.34, x1: 0.34, y0: -0.86, y1: 0.86, z: 0 },
       studio.mirror,
       closet.mirrorGlass,
+      { mesh: bedMirrorGlass, x0: -0.79, x1: 0.79, y0: -0.89, y1: 0.89, z: 0 },
     ],
     stairwayConfig,
   };
