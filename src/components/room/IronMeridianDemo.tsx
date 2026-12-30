@@ -4,6 +4,7 @@
  */
 
 import React, { useEffect, useRef, useState } from 'react';
+import { setIronMeridianMuted } from './ironMeridianSilence';
 
 /** The real game, mirrored through this site's server so the house can start its spectate mode */
 const DEMO_URL = '/api/iron-meridian/index.html';
@@ -73,6 +74,11 @@ export const IronMeridianDemo: React.FC<IronMeridianDemoProps> = ({
             '#hud,#top,#comms,#feed,#mini,#touch,#unstick,#dirTicker,#bootSkip{display:none!important}';
           doc.head.appendChild(style);
         }
+        // Silence first, guaranteed: install the mute guard before spectate starts.
+        // No autoplay permission on the iframe, the bWatch2 handler never
+        // initialises audio, and the guard blocks resume() + zeroes the master
+        // gain even if some other handler ever creates an audio context.
+        setIronMeridianMuted(frame, true);
         // "Spectate" on the deploy screen: same spectate state as the menu button,
         // but that handler never initialises audio, so the demo stays silent.
         const watch = doc.getElementById('bWatch2') as HTMLButtonElement | null;
@@ -98,6 +104,8 @@ export const IronMeridianDemo: React.FC<IronMeridianDemoProps> = ({
     const poll = () => {
       if (gone) return;
       const frame = iframeRef.current;
+      // Re-assert silence on every watch tick: rematch/menu returns included
+      if (mirrored) setIronMeridianMuted(frame, true);
       const doc = frame?.contentDocument;
       if (mirrored && doc && doc.readyState === 'complete') {
         const menu = doc.getElementById('menu');
@@ -110,7 +118,7 @@ export const IronMeridianDemo: React.FC<IronMeridianDemoProps> = ({
           }
           // Spectating. Keep a slow watch so if a match ever ends and a menu
           // comes back, the demo puts itself back into spectate.
-          timer = window.setTimeout(poll, 2000);
+          timer = window.setTimeout(poll, 1000);
           return;
         }
       }

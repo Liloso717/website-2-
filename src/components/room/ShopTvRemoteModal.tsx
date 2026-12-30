@@ -26,9 +26,7 @@ import posterUrl from '../../assets/images/villa_reel_poster.webp';
 import { watchBiggsLive } from '../../services/biggsLive';
 import { createBiggsMix } from '../../services/biggsMix';
 import {
-  BET_CHANNELS,
   BIGGS_CHANNEL,
-  HIGHLIGHTS_CHANNELS,
   MIX_CHANNEL,
   formatBroadcastDuration,
   formatChannelNumber,
@@ -259,9 +257,29 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
   const [mix] = useState(createBiggsMix);
   const [mixChannel, setMixChannel] = useState<Cable99Channel>(() => mix.next());
   const channels = useMemo(
-    () => [biggsChannel, mixChannel, ...HIGHLIGHTS_CHANNELS, ...BET_CHANNELS],
+    () => [biggsChannel, mixChannel],
     [biggsChannel, mixChannel]
   );
+  // A TV left on a removed channel (801-804, 811-813) lands back on his channel
+  useEffect(() => {
+    const tv = tvStateRef.current;
+    if (tv.mode !== 'cable99-channel') return;
+    if (channels.some((c) => c.ch === tv.channelNumber)) return;
+    onTvStateChange({
+      ...tv,
+      channelNumber: biggsChannel.ch,
+      callSign: biggsChannel.call,
+      title: biggsChannel.name,
+      category: biggsChannel.cat,
+      year: biggsChannel.year,
+      ytId: biggsChannel.yt,
+      dur: biggsChannel.dur,
+      own: true,
+      live: biggsChannel.live,
+      mix: false,
+      note: biggsChannel.note,
+    });
+  }, [channels, biggsChannel, tvState.channelNumber, tvState.mode, onTvStateChange]);
   /** The site has looked at his YouTube. Until then his channel waits, so it doesn't start on an old stream while he's live */
   const [looked, setLooked] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
@@ -1849,7 +1867,7 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
             </div>
           </div>
 
-          {/* QUICK PRESET CHANNEL STRIP (House TV lineup: Biggs, Sports & BET) */}
+          {/* QUICK PRESET CHANNEL STRIP (House TV lineup) */}
           {open && channels.length > 0 && (
             <div className="shrink-0 px-3 py-2 border-t border-white/10 bg-[#07191C] flex flex-wrap items-center gap-1.5 overflow-x-hidden">
               {channels.map((ch) => {
