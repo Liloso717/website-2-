@@ -45,11 +45,11 @@ export const GALLERY_LAMPS: GalleryLamp[] = [
   ...[-2.6, -1.42, -0.24].map(
     (z): GalleryLamp => ({ from: [-5.3, LAMP_Y, z], to: [-6.665, 5.3, z], spread: 0.46, power: 1.05, wall: 'art' })
   ),
-  // Videos on the side wall
+  // Videos rehung on the clean south divider wall (off the fishtank glass)
   ...[
-    [-2.05, -2.38],
-    [-1.5, -1.6],
-    [-0.82, -0.82],
+    [5.25, 5.55],
+    [6.0, 6.27],
+    [6.75, 6.99],
   ].map(
     ([fromZ, z]): GalleryLamp => ({ from: [-1.95, LAMP_Y, fromZ], to: [-0.85, 5.2, z], spread: 0.32, power: 1.3, wall: 'side' })
   ),

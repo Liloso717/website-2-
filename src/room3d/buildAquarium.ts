@@ -14,14 +14,14 @@ import { createEpoxyFloorBacking, createEpoxyTigerWall } from './marble';
  *  1. The museum tank — the big rectangle in the museum wall closest to
  *     the stairs and both doorways, south of the museum video screens and
  *     north of the landing doorway, beside the roof stairs.
- *  2. Biggs's tank — another rectangle in his room's wall, the south
- *     stretch of the same divider over his bar. Not above the globe, not
- *     in his closet or ceiling, nowhere near the calendar/tour map.
+ *  2. Biggs's tank — another rectangle in the marked divider-wall
+ *     segment north of the museum tank, between it and the back museum
+ *     doorway (Mike's photo mark), facing Biggs/front view. Not above
+ *     the globe, not in his closet or ceiling, nowhere near the
+ *     calendar/tour map, and clear of both museum doorways.
  *
- * They connect at the BOTTOM: a frameless channel runs inside the
- * divider wall under the landing doorway threshold (glass strip in the
- * threshold, doorway stays open and walkable), up a slim leg in the wall
- * south of the doorway into the bottom of Biggs's tank, so the fish swim
+ * They connect at the BOTTOM: a frameless channel through the slim
+ * pier between the two rectangles at their bottoms, so the fish swim
  * museum tank <-> Biggs's tank along the bottom. The TOP of the museum
  * tank runs under the roof stairs as an ARCHED swim-through: an arch
  * channel tucked under the flight (top always below the treads, so it
@@ -53,13 +53,9 @@ export interface TankBounds {
   y1: number;
 }
 export const MUSEUM_TANK: TankBounds = { x0: -0.84, x1: -0.5, z0: 0.15, z1: 2.95, y0: 3.75, y1: 6.4 };
-export const BIGGS_TANK: TankBounds = { x0: -0.84, x1: -0.5, z0: 5.35, z1: 7.45, y0: 5.05, y1: 6.4 };
-/** The bottom connection inside the divider wall, under the doorway threshold */
-export const BOTTOM_CHANNEL: TankBounds = { x0: -0.84, x1: -0.5, z0: 2.95, z1: 5.35, y0: 3.18, y1: 3.58 };
-/** Slim leg in the wall south of the doorway, bottom channel up into Biggs's tank */
-export const BOTTOM_LEG: TankBounds = { x0: -0.84, x1: -0.5, z0: 5.0, z1: 5.35, y0: 3.18, y1: 5.45 };
-/** Corner where the museum tank bottom drops into the bottom channel */
-export const BOTTOM_CORNER: TankBounds = { x0: -0.84, x1: -0.5, z0: 2.95, z1: 3.1, y0: 3.18, y1: 4.0 };
+export const BIGGS_TANK: TankBounds = { x0: -0.84, x1: -0.5, z0: -2.35, z1: -0.05, y0: 3.75, y1: 6.4 };
+/** The bottom connection through the pier between the two rectangles */
+export const BOTTOM_CHANNEL: TankBounds = { x0: -0.84, x1: -0.5, z0: -0.05, z1: 0.15, y0: 3.9, y1: 4.35 };
 /**
  * The arched top under the roof stairs: an arch channel east of the
  * museum tank, tucked under the flight. Its apex follows the stair
@@ -74,9 +70,9 @@ export const STAIR_ARCH = { x0: -0.5, x1: 0.3, z0: 1.15, z1: 2.35 };
  * the staircase. It joins the arch through a cross channel under the
  * flight whose top stays 0.38m below the treads — never on the steps.
  */
-export const STAIR_SURROUND = { x0: 0.7, x1: 1.02, z0: 1.15, z1: 2.35 };
+export const STAIR_SURROUND = { x0: 0.7, x1: 1.08, z0: 1.05, z1: 2.5 };
 export const surroundBottomY = (z: number) => stairSlopeY(z) - 1.05;
-export const surroundTopY = (z: number) => stairSlopeY(z) + 0.45;
+export const surroundTopY = (z: number) => stairSlopeY(z) + 0.62;
 /** Roof stair tread height at z (foot z 3.0 on the loft, head z 0.95 at the roof) */
 export const stairSlopeY = (z: number) => 3.6 + ((7.18 - 3.6) * (3.0 - z)) / (3.0 - 0.95);
 const archBottomY = (z: number) => stairSlopeY(z) - 1.05;
@@ -118,11 +114,9 @@ function insideArch(x: number, y: number, z: number, margin = 0): boolean {
 // tanks and the channel are open water, so no margin there or the fish
 // could never swim through; every outer glass face keeps its margin.
 const VOLUMES: [TankBounds, boolean, boolean][] = [
-  [MUSEUM_TANK, true, false],
-  [BOTTOM_CORNER, false, false],
+  [BIGGS_TANK, true, false],
   [BOTTOM_CHANNEL, false, false],
-  [BOTTOM_LEG, false, false],
-  [BIGGS_TANK, false, true],
+  [MUSEUM_TANK, false, true],
 ];
 const CX = (MUSEUM_TANK.x0 + MUSEUM_TANK.x1) / 2;
 
@@ -179,14 +173,14 @@ export function buildAquarium(): { museum: THREE.Group; biggs: THREE.Group } {
   const waterMat = new THREE.MeshStandardMaterial({
     color: 0x2f9db4,
     transparent: true,
-    opacity: 0.07,
+    opacity: 0.16,
     roughness: 0.12,
     depthWrite: false,
   });
   const glassMat = new THREE.MeshStandardMaterial({
     color: 0xa9dde0,
     transparent: true,
-    opacity: 0.05,
+    opacity: 0.1,
     roughness: 0.02,
     metalness: 0.1,
     depthWrite: false,
@@ -250,24 +244,24 @@ export function buildAquarium(): { museum: THREE.Group; biggs: THREE.Group } {
     const rockTints = [0x3a2f3f, 0x2e3a4a, 0x4a3548, 0x27343e, 0x54404a, 0x31424a];
     const coralTints = [0xe8b13c, 0xf2a7bb, 0xd84a3a, 0x2fb3a3, 0x8b5fd6, 0xf2762e, 0xf0ead8, 0x3a7bd8, 0xe85d9e, 0x7ac74f];
     for (let i = 0; i < reefCount; i++) {
-      const r = 0.06 + rand() * 0.11;
+      const r = 0.035 + rand() * 0.055;
       const rock = new THREE.IcosahedronGeometry(r, 0);
       rock.scale(0.55, 0.8 + rand() * 0.5, 1);
       rock.rotateY(rand() * Math.PI);
       reef.add(
-        place(rock, cx + (rand() - 0.5) * (w - 0.18), v.y0 + 0.16 + Math.pow(rand(), 1.6) * Math.max(0.1, h - 0.55), v.z0 + 0.22 + rand() * (d - 0.44)),
+        place(rock, cx + (rand() - 0.5) * (w - 0.18), v.y0 + 0.14 + Math.pow(rand(), 2.2) * Math.max(0.08, h * 0.34), v.z0 + 0.22 + rand() * (d - 0.44)),
         tint(rockTints[i % rockTints.length], 0.8 + rand() * 0.45)
       );
     }
     [-1, 1].forEach((side) => {
       const faceX = cx + side * (w / 2 - 0.09);
       for (let i = 0; i < Math.round(reefCount / 2); i++) {
-        const y = v.y0 + 0.3 + rand() * Math.max(0.1, h - 0.65);
+        const y = v.y0 + 0.22 + Math.pow(rand(), 1.8) * Math.max(0.08, h * 0.42);
         const z = v.z0 + 0.25 + rand() * (d - 0.5);
         const color = tint(coralTints[Math.floor(rand() * coralTints.length)], 0.85 + rand() * 0.4);
         const kind = i % 5;
         if (kind === 0) {
-          const fan = new THREE.CircleGeometry(0.1 + rand() * 0.1, 9);
+          const fan = new THREE.CircleGeometry(0.055 + rand() * 0.05, 9);
           fan.scale(1, 1.25, 1);
           fan.rotateY(Math.PI / 2 + (rand() - 0.5) * 0.5);
           reef.add(place(fan, faceX, y, z), color);
@@ -280,11 +274,11 @@ export function buildAquarium(): { museum: THREE.Group; biggs: THREE.Group } {
             reef.add(place(branch, faceX, y, z), color);
           }
         } else if (kind === 2) {
-          const plate = new THREE.CylinderGeometry(0.09 + rand() * 0.08, 0.06, 0.025, 10);
+          const plate = new THREE.CylinderGeometry(0.05 + rand() * 0.04, 0.035, 0.02, 10);
           plate.rotateZ(side * (0.7 + rand() * 0.5));
           reef.add(place(plate, faceX, y, z), color);
         } else if (kind === 3) {
-          const mound = new THREE.SphereGeometry(0.07, 9, 7);
+          const mound = new THREE.SphereGeometry(0.042, 9, 7);
           mound.scale(0.6, 1, 1);
           reef.add(place(mound, faceX, y, z), color);
           for (let t = 0; t < 7; t++) {
@@ -305,7 +299,7 @@ export function buildAquarium(): { museum: THREE.Group; biggs: THREE.Group } {
     });
     const reefMesh = new THREE.Mesh(
       reef.build(),
-      new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, side: THREE.DoubleSide, emissive: 0x0d2f47, emissiveIntensity: 0.72 })
+      new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, side: THREE.DoubleSide, emissive: 0x0d2f47, emissiveIntensity: 0.38 })
     );
     reefMesh.name = `${name} reef and coral`;
     parent.add(reefMesh);
@@ -357,13 +351,11 @@ export function buildAquarium(): { museum: THREE.Group; biggs: THREE.Group } {
     }
   };
 
-  shell(museum, MUSEUM_TANK, 'museum tank', 90);
-  shell(biggs, BIGGS_TANK, "Biggs tank", 44);
-  // Bottom connection: under the doorway threshold, up the leg into
-  // Biggs's tank. No surround bands — it sits flush in the wall/floor.
-  shell(museum, BOTTOM_CHANNEL, 'tank bottom connection under the doorway', 0, { surround: false, lightBar: false });
-  shell(museum, BOTTOM_CORNER, 'tank bottom corner', 0, { surround: false, lightBar: false });
-  shell(biggs, BOTTOM_LEG, 'tank bottom leg up into Biggs tank', 0, { surround: false });
+  shell(museum, MUSEUM_TANK, 'museum tank', 26);
+  shell(biggs, BIGGS_TANK, "Biggs tank on the marked wall", 22);
+  // Bottom connection through the pier between the rectangles.
+  // No surround bands — it sits flush in the wall.
+  shell(museum, BOTTOM_CHANNEL, 'tank bottom connection between the rectangles', 0, { surround: false, lightBar: false });
 
   // The arched top under the roof stairs: a frameless arch channel east
   // of the museum tank, apex always 0.38m below the treads, open on the
@@ -408,7 +400,7 @@ export function buildAquarium(): { museum: THREE.Group; biggs: THREE.Group } {
     const archGlass = new THREE.MeshStandardMaterial({
       color: 0x8fd4e2,
       transparent: true,
-      opacity: 0.16,
+      opacity: 0.28,
       roughness: 0.05,
       metalness: 0,
       depthWrite: false,
@@ -491,6 +483,24 @@ export function buildAquarium(): { museum: THREE.Group; biggs: THREE.Group } {
     panel(rows(E.z0, E.z1, 12, (z) => [new THREE.Vector3(E.x0, surroundTopY(z), z), new THREE.Vector3(E.x1, surroundTopY(z), z)]), glassMat, glassName, 7);
     panel(rows(E.z0, E.z1, 12, (z) => [new THREE.Vector3(E.x0, surroundBottomY(z), z), new THREE.Vector3(E.x1, surroundBottomY(z), z)]), pour, 'staircase surround bed, teal epoxy swirl, no tiger print');
     panel(rows(E.z0, E.z1, 12, (z) => [new THREE.Vector3((E.x0 + E.x1) / 2, surroundBottomY(z) + 0.05, z), new THREE.Vector3((E.x0 + E.x1) / 2, surroundTopY(z) - 0.05, z)]), waterMat, 'staircase surround water beside the flight', 4);
+    // Glow rails along the surround so the fishtank reads at the stairs
+    // in front/stair views (Mike's second mark), steps still dry/clear.
+    [E.x0 - 0.015, E.x1 + 0.015].forEach((x) => {
+      [surroundBottomY, surroundTopY].forEach((yAt) => {
+        for (let i = 0; i < 12; i++) {
+          const zA = E.z0 + ((E.z1 - E.z0) * i) / 12;
+          const zB = E.z0 + ((E.z1 - E.z0) * (i + 1)) / 12;
+          const from = new THREE.Vector3(x, yAt(zA), zA);
+          const to = new THREE.Vector3(x, yAt(zB), zB);
+          const dir = to.clone().sub(from);
+          const seg = new THREE.Mesh(new THREE.BoxGeometry(0.02, dir.length(), 0.02), glowMat);
+          seg.position.copy(from).add(to).multiplyScalar(0.5);
+          seg.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+          seg.name = 'staircase fishtank surround glow edge, steps dry';
+          museum.add(seg);
+        }
+      });
+    });
     [E.z0, E.z1].forEach((z) => {
       const cap = new THREE.Mesh(new THREE.PlaneGeometry(E.x1 - E.x0, surroundTopY(z) - surroundBottomY(z)), glassMat);
       cap.position.set((E.x0 + E.x1) / 2, (surroundTopY(z) + surroundBottomY(z)) / 2, z);
@@ -501,7 +511,7 @@ export function buildAquarium(): { museum: THREE.Group; biggs: THREE.Group } {
     // Cross channel under the flight, arch -> east surround, top below treads
     panel(rows(1.5, 2.0, 6, (z) => [new THREE.Vector3(STAIR_ARCH.x1, stairSlopeY(z) - 0.38, z), new THREE.Vector3(E.x0, stairSlopeY(z) - 0.38, z)]), glassMat, 'tank cross channel under stairs, clear of dry steps', 7);
     panel(rows(1.5, 2.0, 6, (z) => [new THREE.Vector3(STAIR_ARCH.x1, archBottomY(z), z), new THREE.Vector3(E.x0, archBottomY(z), z)]), pour, 'tank cross channel bed under stairs, no tiger print');
-    const light = new THREE.PointLight(0x2fa8d8, 1.2, 4.5, 1.8);
+    const light = new THREE.PointLight(0x2fa8d8, 2.0, 4.5, 1.8);
     light.position.set(1.25, surroundBottomY(1.75) + 0.8, 1.75);
     museum.add(light);
   }
@@ -733,22 +743,22 @@ export function buildAquarium(): { museum: THREE.Group; biggs: THREE.Group } {
       v.z0 + 0.24 + rand() * (v.z1 - v.z0 - 0.48)
     );
   /**
-   * Routes: between the tanks along the BOTTOM connection (down through
-   * the museum corner, under the doorway, up the leg into Biggs's tank);
-   * into the arched top under the stairs from the museum tank.
+   * Routes: between the tanks along the BOTTOM connection through the
+   * pier between them; into the arched top under the stairs from the
+   * museum tank, and round the east surround beside the flight.
    */
   type Zone = 'museum' | 'biggs' | 'bottom' | 'arch' | 'surround';
   const zoneOf = (pos: THREE.Vector3): Zone =>
-    pos.x > STAIR_SURROUND.x0 - 0.02 ? 'surround' : pos.x > STAIR_ARCH.x0 + 0.02 ? 'arch' : pos.z >= BIGGS_TANK.z0 ? 'biggs' : pos.z <= MUSEUM_TANK.z1 ? 'museum' : 'bottom';
+    pos.x > STAIR_SURROUND.x0 - 0.02 ? 'surround' : pos.x > STAIR_ARCH.x0 + 0.02 ? 'arch' : pos.z <= BIGGS_TANK.z1 ? 'biggs' : pos.z >= MUSEUM_TANK.z0 ? 'museum' : 'bottom';
   const G = {
-    museumBottom: new THREE.Vector3(CX, 3.95, 2.7),
-    bottomWest: new THREE.Vector3(CX, 3.38, 3.35),
-    bottomEast: new THREE.Vector3(CX, 3.38, 5.15),
-    biggsBottom: new THREE.Vector3(CX, 5.25, 5.55),
+    museumBottom: new THREE.Vector3(CX, 4.12, 0.42),
+    bottomWest: new THREE.Vector3(CX, 4.12, 0.05),
+    bottomEast: new THREE.Vector3(CX, 4.12, 0.05),
+    biggsBottom: new THREE.Vector3(CX, 4.12, -0.32),
     museumArch: new THREE.Vector3(CX, 4.55, 1.9), // below the arch spring line at the tank face
     archEntry: new THREE.Vector3(-0.1, 4.65, 1.9),
     archEast: new THREE.Vector3(0.15, stairSlopeY(1.75) - 0.65, 1.75),
-    surroundEntry: new THREE.Vector3(0.86, stairSlopeY(1.75) - 0.65, 1.75),
+    surroundEntry: new THREE.Vector3(0.89, stairSlopeY(1.75) - 0.65, 1.75),
   };
   const route = (from: THREE.Vector3, to: THREE.Vector3): THREE.Vector3[] => {
     const a = zoneOf(from);
@@ -786,10 +796,10 @@ export function buildAquarium(): { museum: THREE.Group; biggs: THREE.Group } {
   /** A spot in the east surround beside the flight, framing Biggs on the steps */
   const surroundWaypoint = () => {
     const z = STAIR_SURROUND.z0 + 0.25 + rand() * (STAIR_SURROUND.z1 - STAIR_SURROUND.z0 - 0.5);
-    return new THREE.Vector3(0.86 + (rand() - 0.5) * 0.12, surroundBottomY(z) + 0.35 + rand() * 0.8, z);
+    return new THREE.Vector3(0.89 + (rand() - 0.5) * 0.14, surroundBottomY(z) + 0.35 + rand() * 0.95, z);
   };
 
-  const fishMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, emissive: 0x16293a, emissiveIntensity: 0.85 });
+  const fishMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, emissive: 0x1d3a52, emissiveIntensity: 1.05 });
   const geos = speciesGeo();
   const plan: { species: Species; museum: number; biggs: number; speed: number }[] = [
     { species: 'tiger', museum: 4, biggs: 2, speed: 0.3 },
@@ -815,7 +825,7 @@ export function buildAquarium(): { museum: THREE.Group; biggs: THREE.Group } {
         vel: new THREE.Vector3(0, 0, i % 2 ? 0.1 : -0.1),
         queue: [],
         phase: rand() * Math.PI * 2,
-        size: 0.9 + rand() * 0.3,
+        size: 1.02 + rand() * 0.3,
         speed: speed * (0.85 + rand() * 0.4),
         puff: 0,
       });
@@ -880,7 +890,7 @@ export function buildAquarium(): { museum: THREE.Group; biggs: THREE.Group } {
   // camera is out in Nashville.
   const dummy = new THREE.Object3D();
   const steer = new THREE.Vector3();
-  const centre = new THREE.Vector3(CX, 5.4, 3.8);
+  const centre = new THREE.Vector3(CX, 5.2, 0.4);
   let last = 0;
   let lastT = performance.now() / 1000;
   const swim = (camera: THREE.PerspectiveCamera) => {
@@ -930,9 +940,9 @@ export function buildAquarium(): { museum: THREE.Group; biggs: THREE.Group } {
         const here = zoneOf(f.pos);
         const roll = rand();
         const target =
-          roll < 0.22
+          roll < 0.34
             ? surroundWaypoint()
-            : roll < 0.45
+            : roll < 0.52
               ? archWaypoint()
             : roll < 0.65
               ? waypoint(here === 'biggs' ? MUSEUM_TANK : here === 'museum' || here === 'arch' ? BIGGS_TANK : rand() < 0.5 ? MUSEUM_TANK : BIGGS_TANK)
