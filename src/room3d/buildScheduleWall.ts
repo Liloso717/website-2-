@@ -32,12 +32,12 @@ import { BODY, drawCover, drawnSurface, fitText, HEADING, loadPicture, siteFonts
 const MONO = "ui-monospace, 'SF Mono', Menlo, monospace";
 
 // ---------- Where things go, in metres from the middle of the wall display ----------
-const CAL = { x: -0.92, y: 0.1, w: 1.42, h: 1.84 };
+const CAL = { x: -0.82, y: 0.08, w: 1.18, h: 1.52 };
 // Level with the top of the calendar, so the dates under it end above the floor
-const MAP = { x: 1.015, y: 0.3, w: 2.28 };
+const MAP = { x: 0.82, y: 0.24, w: 1.92 };
 /** The map's own units to metres */
 const UNIT = MAP.w / SVG_W;
-const MAP_BAR = 0.2;
+const MAP_BAR = 0.17;
 const MAP_H = SVG_H * UNIT;
 const MAP_TOTAL = MAP_H + MAP_BAR;
 
@@ -55,7 +55,7 @@ const PHOTO_LEAN = [0.29, 0.34, 0.29, 0.5];
 const TODAY = { x: PAGE_W - 224, y: PHOTO_H - 92, w: 196, h: 68 };
 
 // ---------- The list of cities under the map ----------
-const DATES_H = 1.12;
+const DATES_H = 0.92;
 const DATES_PX = 1600;
 const DATES_HEAD = 104;
 const DATES_COLS = 2;
@@ -141,6 +141,16 @@ export function buildScheduleWall(frame: THREE.Material): ScheduleWallHandle {
     parent.add(mesh);
     return mesh;
   };
+  // Sleek studio display backing & matte-black vertical rail posts so the calendar and tour map
+  // mount cleanly along the open east loft wall without floating on bare glass
+  const backingMat = new THREE.MeshStandardMaterial({ color: 0x161a20, roughness: 0.78, metalness: 0.12 });
+  const brassMat = new THREE.MeshStandardMaterial({ color: 0xd4ad52, roughness: 0.3, metalness: 0.8 });
+  add(new THREE.BoxGeometry(3.26, 2.02, 0.024), backingMat, 0.18, -0.02, -0.022, group);
+  add(new THREE.BoxGeometry(3.30, 0.026, 0.036), brassMat, 0.18, 1.00, -0.018, group);
+  add(new THREE.BoxGeometry(3.30, 0.026, 0.036), brassMat, 0.18, -1.04, -0.018, group);
+  [-1.44, 0.18, 1.80].forEach((px) => {
+    add(new THREE.BoxGeometry(0.038, 2.94, 0.038), frame, px, 0.16, -0.032, group);
+  });
 
   const now = new Date();
   let schedule: WallSchedule = {

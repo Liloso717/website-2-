@@ -53,7 +53,7 @@ const SOLID: Record<NavFloor, [number, number, number, number][]> = {
     ...[[-3.84, 6.4], [-4.97, 6.34], [-6.05, 6.12], [-6.46, 5.33], [-4.08, 6.18], [-4.15, 5.42]].map(
       ([x, z]): [number, number, number, number] => [x - 0.17, x + 0.17, z - 0.17, z + 0.17]
     ),
-    [DIVE.x - 0.6, DIVE.x + 0.75, DIVE.z - 0.65, DIVE.z + 0.55], // high dive
+    [DIVE.x - 0.58, DIVE.x + 0.58, 1.05, DIVE.z + 0.32], // museum-to-diveboard walkway support columns
     // The garage: its walls and posts, the truck, the bench and the tires. Past its back wall is only grass
     [-12.5, GARAGE.x1 + 0.2, -40, GARAGE.z0 + 0.02],
     [GARAGE.x0 - 0.3, -11.1, GARAGE.z1 - 0.12, GARAGE.z1 + 0.14],
@@ -79,7 +79,10 @@ const SOLID: Record<NavFloor, [number, number, number, number][]> = {
     [-0.80, -0.56, LANDING_WAY.z1, LANDING_DOORWAY.z0], // wall between loft and museum, with a doorway at the back and one further on
     [-0.80, -0.56, LANDING_DOORWAY.z1, 1.6 + DEEPER],
     [-3.52, -0.56, -0.38 + DEEPER, 1.6 + DEEPER], // balcony
-    [-6.9, -3.42, 0.94, 1.6 + DEEPER], // museum windows, and the drop into the tall hall beyond them
+    // Museum front windows & drop into the tall hall, with the open doorway & walkway corridor to the diveboard
+    [-6.9, DIVE.x - 0.42, 0.94, 1.6 + DEEPER],
+    [DIVE.x + 0.42, -3.42, 0.94, 1.6 + DEEPER],
+    [DIVE.x - 0.42, DIVE.x + 0.42, DIVE.tip - 0.12, 1.6 + DEEPER],
     [-0.6, 0.62, ROOF.steps.head - 0.5, ROOF.steps.foot + 0.02], // steps up to the roof
     [-3.5, -3.4, -3.7, -2.96], // divider between photos and videos
     [1.26, 2.84, -3.6, -3.2], // sideboard under the bio wall

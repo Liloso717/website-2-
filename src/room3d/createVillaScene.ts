@@ -504,18 +504,18 @@ const PHONE_STOPS: Record<'upstairs' | 'downstairs', PoseTarget> = {
   },
 };
 
-// In his room, looking across the stairs at the calendar or the map
+// Right in front of the open east loft wall, within direct arm's reach of the calendar and tour map
 const scheduleStop = (z: number, lookZ: number, label: string): PoseTarget => ({
   floor: 'upstairs',
-  pos: new THREE.Vector3(STAIRWELL.x1 + 0.36, UPPER_Y, z),
-  facingY: Math.atan2(-2, lookZ - z),
+  pos: new THREE.Vector3(SCHEDULE_WALL.x - 0.62, UPPER_Y, z),
+  facingY: Math.atan2(0.62, lookZ - z),
   clip: 'window',
   label,
 });
 const FLAT_SPIN = new THREE.Vector3(0, 0, 1);
 const SCHEDULE_STOPS = {
-  calendar: scheduleStop(-0.28, SCHEDULE_WALL.calendarZ, 'Checking the live calendar'),
-  map: scheduleStop(0.36, SCHEDULE_WALL.mapZ, 'Looking over the tour map'),
+  calendar: scheduleStop(SCHEDULE_WALL.calendarZ, SCHEDULE_WALL.calendarZ, 'Checking the live calendar'),
+  map: scheduleStop(SCHEDULE_WALL.mapZ, SCHEDULE_WALL.mapZ, 'Looking over the tour map'),
 };
 
 const MUSEUM_STOP: PoseTarget = {
@@ -648,21 +648,24 @@ const STUDIO_SETS: Record<StudioSet, StudioAct> = {
     clip: 'lounge',
   },
   dive: {
-    stand: [-4.02, 1.72],
+    stand: [DIVE.x, 0.05],
     label: 'In the giant cereal bowl',
     preset: 'high-dive',
-    toast: 'Up to the high dive',
+    toast: 'Running out from the museum for a head-first dive!',
     moves: [
-      { to: [DIVE.x + 0.93, 0.06, DIVE.z - 0.24], yaw: -Math.PI / 2, seconds: 0.5, clip: 'walk' },
-      { to: [DIVE.x + 0.86, DIVE.y, DIVE.z - 0.24], yaw: -Math.PI / 2, seconds: 3.2, clip: 'climb' },
-      { to: [DIVE.x, DIVE.y + 0.02, DIVE.z], yaw: 0, seconds: 0.7, clip: 'walk' },
-      { to: [DIVE.x, DIVE.y + 0.03, DIVE.tip - 0.2], yaw: 0, seconds: 1.3, clip: 'walk' },
-      { to: [DIVE.x, DIVE.y + 0.03, DIVE.tip - 0.18], yaw: 0, seconds: 0.6, clip: 'holdUp', hop: 0.14 },
-      // Twelve feet down, right under the milk, and back up to his chest
-      { to: [BOWL.x, BOWL.milk - 2.3, BOWL.z], yaw: 0, seconds: 1.05, clip: 'holdUp', hop: 0.55 },
-      { to: [BOWL.x, BOWL.milk - 1.02, BOWL.z], yaw: 0, seconds: 0.8, clip: 'dance' },
+      // Sprint out of the museum doorway along the elevated walkway
+      { to: [DIVE.x, UPPER_Y, DIVE.z], yaw: 0, seconds: 0.85, clip: 'jog' },
+      // Sprint down the springboard to the launch tip
+      { to: [DIVE.x, DIVE.y + 0.02, DIVE.tip - 0.14], yaw: 0, seconds: 0.62, clip: 'jog' },
+      // Athletic spring hurdle off the tip into a streamlined dive
+      { to: [DIVE.x, DIVE.y + 0.08, DIVE.tip + 0.06], yaw: 0, seconds: 0.22, clip: 'divePose', hop: 0.14 },
+      // Head-first parabolic dive straight down into the giant cereal bowl pit
+      { to: [BOWL.x, BOWL.milk - 1.85, BOWL.z], yaw: 0, seconds: 0.92, clip: 'divePose', hop: 0.72 },
+      // Pop back up upright in the milk & splash around
+      { to: [BOWL.x, BOWL.milk - 1.02, BOWL.z], yaw: 0, seconds: 0.72, clip: 'dance' },
     ],
     clip: 'dance',
+    fromLoft: true,
   },
   roof: {
     stand: [ROOF.steps.x, ROOF.steps.foot + 0.28],
@@ -1017,15 +1020,15 @@ const CAMERA_PRESETS: Record<CameraPreset, CameraView> = {
     inside: true,
   },
   calendar: {
-    pos: new THREE.Vector3(2.6, 5.36, SCHEDULE_WALL.calendarZ - 0.035),
-    target: new THREE.Vector3(-0.55, 5.36, SCHEDULE_WALL.calendarZ - 0.035),
-    fit: [1.66, 2.3],
+    pos: new THREE.Vector3(3.35, 5.02, SCHEDULE_WALL.calendarZ),
+    target: new THREE.Vector3(SCHEDULE_WALL.x, 5.02, SCHEDULE_WALL.calendarZ),
+    fit: [1.55, 2.05],
     inside: true,
   },
   map: {
-    pos: new THREE.Vector3(2.3, 5.45, SCHEDULE_WALL.mapZ), // over the glass round the stairs
-    target: new THREE.Vector3(-0.55, 5.0, SCHEDULE_WALL.mapZ),
-    fit: [2.5, 2.75],
+    pos: new THREE.Vector3(3.35, 4.94, SCHEDULE_WALL.mapZ),
+    target: new THREE.Vector3(SCHEDULE_WALL.x, 4.86, SCHEDULE_WALL.mapZ),
+    fit: [2.25, 2.45],
     inside: true,
   },
   photos: {
@@ -1115,11 +1118,11 @@ const CAMERA_PRESETS: Record<CameraPreset, CameraView> = {
     fit: [2.35, 2.4],
     inside: true,
   },
-  // The whole drop, from the high dive to the cereal
+  // The museum doorway, walkway, springboard, head-first dive arc, and cereal pit
   'high-dive': {
-    pos: new THREE.Vector3(-4.88, 4.17, 5.28), // past the windows
-    target: new THREE.Vector3(BOWL.x, 3.25, BOWL.z - 1),
-    fit: [3.5, 8],
+    pos: new THREE.Vector3(-4.12, 3.88, 5.42),
+    target: new THREE.Vector3(BOWL.x, 2.75, 2.95),
+    fit: [4.2, 7.6],
     inside: true,
   },
   // In the bowl with him, once he's landed
@@ -2726,12 +2729,12 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       mapNow.z = THREE.MathUtils.lerp(mapNow.z, mapMiddle.z, ease);
     }
     mapNow.tilt *= 1 - ease;
-    // Looking at the wall, right on the screen is back along it
+    // Looking at the east wall (+X), right on the screen is +Z
     const y = mapNow.y - (viewH / 2 - (top + tall / 2)) / mapNow.scale;
-    const z = mapNow.z - (viewW - across) / 2 / mapNow.scale;
+    const z = mapNow.z + (viewW - across) / 2 / mapNow.scale;
     if (isPerspectivePov()) {
       const lens = 2 * Math.tan(THREE.MathUtils.degToRad(fpCamera.fov / 2));
-      fpCamera.position.set(mapMiddle.x + viewH / (mapNow.scale * lens), y, z);
+      fpCamera.position.set(mapMiddle.x - viewH / (mapNow.scale * lens), y, z);
       fpCamera.lookAt(mapMiddle.x, y, z);
       return;
     }
@@ -3285,6 +3288,8 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     }
     if (set === 'treadmill') villa.studio.setRunning(false);
     villa.studio.bendBoard(0);
+    biggs.root.rotation.x = 0;
+    biggs.root.rotation.z = 0;
   }
 
   /** Beside the roof sofa, where he sits down from */
@@ -3425,6 +3430,12 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     }
     const { set } = act;
     const { stand: [x, z], fromLoft } = STUDIO_SETS[set];
+    if (set === 'dive' && biggs.root.position.y < 1.85) {
+      buildPathTo({ floor: 'downstairs', pos: new THREE.Vector3(-4.02, LOWER_Y, BOWL.z), facingY: 0.3, clip: 'showroom', label: STUDIO_STOP.label });
+      if (povMode === 'third-person') triggerCameraPreset('ugc');
+      emitStateSnapshot(true);
+      return;
+    }
     if (fromLoft) {
       buildPathTo({ floor: 'upstairs', pos: new THREE.Vector3(1.75, UPPER_Y, 4.2), facingY: 0.3, clip: 'window', label: 'Back in the loft' });
       if (povMode === 'third-person') triggerCameraPreset('upstairs');
@@ -3467,13 +3478,19 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   const flyTo = new THREE.Object3D();
   const flySpin = new THREE.Quaternion();
   const CARD_IN_HAND = 0.17;
-  const CARD_FLIGHT = 0.62;
+  const CARD_PIN_PRESS = 0.28;
   const emptyHand = () => {
     biggs.handCard.children.slice().forEach((card: THREE.Object3D) => {
       biggs.handCard.remove(card);
       (card as THREE.Mesh).geometry.dispose();
     });
     biggs.flickCard(0);
+  };
+  const cardTargetZ = (id: string, part: 'calendar' | 'map') => {
+    if (villa.scheduleWall.cardSpot(id, part, flyTo)) {
+      return THREE.MathUtils.clamp(flyTo.position.z, 2.34, 5.02);
+    }
+    return part === 'calendar' ? SCHEDULE_WALL.calendarZ : SCHEDULE_WALL.mapZ;
   };
   function pinBookingCard(id: string): boolean {
     endCardTrip();
@@ -3483,7 +3500,8 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       villa.scheduleWall.landCard(id, 'map');
       return false;
     }
-    goToSchedule('calendar');
+    villa.scheduleWall.turnToCard(id);
+    goToSchedule('calendar', cardTargetZ(id, 'calendar'));
     biggs.handCard.add(card);
     cardTrip = { id, part: 'calendar', t: 0, flying: null };
     return true;
@@ -3511,14 +3529,15 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     if (cardTrip.t === 0 && (Math.abs(turnLeft) > 0.2 || (part === 'calendar' && !wall.turnToCard(id)))) return;
     cardTrip.t += dt;
     const t = cardTrip.t;
-    // Lines it up, draws it back, and flicks it across the stairs
-    const DRAW = 0.9;
-    const LET_GO = 1.35;
-    if (t < LET_GO) {
-      biggs.flickCard(t < DRAW ? 0 : t < 1.2 ? -THREE.MathUtils.smoothstep(t, DRAW, 1.2) : THREE.MathUtils.mapLinear(t, 1.2, LET_GO, -1, 1));
+    // Stands right in front of the wall, raises the card cleanly, and reaches forward to press-pin it straight onto the board
+    const RAISE = 0.28;
+    const REACH = 0.78;
+    if (t < REACH) {
+      const reachK = t < RAISE ? THREE.MathUtils.smoothstep(t, 0, RAISE) * -0.25 : THREE.MathUtils.mapLinear(THREE.MathUtils.smoothstep(t, RAISE, REACH), 0, 1, -0.25, 1.0);
+      biggs.flickCard(reachK);
       return;
     }
-    if (t < LET_GO + CARD_FLIGHT) {
+    if (t < REACH + CARD_PIN_PRESS) {
       if (!cardTrip.flying) {
         const flying = wall.copyCard(id, CARD_WIDTH[part]);
         if (!flying) return endCardTrip();
@@ -3529,11 +3548,11 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       }
       const card = cardTrip.flying;
       if (!wall.cardSpot(id, part, flyTo)) return endCardTrip();
-      const k = (t - LET_GO) / CARD_FLIGHT;
+      const k = THREE.MathUtils.smoothstep((t - REACH) / CARD_PIN_PRESS, 0, 1);
       card.position.lerpVectors(flyFrom, flyTo.position, k);
-      card.position.y += Math.sin(k * Math.PI) * 0.16;
-      card.quaternion.copy(flyTo.quaternion).multiply(flySpin.setFromAxisAngle(FLAT_SPIN, (1 - k) * (1 - k) * Math.PI * 4));
+      card.quaternion.copy(flyTo.quaternion).multiply(flySpin.setFromAxisAngle(FLAT_SPIN, (1 - k) * 0.22));
       card.scale.setScalar(THREE.MathUtils.lerp(CARD_IN_HAND / CARD_WIDTH[part], 1, k));
+      biggs.flickCard(THREE.MathUtils.lerp(1.0, 0.35, k));
       return;
     }
     if (cardTrip.flying) {
@@ -3547,19 +3566,35 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     }
     if (part === 'map') {
       cardTrip = null;
-    } else if (t > LET_GO + CARD_FLIGHT + 1.5) {
-      goToSchedule('map');
+    } else if (t > REACH + CARD_PIN_PRESS + 0.95) {
+      goToSchedule('map', cardTargetZ(id, 'map'));
       cardTrip = { id, part: 'map', t: 0, flying: null };
       biggs.handCard.children[0].visible = true; // the one for the map
     }
   }
 
   const actTo = new THREE.Vector3();
+  let diveSplashed = false;
+  function launchDiveFromBoard() {
+    if (act || slideRide) return;
+    const { root } = biggs;
+    steering = false;
+    waypoints = [];
+    seat = seatNext = null;
+    satDown = false;
+    diveSplashed = false;
+    act = { set: 'dive', step: 2, t: 0, from: root.position.clone(), fromYaw: root.rotation.y, since: 0 };
+    biggs.playClip('divePose', 0.12);
+    if (povMode === 'third-person') triggerCameraPreset('high-dive');
+    options.onToast?.('Head-first dive into the cereal pit! 🥣');
+    emitStateSnapshot(true);
+  }
   function updateAct(dt: number, elapsed: number) {
     const { root } = biggs;
     if (actComing) {
       const set = actComing;
       actComing = null;
+      diveSplashed = false;
       act = { set, step: 0, t: 0, from: root.position.clone(), fromYaw: root.rotation.y, since: 0 };
       freeLook = false;
       if (set === 'lift') {
@@ -3586,18 +3621,51 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     const move = moves[act.step];
     if (move) {
       act.t = Math.min(1, act.t + dt / move.seconds);
-      const t = move.clip === 'walk' || move.clip === 'climb' ? act.t : act.t * act.t * (3 - 2 * act.t);
+      const t =
+        move.clip === 'walk' || move.clip === 'jog' || move.clip === 'climb' || move.clip === 'divePose'
+          ? act.t
+          : act.t * act.t * (3 - 2 * act.t);
       root.position.lerpVectors(act.from, actTo.set(...move.to), t);
       if (move.hop) root.position.y += move.hop * 4 * act.t * (1 - act.t);
       const turn = Math.atan2(Math.sin(move.yaw - act.fromYaw), Math.cos(move.yaw - act.fromYaw));
       arrivalFacingY = root.rotation.y = act.fromYaw + turn * Math.min(1, act.t * 1.6);
       if (act.set === 'dive') {
-        villa.studio.bendBoard(act.step === 3 ? act.t * 0.35 : act.step === 4 ? 0.35 + 0.65 * Math.abs(Math.cos(act.t * Math.PI)) : 0);
+        // Springboard flex on sprint & launch hurdle
+        villa.studio.bendBoard(
+          act.step === 1
+            ? act.t * 0.42
+            : act.step === 2
+              ? 0.42 + 0.58 * Math.sin(act.t * Math.PI)
+              : act.step === 3
+                ? Math.max(0, 1 - act.t * 3.5) * Math.cos(act.t * 22) * 0.35
+                : 0
+        );
+        // True head-first dive rotation: hurdle pitch -> horizontal swan dive -> steep head-first needle plunge -> upright bob
+        if (act.step === 2) {
+          root.rotation.x = THREE.MathUtils.lerp(0, 0.58, THREE.MathUtils.smoothstep(act.t, 0, 1));
+        } else if (act.step === 3) {
+          root.rotation.x = THREE.MathUtils.lerp(0.58, 2.78, THREE.MathUtils.smoothstep(act.t, 0, 0.86));
+          if (!diveSplashed && root.position.y < BOWL.milk + 0.45) {
+            diveSplashed = true;
+            currentFloor = 'downstairs';
+            villa.studio.splash(BOWL.x, BOWL.z);
+            villa.funSlide.splash();
+          }
+        } else if (act.step === 4) {
+          root.rotation.x = THREE.MathUtils.lerp(2.78, 0, THREE.MathUtils.smoothstep(act.t, 0, 0.55));
+        } else {
+          root.rotation.x = 0;
+        }
       }
-      biggs.setMotionHints(move.clip === 'walk' || move.clip === 'climb' ? 0.8 : 0, 0);
+      biggs.setMotionHints(
+        move.clip === 'jog' ? 1.55 : move.clip === 'walk' || move.clip === 'climb' ? 0.8 : move.clip === 'divePose' ? 1.35 : 0,
+        0
+      );
       if (act.t < 1) return;
-      if (act.set === 'dive' && act.step === 5) {
-        villa.studio.splash(root.position.x, root.position.z);
+      if (act.set === 'dive' && act.step === 3 && !diveSplashed) {
+        diveSplashed = true;
+        currentFloor = 'downstairs';
+        villa.studio.splash(BOWL.x, BOWL.z);
       }
       act.step += 1;
       // Up the steps and onto the deck. Only the sofa has the rest of the moves
@@ -3607,13 +3675,17 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
         if (plan !== 'stand') goToRoof(plan);
         return;
       }
-      // Down with him as he jumps
-      if (act.set === 'dive' && act.step === 5 && povMode === 'third-person') triggerCameraPreset('in-bowl');
+      // Follow him down into the cereal bowl as he dives in
+      if (act.set === 'dive' && act.step === 3 && povMode === 'third-person') triggerCameraPreset('in-bowl');
+      if (act.set === 'dive' && act.step >= moves.length) {
+        root.rotation.x = 0;
+        currentFloor = 'downstairs';
+      }
       act.t = 0;
       act.from.copy(root.position);
       act.fromYaw = root.rotation.y;
       const next = moves[act.step];
-      biggs.playClip(next ? next.clip : clip, 0.22);
+      biggs.playClip(next ? next.clip : clip, next?.clip === 'divePose' ? 0.1 : 0.22);
       if (!next) {
         if (act.set === 'treadmill') villa.studio.setRunning(true);
         emitStateSnapshot(true);
@@ -4240,8 +4312,15 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     seat = null;
     satDown = false;
     const path: Waypoint[] = [];
-    const stepOff = offSeat ? ([offSeat.x, offSeat.z] as const) : act ? STUDIO_SETS[act.set].stand : null;
-    const offLoft = Boolean(act && STUDIO_SETS[act.set].fromLoft);
+    const inDiveBowl = act?.set === 'dive' && biggs.root.position.y < 1.85;
+    const stepOff = offSeat
+      ? ([offSeat.x, offSeat.z] as const)
+      : inDiveBowl
+        ? ([-4.02, BOWL.z] as const)
+        : act
+          ? STUDIO_SETS[act.set].stand
+          : null;
+    const offLoft = Boolean(act && STUDIO_SETS[act.set].fromLoft && !inDiveBowl);
     const inRiver = act?.set === 'swim' ? nearestBank() : null;
     const offRoof = onRoof();
     const onRoofSteps = act?.set !== 'dive' && !offRoof && biggs.root.position.y > UPPER_Y + 0.15 && Math.abs(biggs.root.position.x - ROOF.steps.x) < 0.5;
@@ -5331,9 +5410,9 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       ['telescope', 'Telescope', 'See the city', new THREE.Vector3(SCOPE_SIDE.x, ROOF.y, SCOPE_SIDE.z), [SCOPE.x, SCOPE.y + 1.78, SCOPE.z]],
       ['cup', 'Hydration bar', 'See the menu', new THREE.Vector3(BAR_SPOT.x, ROOF.y, BAR_SPOT.z), [BAR.x - 0.2, ROOF.y + 1.98, BAR.menuZ]],
       ['slide', 'Trap door slide', 'Trap door slide', new THREE.Vector3(TRAP_DOOR.stand.x, ROOF.y, TRAP_DOOR.stand.z), [TRAP_DOOR.x, ROOF.y + 1.5, TRAP_DOOR.z]],
-      ['calendar', 'Live Calendar', 'Live Calendar', SCHEDULE_STOPS.calendar.pos, [-0.36, 6.4, SCHEDULE_WALL.calendarZ - 0.485]],
+      ['calendar', 'Live Calendar', 'Live Calendar', SCHEDULE_STOPS.calendar.pos, [SCHEDULE_WALL.x - 0.12, 5.95, SCHEDULE_WALL.calendarZ]],
       ['globe', 'Tour globe', 'Spin the tour globe', new THREE.Vector3(GLOBE.x + 0.86, UPPER_Y, GLOBE.z - 0.6), [GLOBE.x, GLOBE.y + GLOBE.r + 0.26, GLOBE.z]],
-      ['globe', 'Tour Map', 'Tour Map', SCHEDULE_STOPS.map.pos, [-0.36, 6.5, SCHEDULE_WALL.mapZ]],
+      ['globe', 'Tour Map', 'Tour Map', SCHEDULE_STOPS.map.pos, [SCHEDULE_WALL.x - 0.12, 5.95, SCHEDULE_WALL.mapZ]],
       ['bitcoin', 'Bitcoin Billboard', 'Tip in Bitcoin', new THREE.Vector3(BITCOIN_BOARD.x, LOWER_Y, BITCOIN_BOARD.z), [BITCOIN_BOARD.x, 0.6, BITCOIN_BOARD.z]],
       ['mail', 'Newsletter Mailbox', 'Get the newsletter', new THREE.Vector3(2.1, LOWER_Y, 5.6 + DEEPER), [2.5, 1.62, 5.55 + DEEPER]],
       ['door', 'Front door', 'Front door', new THREE.Vector3(FRONT_DOOR.x, LOWER_Y, 0.95 + DEEPER), [FRONT_DOOR.x - 0.1, 1.75, FRONT_DOOR.z + 0.25]],
@@ -5790,7 +5869,13 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     if (isPerspectivePov()) {
       // Behind and Facing stand back to fit the wall in, further than he'd be able to read it from on his own
       if (atSchedule === 'there' && watchDevice) return true;
-      return currentFloor === 'upstairs' && fpCamera.position.x > -0.5 && fpCamera.position.x < 3.4;
+      return (
+        currentFloor === 'upstairs' &&
+        fpCamera.position.x > 2.2 &&
+        fpCamera.position.x < 5.6 &&
+        fpCamera.position.z > 1.4 &&
+        fpCamera.position.z < 5.8
+      );
     }
     const facing = Math.abs(camera.position.x - controls.target.x) > Math.abs(camera.position.z - controls.target.z);
     return facing && (camera.right - camera.left) / camera.zoom < Math.max(4.6, 5.4 * getAspect());
@@ -5802,23 +5887,32 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     return povMode === 'third-person' ? canReadSchedule() : atSchedule === 'there' && watchDevice;
   }
 
-  const goToSchedule = (part: 'calendar' | 'map') => {
+  const goToSchedule = (part: 'calendar' | 'map', exactZ?: number) => {
     activityMode = 'window';
     targetPose = 'window';
     activePose = 'window';
-    const stop = SCHEDULE_STOPS[part];
+    const baseStop = SCHEDULE_STOPS[part];
+    const targetZ = exactZ ?? (part === 'calendar' ? SCHEDULE_WALL.calendarZ : SCHEDULE_WALL.mapZ);
+    const reachStop: PoseTarget = exactZ !== undefined
+      ? {
+          ...baseStop,
+          pos: new THREE.Vector3(SCHEDULE_WALL.x - 0.56, UPPER_Y, targetZ),
+          facingY: Math.PI / 2,
+        }
+      : baseStop;
     if (povMode === 'third-person') {
-      buildPathTo(stop);
+      buildPathTo(reachStop);
       triggerCameraPreset(part);
     } else if (povMode === 'second-person') {
-      buildPathTo(stop);
+      buildPathTo(reachStop);
     } else {
-      // Further back, so it fits in his view
-      const spot = part === 'calendar' ? nav.nearest('upstairs', 2.05, 0.9) : nav.nearest('upstairs', 1.75, -0.4);
+      // Stand just far enough back in first-person so the whole board fits cleanly in view (or close when pinning)
+      const desiredX = exactZ !== undefined ? SCHEDULE_WALL.x - 0.72 : 3.85;
+      const spot = nav.nearest('upstairs', desiredX, targetZ);
       buildPathTo({
-        ...stop,
+        ...reachStop,
         pos: new THREE.Vector3(spot.x, UPPER_Y, spot.z),
-        facingY: Math.atan2(-0.55 - spot.x, (part === 'calendar' ? SCHEDULE_WALL.calendarZ : SCHEDULE_WALL.mapZ) - spot.z),
+        facingY: Math.atan2(SCHEDULE_WALL.x - spot.x, targetZ - spot.z),
       });
     }
     atSchedule = 'coming';
@@ -9233,8 +9327,8 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   /** He stops what he's doing and the joystick has him. */
   function startSteering() {
     const { position: at } = biggs.root;
-    // Everything he climbs on is on the ground floor
-    const floor = (act ? STUDIO_SETS[act.set].fromLoft : at.y > 1.85) ? 'upstairs' : 'downstairs';
+    const inDiveBowl = act?.set === 'dive' && at.y < 1.85;
+    const floor = (act ? STUDIO_SETS[act.set].fromLoft && !inDiveBowl : at.y > 1.85) ? 'upstairs' : 'downstairs';
     const settled = act !== null || activePose === 'sleep' || activePose === 'lounge' || activePose === 'work';
     if (activeAudioInteraction) applyAudioInteraction(null);
     releasePc();
@@ -9242,7 +9336,11 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     activityMode = floor === 'downstairs' ? 'showroom' : 'window';
     targetPose = activityMode;
     activePose = activityMode;
-    const spot = act ? { x: STUDIO_SETS[act.set].stand[0], z: STUDIO_SETS[act.set].stand[1] } : nav.nearest(floor, at.x, at.z);
+    const spot = inDiveBowl
+      ? { x: -4.02, z: BOWL.z }
+      : act
+        ? { x: STUDIO_SETS[act.set].stand[0], z: STUDIO_SETS[act.set].stand[1] }
+        : nav.nearest(floor, at.x, at.z);
     buildPathTo({
       floor,
       pos: new THREE.Vector3(spot.x, groundAt(floor, spot.x, spot.z), spot.z),
@@ -9518,6 +9616,17 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       Math.hypot(root.position.x - TRAP_DOOR.x, root.position.z - TRAP_DOOR.z) < TRAP_DOOR.half + 0.24
     ) {
       startSlideRide();
+    }
+    // Run out from the museum walkway onto the tip of the diveboard: launch head-first into the cereal pit!
+    if (
+      currentFloor === 'upstairs' &&
+      !act &&
+      !slideRide &&
+      Math.abs(root.position.x - DIVE.x) < 0.42 &&
+      root.position.z > DIVE.tip - 0.42 &&
+      Math.cos(yaw) > 0.2
+    ) {
+      launchDiveFromBoard();
     }
     return true;
   }
@@ -10474,10 +10583,9 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
         useDirectArc = false;
         const z = CAMERA_PRESETS[schedulePart].target.z;
         const narrow = getAspect() < 0.8;
-        const aside = narrow && schedulePart === 'map' ? 0 : Math.sign(biggs.root.position.z - z) * (narrow ? 0.18 : 0.3);
-        spLookTarget.set(-0.55, schedulePart === 'map' ? 4.94 : 5.24, z + aside);
-        // The dates are low on the wall, so that one's from higher up, over the glass round the stairs
-        spCamPos.set(narrow && schedulePart === 'map' ? 4.7 : 3.78, schedulePart === 'map' ? 5.7 : 5.36, z + aside);
+        const aside = narrow && schedulePart === 'map' ? 0 : (schedulePart === 'calendar' ? -0.18 : 0.14);
+        spLookTarget.set(SCHEDULE_WALL.x, schedulePart === 'map' ? 4.86 : 5.02, z + aside);
+        spCamPos.set(narrow && schedulePart === 'map' ? 2.15 : 2.95, schedulePart === 'map' ? 5.12 : 5.08, z + aside);
       }
       if (writing) {
         useDirectArc = false;
@@ -11242,7 +11350,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     moveMap: (dx, dy) => {
       if (!mapVisit) return;
       mapVisit.moved = true;
-      mapNow.z += dx / mapNow.scale;
+      mapNow.z -= dx / mapNow.scale;
       mapNow.y += dy / mapNow.scale;
       keepOnMap();
     },
