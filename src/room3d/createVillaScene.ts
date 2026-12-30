@@ -960,7 +960,7 @@ const CAMERA_PRESETS: Record<CameraPreset, CameraView> = {
   // and through the front glass; calendar/map and walkways untouched.
   front: {
     pos: new THREE.Vector3(11.7, 6.8, 11.8 + DEEPER),
-    target: new THREE.Vector3(-0.3, 3.6, 2.8),
+    target: new THREE.Vector3(-0.3, 3.9, 0.9),
     fit: [16, 9.5],
   },
   side: {
@@ -5627,7 +5627,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       ['sofa', 'Roof ledge', 'Sit on the ledge', new THREE.Vector3(LEDGE_SIDE.x, ROOF.y, LEDGE_SIDE.z), [LEDGE.x, ROOF.y + 0.55, LEDGE.z - 0.16]],
       ['telescope', 'Telescope', 'See the city', new THREE.Vector3(SCOPE_SIDE.x, ROOF.y, SCOPE_SIDE.z), [SCOPE.x, SCOPE.y + 1.78, SCOPE.z]],
       ['waves', 'Museum fish tank', 'Feed the fish', new THREE.Vector3(-1.45, UPPER_Y, 1.55), [-0.84, 5.2, 1.55]],
-      ['waves', 'Biggs fish tank', 'Feed Biggs fish', new THREE.Vector3(1.35, UPPER_Y, 6.4), [-0.5, 5.75, 6.4]],
+      ['waves', 'Biggs fish tank', 'Feed Biggs fish', new THREE.Vector3(1.45, UPPER_Y, -1.2), [-0.5, 5.2, -1.2]],
       ['cup', 'Hydration bar', 'See the menu', new THREE.Vector3(BAR_SPOT.x, ROOF.y, BAR_SPOT.z), [BAR.x - 0.2, ROOF.y + 1.98, BAR.menuZ]],
       ['slide', 'Trap door slide', 'Trap door slide', new THREE.Vector3(TRAP_DOOR.stand.x, ROOF.y, TRAP_DOOR.stand.z), [TRAP_DOOR.x, ROOF.y + 1.5, TRAP_DOOR.z]],
       ['calendar', 'Live Calendar', 'Live Calendar', SCHEDULE_STOPS.calendar.pos, [SCHEDULE_WALL.x - 0.12, 5.95, SCHEDULE_WALL.calendarZ]],
@@ -6363,7 +6363,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
         prop(label)?.userData.feed?.();
         buildPathTo({
           floor: 'upstairs',
-          pos: biggsTank ? new THREE.Vector3(1.35, UPPER_Y, 6.4) : new THREE.Vector3(-1.45, UPPER_Y, 1.55),
+          pos: biggsTank ? new THREE.Vector3(1.45, UPPER_Y, -1.2) : new THREE.Vector3(-1.45, UPPER_Y, 1.55),
           facingY: biggsTank ? -Math.PI / 2 : Math.PI / 2,
           clip: 'window',
           label: biggsTank ? "Feeding Biggs's fish" : 'Feeding the museum fish',

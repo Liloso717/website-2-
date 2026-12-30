@@ -1290,26 +1290,27 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
     ),
     // Left divider wall between museum and Biggs's room: clean see-through
     // tiger epoxy wall, both doorways open, with Mike's two connected
-    // rectangle tanks built into it — the museum tank (z 0.15..2.95,
-    // y 3.75..6.4, beside the roof stairs), Biggs's tank in his wall over
-    // the bar (z 5.35..7.45, y 5.05..6.4). They connect at the bottom:
-    // under the landing doorway threshold and up a slim leg in the wall
-    // south of the doorway (z 5.0..5.35) into Biggs's tank. The doorway
-    // header is clean wall again; both doorways stay open. No tank
-    // anywhere else in this wall.
+    // rectangle tanks built into it — Biggs's tank on the marked wall
+    // segment north of the museum tank (z -2.35..-0.05, y 3.75..6.4,
+    // between the museum tank and the back museum doorway), the museum
+    // tank beside the roof stairs (z 0.15..2.95, y 3.75..6.4). They
+    // connect at the bottom through the pier between them (z -0.05..0.15,
+    // y 3.9..4.35). South of the museum tank is clean wall again — no
+    // tank over the bar, round the landing doorway, or anywhere else.
     shadowBox(0.24, 6.605 - 5.745, LANDING_WAY.z1 + 3.76, interiorWallMat, -0.68, (5.745 + 6.605) / 2, (LANDING_WAY.z1 - 3.76) / 2),
-    shadowBox(0.24, 3.05, 0.15 - LANDING_WAY.z1, interiorWallMat, -0.68, 5.08, (0.15 + LANDING_WAY.z1) / 2),
+    shadowBox(0.24, 3.05, -2.35 - LANDING_WAY.z1, interiorWallMat, -0.68, 5.08, (-2.35 + LANDING_WAY.z1) / 2),
+    shadowBox(0.24, 3.75 - 3.555, -0.05 - -2.35, interiorWallMat, -0.68, (3.555 + 3.75) / 2, (-2.35 + -0.05) / 2),
+    shadowBox(0.24, 6.605 - 6.4, -0.05 - -2.35, interiorWallMat, -0.68, (6.4 + 6.605) / 2, (-2.35 + -0.05) / 2),
+    // Pier between the rectangles, open only at the bottom connection
+    shadowBox(0.24, 3.9 - 3.555, 0.15 - -0.05, interiorWallMat, -0.68, (3.555 + 3.9) / 2, (-0.05 + 0.15) / 2),
+    shadowBox(0.24, 6.605 - 4.35, 0.15 - -0.05, interiorWallMat, -0.68, (4.35 + 6.605) / 2, (-0.05 + 0.15) / 2),
     shadowBox(0.24, 3.75 - 3.555, 2.95 - 0.15, interiorWallMat, -0.68, (3.555 + 3.75) / 2, (0.15 + 2.95) / 2),
     shadowBox(0.24, 6.605 - 6.4, 2.95 - 0.15, interiorWallMat, -0.68, (6.4 + 6.605) / 2, (0.15 + 2.95) / 2),
-    // Bottom corner beside the doorway (tank bottom drops to the bottom
-    // channel), clean header over the doorway, slim leg up to Biggs's tank
-    shadowBox(0.24, 6.605 - 4.0, LANDING_DOORWAY.z0 - 2.95, interiorWallMat, -0.68, (4.0 + 6.605) / 2, (LANDING_DOORWAY.z0 + 2.95) / 2),
+    // Clean wall south of the museum tank, header over the landing
+    // doorway, then clean wall over the bar to the front corner
+    shadowBox(0.24, 3.05, LANDING_DOORWAY.z0 - 2.95, interiorWallMat, -0.68, 5.08, (LANDING_DOORWAY.z0 + 2.95) / 2),
     shadowBox(0.24, 6.605 - 5.885, LANDING_DOORWAY.z1 - LANDING_DOORWAY.z0, interiorWallMat, -0.68, (5.885 + 6.605) / 2, (LANDING_DOORWAY.z0 + LANDING_DOORWAY.z1) / 2),
-    shadowBox(0.24, 6.605 - 5.45, 5.35 - LANDING_DOORWAY.z1, interiorWallMat, -0.68, (5.45 + 6.605) / 2, (5.35 + LANDING_DOORWAY.z1) / 2),
-    // Biggs's tank over the bar, then clean wall to the front corner
-    shadowBox(0.24, 5.05 - 3.555, 7.45 - 5.35, interiorWallMat, -0.68, (3.555 + 5.05) / 2, (5.35 + 7.45) / 2),
-    shadowBox(0.24, 6.605 - 6.4, 7.45 - 5.35, interiorWallMat, -0.68, (6.4 + 6.605) / 2, (5.35 + 7.45) / 2),
-    shadowBox(0.24, 3.05, 7.66 - 7.45, interiorWallMat, -0.68, 5.08, (7.66 + 7.45) / 2),
+    shadowBox(0.24, 3.05, 7.66 - LANDING_DOORWAY.z1, interiorWallMat, -0.68, 5.08, (7.66 + LANDING_DOORWAY.z1) / 2),
     shadowBox(0.32, 3.05, 1.25, concreteMidMat, 5.76, 5.08, -3.15)
   );
   // The backing under Biggs's room floor: the same pour sampled a few
