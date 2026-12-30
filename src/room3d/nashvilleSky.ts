@@ -165,6 +165,93 @@ export function nashvilleSun(date: Date): SunState {
   };
 }
 
+export interface MoonState {
+  elevationDeg: number;
+  azimuthDeg: number;
+  /** 0 = new, 1 = full */
+  illumination: number;
+  /** 0 = new, 0.5 = full, wraps back to 1 = new */
+  phase: number;
+  waxing: boolean;
+  ageDays: number;
+  distanceKm: number;
+}
+
+const SYNODIC_DAYS = 29.53058867;
+/** A known new moon: 2000-01-06 18:14 UTC */
+const KNOWN_NEW_MOON_JD = 2451550.26;
+
+/**
+ * Moon position + phase over Nashville (low-precision lunar theory,
+ * good to a fraction of a degree — plenty for a sky disc that rises
+ * and sets when the real one does).
+ */
+export function nashvilleMoon(date: Date): MoonState {
+  const jd = date.getTime() / 86400000 + 2440587.5;
+  const d = jd - 2451545; // days since J2000.0
+  const meanLong = rad(218.316 + 13.176396 * d);
+  const meanAnom = rad(134.963 + 13.064993 * d);
+  const argLat = rad(93.272 + 13.22935 * d);
+  const eclLong = meanLong + rad(6.289) * Math.sin(meanAnom);
+  const eclLat = rad(5.128) * Math.sin(argLat);
+  const distanceKm = 385001 - 20905 * Math.cos(meanAnom);
+  const obliq = rad(23.4397);
+  const ra = Math.atan2(
+    Math.sin(eclLong) * Math.cos(obliq) - Math.tan(eclLat) * Math.sin(obliq),
+    Math.cos(eclLong),
+  );
+  const dec = Math.asin(
+    Math.sin(eclLat) * Math.cos(obliq) + Math.cos(eclLat) * Math.sin(obliq) * Math.sin(eclLong),
+  );
+
+  // Sun direction, for the phase angle between sun and moon
+  const sunAnom = rad(357.5291 + 0.98560028 * d);
+  const sunLong =
+    rad(280.46646 + 0.98564736 * d) + rad(1.915) * Math.sin(sunAnom) + rad(0.02) * Math.sin(2 * sunAnom);
+  const sunRa = Math.atan2(Math.sin(sunLong) * Math.cos(obliq), Math.cos(sunLong));
+  const sunDec = Math.asin(Math.sin(obliq) * Math.sin(sunLong));
+  const elongation = Math.acos(
+    Math.min(
+      1,
+      Math.max(
+        -1,
+        Math.sin(dec) * Math.sin(sunDec) + Math.cos(dec) * Math.cos(sunDec) * Math.cos(ra - sunRa),
+      ),
+    ),
+  );
+  const illumination = (1 - Math.cos(elongation)) / 2;
+
+  const ageDays = (((jd - KNOWN_NEW_MOON_JD) % SYNODIC_DAYS) + SYNODIC_DAYS) % SYNODIC_DAYS;
+  const phase = ageDays / SYNODIC_DAYS;
+
+  const gmst = 280.46061837 + 360.98564736629 * d;
+  const hourAngle = rad(gmst + NASHVILLE_LON - deg(ra));
+  const lat = rad(NASHVILLE_LAT);
+  let elevation = deg(
+    Math.asin(Math.sin(lat) * Math.sin(dec) + Math.cos(lat) * Math.cos(dec) * Math.cos(hourAngle)),
+  );
+  if (elevation > -1) elevation += 0.0167 / Math.tan(rad(Math.max(elevation, 0.2) + 7.31 / (elevation + 4.4)));
+  const azimuth =
+    (deg(
+      Math.atan2(
+        Math.sin(hourAngle),
+        Math.cos(hourAngle) * Math.sin(lat) - Math.tan(dec) * Math.cos(lat),
+      ),
+    ) +
+      180) %
+    360;
+
+  return {
+    elevationDeg: elevation,
+    azimuthDeg: azimuth,
+    illumination,
+    phase,
+    waxing: phase < 0.5,
+    ageDays,
+    distanceKm,
+  };
+}
+
 /** Map an Open-Meteo WMO weather code to what the scene should show. */
 export function weatherFromCode(
   code: number,

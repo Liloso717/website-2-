@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { folderTabs } from './buildBookingFolder';
+import { createSunMoon } from './buildSunMoon';
 import { SORTED_FOLDER_SECTIONS } from '../components/tour/bookingTabs';
 import { buildBookingPad, type BookingNote } from './buildBookingPad';
 import type { BookMeGroupId } from '../components/tour/types';
@@ -94,6 +95,7 @@ import {
   FALLBACK_WEATHER,
   WEATHER_REFRESH_MS,
   fetchNashvilleWeather,
+  nashvilleMoon,
   nashvilleSun,
   skyReadout,
   type NashvilleWeather,
@@ -1628,6 +1630,10 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   cloudGroup.visible = false;
   scene.add(cloudGroup);
 
+  // Visible sun + moon discs on their true bearings (rise/set for real)
+  const sunMoon = createSunMoon();
+  scene.add(sunMoon.group);
+
   // 3D Rain Streak System
   const rainCount = isMobile ? 220 : 420;
   const rainPositions = new Float32Array(rainCount * 6);
@@ -1708,6 +1714,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   // Sun/palette change meaningfully once a minute; recomputing NOAA trig +
   // Intl formatting 60x/sec is pure phone heat. Cache for 20 seconds.
   let cachedSun: ReturnType<typeof nashvilleSun> | null = null;
+  let cachedMoon: ReturnType<typeof nashvilleMoon> | null = null;
   let cachedPal: ReturnType<typeof blendedPalette> | null = null;
   let cachedSunAt = 0;
   const wTarget = { cloud: 0, precip: 0, fog: 0, snow: 0, storm: 0 };
@@ -6540,7 +6547,10 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     hemiSky: new THREE.Color(), hemiGround: new THREE.Color(),
     sunColor: new THREE.Color(), rimColor: new THREE.Color(),
   };
-  function blendedPalette(sun: ReturnType<typeof nashvilleSun>) {
+  function blendedPalette(
+    sun: ReturnType<typeof nashvilleSun>,
+    moon: ReturnType<typeof nashvilleMoon>,
+  ) {
     const dayPal = sun.nashvilleHour < 12.5 ? TIME_PALETTES.morning : TIME_PALETTES.afternoon;
     const toGolden = THREE.MathUtils.smoothstep(sun.elevationDeg, -9, 0.5);
     const toDay = THREE.MathUtils.smoothstep(sun.elevationDeg, 2, 20);
@@ -6554,9 +6564,28 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
         dayPal[key],
         toDay,
       );
-    // Sun by day, moon (opposite bearing) by night, so shadows keep a direction
-    const az = ((sun.elevationDeg >= -2 ? sun.azimuthDeg : sun.azimuthDeg + 180) * Math.PI) / 180;
-    const el = (Math.max(Math.abs(sun.elevationDeg), 9) * Math.PI) / 180;
+    // Sun by day, the real moon by night (opposite the sun only when the
+    // moon is down), so night shadows fall from the disc you can see
+    const moonUp = moon.elevationDeg > -2;
+    const az =
+      ((sun.elevationDeg >= -2
+        ? sun.azimuthDeg
+        : moonUp
+          ? moon.azimuthDeg
+          : sun.azimuthDeg + 180) *
+        Math.PI) /
+      180;
+    const el =
+      (Math.max(
+        sun.elevationDeg >= -2
+          ? Math.abs(sun.elevationDeg)
+          : moonUp
+            ? moon.elevationDeg
+            : Math.abs(sun.elevationDeg),
+        9,
+      ) *
+        Math.PI) /
+      180;
     return {
       bgTop: pick('bgTop', palScratch.bgTop),
       bgHorizon: pick('bgHorizon', palScratch.bgHorizon),
@@ -6578,9 +6607,10 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
 
   function updateEnvironment(dt: number, elapsed: number) {
     const nowMs = Date.now();
-    if (!cachedSun || !cachedPal || nowMs - cachedSunAt > 20_000) {
+    if (!cachedSun || !cachedMoon || !cachedPal || nowMs - cachedSunAt > 20_000) {
       cachedSun = nashvilleSun(new Date(nowMs));
-      cachedPal = blendedPalette(cachedSun);
+      cachedMoon = nashvilleMoon(new Date(nowMs));
+      cachedPal = blendedPalette(cachedSun, cachedMoon);
       cachedSunAt = nowMs;
     }
     const sun = cachedSun;
@@ -6802,6 +6832,23 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
         if (c.position.x > 13) c.position.x = -13;
       });
     }
+
+    // Sun + moon discs on their true bearings, hung off the live camera
+    // far enough out for buildings/terrain to occlude them at rise/set.
+    // Shell view is orthographic with a short far plane, so they hang
+    // closer (and scale with the distance, same apparent size).
+    const pov = isPerspectivePov();
+    sunMoon.update({
+      sun,
+      moon: cachedMoon,
+      anchor: pov ? fpCamera.position : controls.target,
+      distance: pov ? 1200 : 38,
+      cover: Math.min(
+        1,
+        skyBlend.cloud * 1.05 + skyBlend.fog * 0.7 + skyBlend.precip * 0.6,
+      ),
+      visible: skyVisible,
+    });
 
     const snowing = skyBlend.snow > 0.04;
     rainLines.visible = skyVisible && (isRain || snowing);
