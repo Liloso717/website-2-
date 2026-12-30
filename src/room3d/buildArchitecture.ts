@@ -1270,10 +1270,8 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   // with the strong tiger print, nothing under it but the room below.
   // Same top he has always walked on; the walk-in closet sits on it too.
   around({ x0: -0.39, x1: 5.8, z0: -3.76, z1: 1.8 + DEEPER }, STAIRWELL).forEach((r) => {
-    const sheet = new THREE.Mesh(new THREE.PlaneGeometry(r.x1 - r.x0, r.z1 - r.z0), createEpoxyTigerFloor());
-    sheet.rotation.x = -Math.PI / 2;
-    sheet.position.set((r.x0 + r.x1) / 2, 3.603, (r.z0 + r.z1) / 2);
-    sheet.receiveShadow = false;
+    // A slab like the museum's, not a flat sheet: it shows from the showroom below too
+    const sheet = shadowBox(r.x1 - r.x0, 0.05, r.z1 - r.z0, createEpoxyTigerFloor(), (r.x0 + r.x1) / 2, 3.578, (r.z0 + r.z1) / 2, false, false);
     sheet.name = "Biggs's room and closet floor, see-through epoxy tiger";
     sheet.renderOrder = 2;
     group.add(sheet);
@@ -1404,13 +1402,10 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   // 7B. Cozy Modern Linen Sofa + Plush Rug + Low Travertine Coffee Table (Center-Back)
   const loungeGroup = new THREE.Group();
   loungeGroup.position.set(3.4, 3.6, -0.88);
-  const rugMat = new THREE.MeshStandardMaterial({ color: 0xe6dfd3, roughness: 0.96 });
   const sofaMat = new THREE.MeshStandardMaterial({ color: 0xf1ece3, roughness: 0.9 });
   const tealPillowMat = new THREE.MeshStandardMaterial({ color: 0x1ea99f, roughness: 0.85 });
   const rustPillowMat = new THREE.MeshStandardMaterial({ color: 0xc25d42, roughness: 0.85 });
   loungeGroup.add(
-    // Soft woven area rug
-    shadowBox(2.45, 0.02, 1.95, rugMat, 0.05, 0.01, 0.45, false, true),
     // Sofa base & cushions
     shadowBox(1.88, 0.24, 0.82, walnutMat, 0, 0.14, 0),
     shadowBox(0.86, 0.16, 0.72, sofaMat, -0.44, 0.34, 0.03),
@@ -1597,22 +1592,17 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
       cutawayRoofGroup.add(sheet, behind);
     });
 
-  // Warm recessed ceiling downlight discs with machined dark trim bezels (upper & ground ceilings)
+  // Warm recessed ceiling downlight discs with machined dark trim bezels (upper ceiling)
   const recessedCoords: [number, number, number][] = [
     [1.6, 6.58, 0.6],
     [3.8, 6.58, 0.6],
     [1.6, 6.58, -1.8],
     [3.3, 6.58, -2.0], // clear of the bed ceiling mirror
-    [1.6, 3.18, 0.5],
-    [4.0, 3.18, 0.5],
-    [2.6, 3.18, -2.2],
     ...[3.2, 5.9].flatMap((lz): [number, number, number][] => [
       [1.6, 6.58, lz],
       [4.0, 6.58, lz],
-      [1.6, 3.18, lz],
-      [4.0, 3.18, lz],
     ]),
-  ]; // no downlights under the museum: its floor is glass now
+  ]; // none under the museum or Biggs's room: those floors are glass, so the showroom ceiling is too
   recessedCoords.forEach(([lx, ly, lz]) => {
     const bezel = new THREE.Mesh(new THREE.CylinderGeometry(0.142, 0.142, 0.018, 16), mullionMat);
     bezel.position.set(lx, ly + 0.006, lz);
