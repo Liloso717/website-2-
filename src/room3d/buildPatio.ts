@@ -135,7 +135,7 @@ export function buildPatio(): PatioHandle {
     return mesh;
   };
   const deckSheet = (x0: number, x1: number, z0: number, z1: number) => {
-    const backing = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, z1 - z0), createEpoxyFloorBacking());
+    const backing = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, z1 - z0), createEpoxyFloorBacking(true));
     backing.rotation.x = -Math.PI / 2;
     backing.position.set((x0 + x1) / 2, 0.04, (z0 + z1) / 2);
     backing.receiveShadow = true;

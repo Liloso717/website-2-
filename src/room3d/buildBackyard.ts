@@ -10,6 +10,7 @@ import { buildPatio, PATIO, PATIO_SOLID, PATIO_Z, type PatioHandle } from './bui
 import { groundShapes, RIVER } from './buildRiver';
 import { buildCoatedLogo } from './buildStorefrontSign';
 import { softBox } from './softBox';
+import { createEpoxyFloorBacking, createEpoxyTigerFloor } from './marble';
 
 /** The game in the yard, by the name its gate is tapped under */
 export const SQUAD_BATTLE = 'Star Struck';
@@ -118,15 +119,7 @@ function paintGround(): HTMLCanvasElement {
   const rand = seeded(91);
   const X = (x: number) => (x - YARD.x0) * px;
   const Z = (z: number) => (z - YARD.z0) * px;
-  // Slabs, on the patio and as a path round the field
-  g.fillStyle = '#857d72';
-  g.fillRect(0, 0, c.width, c.height);
-  const slab = px * 0.62;
-  for (let r = 0; r * slab < c.height; r++)
-    for (let k = -1; k * slab * 1.6 < c.width; k++) {
-      g.fillStyle = `hsl(${30 + rand() * 10}, ${8 + rand() * 5}%, ${62 + rand() * 8}%)`;
-      g.fillRect(k * slab * 1.6 + (r % 2 ? slab * 0.8 : 0) + 1, r * slab + 1, slab * 1.6 - 2, slab - 2);
-    }
+  // Only the turf is painted. Everywhere else stays clear, so the museum floor under it shows: no cement or tile
   // Turf, orange by the house and purple at the far end
   const x0 = X(TURF.x0);
   const tw = X(TURF.x1) - x0;
@@ -223,8 +216,8 @@ export function buildBackyard(): BackyardHandle {
   // With the river dug out of it
   const plot = { x0: YARD.x0, x1: YARD.x1, z0: YARD.z0, z1: YARD.z1 };
   const shapes = groundShapes(plot);
-  solid.add(new THREE.ExtrudeGeometry(shapes, { depth: 0.65, bevelEnabled: false }).rotateX(-Math.PI / 2).translate(0, -0.6, 0), tint(0x363940));
-  const strip = (sw: number, sd: number, x: number, z: number) => box(solid, sw, 0.08, sd, x, -0.04, z, tint(0xc2beb6), 0);
+  solid.add(new THREE.ExtrudeGeometry(shapes, { depth: 0.62, bevelEnabled: false }).rotateX(-Math.PI / 2).translate(0, -0.6, 0), tint(0x363940));
+  const strip = (sw: number, sd: number, x: number, z: number) => box(solid, sw, 0.08, sd, x, -0.04, z, tint(0x101418), 0);
   strip(0.1, l + 0.1, YARD.x0 - 0.01, (YARD.z0 + YARD.z1) / 2);
   strip(0.1, l + 0.1, YARD.x1 + 0.01, (YARD.z0 + YARD.z1) / 2);
   strip(w + 0.12, 0.1, (YARD.x0 + YARD.x1) / 2, YARD.z0 - 0.01);
@@ -232,7 +225,7 @@ export function buildBackyard(): BackyardHandle {
   const map = new THREE.CanvasTexture(art);
   map.colorSpace = THREE.SRGBColorSpace;
   map.anisotropy = 4;
-  const groundMat = new THREE.MeshStandardMaterial({ map, roughness: 0.94 });
+  const groundMat = new THREE.MeshStandardMaterial({ map, roughness: 0.94, alphaTest: 0.5 });
   groundMat.addEventListener('dispose', () => {
     map.dispose();
     art.width = art.height = 0;
@@ -245,6 +238,23 @@ export function buildBackyard(): BackyardHandle {
   ground.position.y = GROUND;
   ground.receiveShadow = true;
   group.add(ground);
+  // The walkways: the museum floor's see-through glass over its pour
+  const under = new THREE.Mesh(top, createEpoxyFloorBacking(true));
+  under.position.y = GROUND - 0.024;
+  const glass = new THREE.Mesh(top, createEpoxyTigerFloor());
+  glass.position.y = GROUND - 0.01;
+  glass.renderOrder = 1;
+  glass.name = 'back walkway, see-through epoxy tiger';
+  group.add(under, glass);
+  // And the strip along the back wall, over the house's own cement base
+  const sill = { x0: -7.76, x1: 7.16, z0: YARD.z1, z1: -3.9 };
+  const along = new THREE.PlaneGeometry(sill.x1 - sill.x0, sill.z1 - sill.z0).rotateX(-Math.PI / 2).translate((sill.x0 + sill.x1) / 2, 0, (sill.z0 + sill.z1) / 2);
+  const alongUnder = new THREE.Mesh(along, under.material);
+  alongUnder.position.y = GROUND - 0.024;
+  const alongGlass = new THREE.Mesh(along, glass.material);
+  alongGlass.position.y = GROUND - 0.01;
+  alongGlass.renderOrder = 1;
+  group.add(alongUnder, alongGlass);
 
   // ---------- wood fence, with string lights over it ----------
   const FENCE_H = 1.45;
@@ -421,7 +431,10 @@ export function buildBackyard(): BackyardHandle {
     backGlow.add(place(new THREE.SphereGeometry(0.075, 12, 10), x, 1.85, -4.14), tint(0xffb066, 1.6));
   });
   // A step down to the patio
-  box(back, 1.5, 0.05, 0.75, DOOR_X, 0.045, -4.32, tint(0xb9b2a6));
+  const step = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.05, 0.75), createEpoxyTigerFloor());
+  step.position.set(DOOR_X, 0.065, -4.32);
+  step.renderOrder = 2;
+  facade.add(step);
 
   // ---------- the sign, on the house and on the far fence ----------
   const signArt = paintGameSign();
