@@ -68,7 +68,7 @@ import { BITCOIN_BOARD } from './buildBitcoinBoard';
 import type { BtcPrice } from '../services/btcPrice';
 import { CARD_WIDTH } from './buildScheduleWall';
 import type { IpodColorTheme } from '../utils/ipodColors';
-import { LOFT_SOFA, SEAT_HEIGHT, SEATS, type Seat } from './seats';
+import { SEAT_HEIGHT, SEATS, type Seat } from './seats';
 import { SHOP_CLOCK } from './buildShopClock';
 import { CAVE_SOFA, DONUT, IRON_MERIDIAN, POOL, STUDIO_ROOM, TREADMILL } from './buildUgcStudio';
 import { BAR, GARAGE, GLOBE, LEDGE, SCOPE, TRUCK, JEWELRY_CASE, LANDING_WAY, SCHEDULE_WALL, STAIRS, STAIRWELL, LIBRARY, LOOKBOOK_SHELF, SHOP_RACK_AT, BOWL, CLOSET, DEEPER, DIVE, FRONT_DOOR, HALL, ROOF, TALL_HALL, TRAP_DOOR } from './houseSize';

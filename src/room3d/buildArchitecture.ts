@@ -27,7 +27,7 @@ import { buildScheduleWall, type ScheduleWallHandle } from './buildScheduleWall'
 import { buildStorefrontSign } from './buildStorefrontSign';
 import { buildUgcStudio, type UgcStudioHandle } from './buildUgcStudio';
 import { buildVillaAudioProps, type VillaAudioPropsHandle } from './buildAudioProps';
-import { JEWELRY_CASE, LOOKBOOK_SHELF, SHOP_RACK_AT, around, BACK_WAY, BACK_WINDOWS, DEEPER, FRONT_DOOR, FRONT_POTS, GARAGE, HALL_DOORWAY, TRAP_DOOR, LANDING_DOORWAY, ROOF, LANDING_WAY, SCHEDULE_WALL, STAIRS, STAIRWELL, TALL_HALL, wallPieces } from './houseSize';
+import { JEWELRY_CASE, LOOKBOOK_SHELF, SHOP_RACK_AT, around, BACK_WAY, BACK_WINDOWS, DEEPER, FRONT_DOOR, FRONT_POTS, GARAGE, HALL_DOORWAY, TRAP_DOOR, LANDING_DOORWAY, ROOF, SCHEDULE_WALL, STAIRS, STAIRWELL, TALL_HALL, wallPieces } from './houseSize';
 import type { Rect } from './houseSize';
 import { standIn } from './detailedRooms';
 import { buildAdSpaces, type AdSpacesHandle } from './buildAdSpaces';

@@ -786,7 +786,7 @@ export function buildVipLounge(mats: VipLoungeMaterials): VipLoungeHandle {
   const medZ = 0.24;
   const medallionSurface = drawnSurface(256, 256, true);
   const paintMedallion = () =>
-    medallionSurface.paint((ctx, w, h) => {
+    medallionSurface.paint((ctx, w) => {
       const r = w / 2;
       ctx.beginPath();
       ctx.arc(r, r, r - 6, 0, Math.PI * 2);
