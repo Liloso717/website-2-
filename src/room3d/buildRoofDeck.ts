@@ -48,6 +48,15 @@ export function buildRoofDeck(): RoofDeckHandle {
   deckSheet.position.set(midX, Y - 0.025, (z0 + z1) / 2);
   deckSheet.receiveShadow = true;
   top.add(deckSheet);
+  // The wall pattern on the rooftop floor too, matching its ceiling:
+  // see-through teal epoxy with the tiger print over it, sheeted over the
+  // plain pour for a solid backing feel, top flush at the same walk height
+  const deckTiger = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, 0.02, z1 - z0), createEpoxyTigerWall());
+  deckTiger.name = 'rooftop floor, see-through epoxy tiger';
+  deckTiger.position.set(midX, Y - 0.01, (z0 + z1) / 2);
+  deckTiger.receiveShadow = true;
+  deckTiger.renderOrder = 1;
+  top.add(deckTiger);
   [z0, z1].forEach((z) => box(solid, x1 - x0 + 0.1, 0.07, 0.06, midX, Y - 0.03, z, ink, 0));
   [x0, x1].forEach((x) => box(solid, 0.06, 0.07, z1 - z0, x, Y - 0.03, (z0 + z1) / 2, ink, 0));
   // A path from the hatch
