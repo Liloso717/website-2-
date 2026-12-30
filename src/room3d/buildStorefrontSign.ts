@@ -80,3 +80,46 @@ export function buildStorefrontSign(): THREE.Group {
 
   return sign;
 }
+
+/** The logo picture, loaded once however many coated copies of it there are */
+let coated: { mat: THREE.MeshPhysicalMaterial; ready: boolean; waiting: THREE.Mesh[] } | undefined;
+
+/**
+ * The W Club Biggs logo coated flat into a surface, like it's sealed under
+ * epoxy: clearcoat gloss over the picture, a little light of its own so it
+ * still reads after dark. `wide` is how wide it is in metres; the picture is
+ * near enough square. Hidden until the logo arrives, like the shopfront sign.
+ */
+export function buildCoatedLogo(wide: number): THREE.Mesh {
+  if (!coated) {
+    const mat = new THREE.MeshPhysicalMaterial({
+      roughness: 0.12,
+      metalness: 0,
+      clearcoat: 1,
+      clearcoatRoughness: 0.08,
+      envMapIntensity: 1.4,
+      emissive: 0xffffff,
+      emissiveIntensity: 0.35,
+      alphaTest: 0.5,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+    });
+    coated = { mat, ready: false, waiting: [] };
+    new THREE.TextureLoader().load(logoUrl, (tex: THREE.Texture) => {
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = 8;
+      mat.map = tex;
+      mat.emissiveMap = tex;
+      mat.needsUpdate = true;
+      coated!.ready = true;
+      coated!.waiting.forEach((mesh) => (mesh.visible = true));
+      coated!.waiting = [];
+      mat.addEventListener('dispose', () => tex.dispose());
+    });
+  }
+  const logo = new THREE.Mesh(new THREE.PlaneGeometry(wide, wide * (1024 / 1023)), coated.mat);
+  logo.name = 'coated W Club Biggs logo';
+  logo.visible = coated.ready;
+  if (!coated.ready) coated.waiting.push(logo);
+  return logo;
+}
