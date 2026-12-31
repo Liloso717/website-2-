@@ -1998,7 +1998,7 @@ export function BiggsRoom3DModal({
     } else if (place === 'ledge') {
       setActivityMode('window');
       setCameraPreset('ledge');
-      controllerRef.current?.goToRoof('ledge');
+      controllerRef.current?.goToRoof('stand');
     } else if (place === 'front') {
       setActivityMode('showroom');
       setCameraPreset('front-door');
@@ -3096,7 +3096,7 @@ export function BiggsRoom3DModal({
                       className={`h-9 sm:h-10 pl-3 pr-3.5 rounded-full border text-xs font-bold flex items-center gap-1.5 shadow-[0_6px_18px_rgba(0,0,0,0.2)] cursor-pointer active:scale-95 transition-transform ${glassSurface}`}
                     >
                       <Armchair className="w-3.5 h-3.5" />
-                      {snapshot.sittingDown ? 'Get up' : snapshot.sitLabel ?? 'Sit here'}
+                      {snapshot.sittingDown ? 'Get up' : snapshot.sitLabel ?? 'Sit'}
                     </button>
                   )}
                 </div>

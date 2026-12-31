@@ -3,13 +3,13 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { BAR, LEDGE, ROOF } from './houseSize';
+import { BAR, ROOF } from './houseSize';
 import type { NavFloor, NavPoint } from './villaNav';
 
 /** How he sits: back on a sofa, up at a bar, or stretched out on a lounger */
 export type SeatClip = 'lounge' | 'barSit' | 'recline';
 /** The ones he has his own way of getting on, with something to do once he's there */
-export type SeatAct = 'cave' | 'daybed' | 'fire' | 'photos' | 'videos' | 'roofSofa' | 'ledge';
+export type SeatAct = 'cave' | 'daybed' | 'fire' | 'photos' | 'videos' | 'roofSofa';
 
 export interface Seat {
   floor: NavFloor;
@@ -164,7 +164,6 @@ export const SEATS: Seat[] = [
   // The roof
   own('roofSofa', 'roof', 'Sit on the sofa', ROOF.seat.x - 0.7, ROOF.seat.z, ROOF.y + 0.4),
   own('roofSofa', 'roof', 'Sit on the sofa', ROOF.seat.x + 0.4, ROOF.seat.z, ROOF.y + 0.4),
-  own('ledge', 'roof', 'Sit on the ledge', LEDGE.x, LEDGE.z, LEDGE.y),
   // The menu's on the counter between them
   ...BAR.stools.map((z) => stool('roof', BAR.stoolX, z, ROOF.y + 0.745, RIGHT, 'At the hydration bar', z < BAR.menuZ ? [1, 1] : [-1, -1])),
 ];
