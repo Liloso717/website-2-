@@ -540,12 +540,13 @@ const LABEL_PRIORITY = [
   'old-stadium', 'new-stadium', 'capitol', 'campus', 'music-city-loop',
   'east-bank', 'interstate-loop', 'broadway', 'amphitheater', 'bridge', 'courthouse', 'batman',
   'arena', 'fifth', 'library', 'church', 'bus-station', 'wego-star',
-  'centennial-park', 'nashville-yards', 'war-memorial', 'farmers-market', 'music-city-center', 'symphony', 'municipal-auditorium',
+  'centennial-park', 'nashville-yards', 'the-gulch', 'war-memorial', 'farmers-market', 'music-city-center', 'symphony', 'municipal-auditorium',
 ];
 
 /** Big soft area names, only while zoomed out far enough to read them as areas */
 const AREA_LABELS: { name: string; at: Spot }[] = [
   { name: 'DOWNTOWN', at: [190, 500] },
+  { name: 'THE GULCH', at: [-150, 820] },
   { name: 'EAST BANK', at: [470, -60] },
   { name: 'GERMANTOWN', at: [360, 860] },
   { name: 'NORTH NASHVILLE', at: [1080, 1240] },

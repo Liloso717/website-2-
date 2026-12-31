@@ -57,6 +57,7 @@ const NAV_STREET_EDGE: Record<string, Spot> = {
   batman: [72, 370], // Church Street under the tower
   arena: [-84, 526], // 5th Ave S beside the arena (West End frontage is not drivable)
   'nashville-yards': [-210, 448], // street at the plaza entrance
+  'the-gulch': [-84, 838], // Demonbreun St at 12th Ave S, by the wings mural
   'centennial-park': [-366, 526], // 25th Ave S at the park entrance
   church: [228, 370], // Church Street
   library: [306, 370], // Church Street by the library
@@ -149,6 +150,7 @@ const dist = (a: Spot, b: Spot) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 /** Street names for the grid lines we know; the rest stay unnamed */
 const AVENUE_NAMES: Record<number, string> = {
   [-6]: 'Broadway',
+  [-84]: 'Demonbreun Street',
   [-366]: '25th Ave S',
   [-288]: '10th Ave N',
   [618]: 'Rosa L. Parks Blvd',
@@ -160,6 +162,8 @@ const CROSS_NAMES: Record<number, string> = {
   [370]: 'Church Street',
   [448]: '4th Ave',
   [604]: 'West End Ave',
+  [760]: '11th Ave S',
+  [838]: '12th Ave S',
 };
 
 function streetName(a: Spot, b: Spot): string | null {

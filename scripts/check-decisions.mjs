@@ -61,6 +61,13 @@ absent(/showMarker|markerOpen|onToggleMarker|red marker/i, 'Marker button stays 
   check(Boolean(server) && !/persistent floating iPod/i.test(server.text), 'AI chat does not describe a floating home-screen iPod');
 }
 
+// The Gulch stays in (Mike 2026-12-30): district, wings mural, GPS
+// place — places kept for GPS walk/drive, no teleport back in.
+present('src/room3d/city/places.ts', /the-gulch/, 'The Gulch GPS place stays in');
+present('src/room3d/city/gulch.ts', /buildTheGulch/, 'The Gulch district stays in');
+present('src/room3d/city/gulch.ts', /WhatLiftsYou wings mural/, 'Gulch wings mural stays in');
+present('src/room3d/cityNav.ts', /'the-gulch': \[-84, 838\]/, 'Gulch GPS street edge stays Demonbreun/12th');
+
 // iPod + GTA radio stay in, inside the 3D house
 present('src/App.tsx', /ClassicIpodPlayer/, 'Classic iPod stays in');
 present('src/App.tsx', /3D HOUSE ONLY/, 'iPod stays house-only');
@@ -135,18 +142,21 @@ present('src/components/LiveCalendarModal.tsx', /WorldBookingMap/, 'Tour map sta
   );
 }
 
-// Ice statue with jewelry casing inside (Mike 2026-12-30, his picture):
-// stacked THE / giant W / CLUB / BIGGS at the end of the entry hall,
-// casing with chains/pendant/rings/watch inside the ice, tap opens the
-// jewelry up close in-house.
+// Ice statue (Mike 2026-12-30, his picture): stacked THE / giant W /
+// CLUB / BIGGS at the end of the entry hall. Jewelry casing removed at
+// Mike's word the same day — solid ice stack only, no tap exhibit; the
+// showroom jewelry case is a different thing and stays.
 {
   const statue = files.find((f) => f.path === 'src/room3d/buildIceStatue.ts');
   check(
-    !!statue && /'THE'/.test(statue.text) && /'CLUB'/.test(statue.text) && /'BIGGS'/.test(statue.text) &&
-      /jewelry casing/i.test(statue.text) && /pendant/i.test(statue.text) && /watch/i.test(statue.text),
-    'Ice statue THE/W/CLUB/BIGGS with jewelry casing inside present'
+    !!statue && /'THE'/.test(statue.text) && /'CLUB'/.test(statue.text) && /'BIGGS'/.test(statue.text),
+    'Ice statue THE/W/CLUB/BIGGS present'
   );
-  present('src/room3d/createVillaScene.ts', /Ice statue jewelry/, 'Ice statue tap opens jewelry in-house');
+  check(
+    !!statue && !/jewelry casing|pendant|caseGlass/i.test(statue.text),
+    'Ice statue jewelry casing stays removed'
+  );
+  absent(/Ice statue jewelry/, 'Ice statue tap exhibit stays removed');
 }
 
 // Biggs's pet bird (Mike 2026-12-30, his picture): green/orange/gold/
