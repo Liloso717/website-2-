@@ -5,13 +5,13 @@
 
 import * as THREE from 'three';
 import { YARD_EDGE_Z, YARD_SOLID } from './buildBackyard';
-import { BACK_WAY, BOWL, TRAP_DOOR, CLOSET, DEEPER, DIVE, FRONT_DOOR, FRONT_POTS, GARAGE, HALL, HALL_DOORWAY, LANDING_DOORWAY, LANDING_WAY, ROOF, BAR, BILLBOARD, STAIRS, STAIRWELL, TALL_HALL, TRUCK } from './houseSize';
+import { ATTIC, BACK_WAY, BOWL, TRAP_DOOR, CLOSET, DEEPER, DIVE, FRONT_DOOR, FRONT_POTS, GARAGE, HALL, HALL_DOORWAY, LANDING_DOORWAY, LANDING_WAY, ROOF, BAR, BILLBOARD, STAIRS, STAIRWELL, TALL_HALL, TRUCK } from './houseSize';
 
 /**
  * Finds a way across a floor without walking through the furniture. Each floor is a small grid;
  * the path is searched on it, then straightened wherever there's a clear line.
  */
-export type NavFloor = 'upstairs' | 'downstairs' | 'roof';
+export type NavFloor = 'upstairs' | 'downstairs' | 'roof' | 'attic';
 export interface NavPoint {
   x: number;
   z: number;
@@ -29,6 +29,8 @@ const AREAS: Record<NavFloor, { x0: number; x1: number; z0: number; z1: number; 
   upstairs: { x0: -6.45, x1: 5.25, z0: -3.42, z1: 1.4 + DEEPER, y: 3.6 },
   // All of the roof, the deck and the gravel round it, a step short of the edge
   roof: { x0: -3.45, x1: 5.66, z0: -3.38, z1: 1.8 + DEEPER, y: ROOF.y },
+  // The secret attic over the closet, between Biggs's room and the rooftop
+  attic: { x0: ATTIC.x0 + 0.12, x1: ATTIC.x1 - 0.12, z0: ATTIC.z0 + 0.12, z1: ATTIC.z1 - 0.12, y: ATTIC.floor },
 };
 /** Left of this is mostly wall and stairs, with the museum and the studio beyond */
 const LOFT_X = 0.9;
@@ -116,6 +118,11 @@ const SOLID: Record<NavFloor, [number, number, number, number][]> = {
       const z = BILLBOARD.z - Math.sin(BILLBOARD.turn) * along;
       return [x - 0.4, x + 0.4, z - 0.5, z + 0.5];
     }),
+  ],
+  attic: [
+    [5.0, 5.62, 5.45, 7.64], // crates/trunk/memorabilia along the east wall
+    [3.25, 4.15, 5.95, 6.85], // perch + side crate, west (passage door lane stays open)
+    [3.25, 3.9, 6.85, 7.64], // entrance ladder hatch, south-west
   ],
 };
 

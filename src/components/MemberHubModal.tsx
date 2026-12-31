@@ -28,6 +28,7 @@ import {
   loadLocalPendingMember,
 } from '../services/community';
 import { formatUsd } from '../utils/coreMetrics';
+import { revealAtticCodeForVip } from '../services/atticCode';
 import { CrumpleReceipt, CrumpleReceiptData } from './CrumpleReceipt';
 
 export interface MemberHubModalProps {
@@ -284,6 +285,29 @@ export function MemberHubModal({
           <Play className="w-4 h-4 fill-current" />
           <span>Watch Members-Only on YouTube</span>
         </a>
+      </div>
+
+      {/* Secret attic code — active VIP members only; pending/non-VIP see the locked card */}
+      <div className="rounded-[24px] bg-[#160b0b] text-white border border-amber-300/30 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="space-y-1">
+          <div className="inline-flex items-center gap-1.5 text-[13px] font-extrabold uppercase tracking-[0.14em] text-amber-300">
+            <Lock className="w-3.5 h-3.5" />
+            <span>Secret Attic · VIP Flip Couch</span>
+          </div>
+          <p className="text-xs text-slate-300 leading-relaxed max-w-md">
+            {isMember
+              ? 'Your code opens the secret panel in Biggs\'s closet and flips the rooftop VIP couch down into the attic passage. Keep it in the club.'
+              : 'VIP members get the secret code for the attic panel and the rooftop flip couch. Join VIP below and get activated to unlock it.'}
+          </p>
+        </div>
+        {isMember ? (
+          <div className="shrink-0 text-center">
+            <div className="text-[11px] font-extrabold uppercase tracking-[0.18em] text-amber-200/70">Attic code</div>
+            <div className="mt-1 px-5 py-2.5 rounded-2xl bg-amber-300 text-[#160b0b] text-2xl font-black tracking-[0.35em]">{revealAtticCodeForVip()}</div>
+          </div>
+        ) : (
+          <div className="shrink-0 px-5 py-3 rounded-2xl bg-white/10 border border-white/15 text-sm font-black tracking-[0.35em] text-white/50">••••</div>
+        )}
       </div>
 
       {/* Polished VIP Header & Clear Monthly <-> Yearly Toggle */}
