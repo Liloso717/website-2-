@@ -9,9 +9,11 @@ import { drawnSurface, siteFonts } from './wallPictures';
 /**
  * Cheese crackers + logistics (Mike, 2026-12-31): finish the cheese
  * crackers box & branding, and the space in back of the showroom —
- * through the doorway where the showroom mirror was — is logistics:
- * racks of merch and cracker boxes, the packing table where items
- * users bought get packaged, and staging that goes out to delivery.
+ * through the doorway where the showroom mirror was — is logistics.
+ * Logistics is Shopify merch fulfillment (Mike, same day): racks of
+ * his real Shopify merch with product labels, the packing table where
+ * Shopify orders get packaged with order slips, and delivery staging.
+ * Cheese crackers stay as a product on the east rack.
  *
  * The room is an annex behind the showroom's back wall (z -3.76):
  * x 0.95..5.85, z -6.55..-3.88. The patio bar/grill that sat along
@@ -287,7 +289,6 @@ export function buildLogistics(): LogisticsHandle {
   const cardboard = new THREE.MeshStandardMaterial({ color: 0xb98a56, roughness: 0.9 });
   const cardboardLight = new THREE.MeshStandardMaterial({ color: 0xcfa06a, roughness: 0.9 });
   const tape = new THREE.MeshStandardMaterial({ color: 0xe8e0cc, roughness: 0.6 });
-  const label = new THREE.MeshStandardMaterial({ color: 0xf7f3e8, roughness: 0.7 });
   const glowStrip = new THREE.MeshStandardMaterial({
     color: 0xfff3dc,
     emissive: 0xffd28e,
@@ -343,7 +344,7 @@ export function buildLogistics(): LogisticsHandle {
     group.add(mesh);
     return mesh;
   };
-  sign('LOGISTICS', 'PACK • SHIP • DELIVER', 2.2, cx, 2.72, z0 + 0.04, 0);
+  sign('SHOPIFY MERCH', 'LOGISTICS • PACK • SHIP • DELIVER', 2.2, cx, 2.72, z0 + 0.04, 0);
   sign('OUT FOR DELIVERY', 'THE W CLUB BIGGS', 1.15, (DELIVERY_DOOR.x0 + DELIVERY_DOOR.x1) / 2, 2.48, z0 + 0.04, 0);
   // Delivery door: roller shutter, part-raised, gold frame
   box(0.07, DELIVERY_DOOR.top, 0.1, gold, DELIVERY_DOOR.x0 + 0.035, DELIVERY_DOOR.top / 2, z0 - 0.02);
@@ -352,8 +353,42 @@ export function buildLogistics(): LogisticsHandle {
     box(DELIVERY_DOOR.x1 - DELIVERY_DOOR.x0 - 0.1, 0.09, 0.04, steel, (DELIVERY_DOOR.x0 + DELIVERY_DOOR.x1) / 2, DELIVERY_DOOR.top - 0.08 - i * 0.1, z0 - 0.04);
   }
 
-  // Racks: uprights + shelves. West = folded merch, east = cracker boxes
-  const merchColors = [0x0e7c86, 0xe5c158, 0xf4eee0, 0x24282f, 0xe2703a, 0x7a4a9e];
+  // His real Shopify merch (house clothes, src/dressup/data/wardrobe.ts
+  // + product-art): one product per west-rack shelf, labelled by name.
+  const SHOPIFY_MERCH = [
+    { name: 'Titan Up 615 Jersey', short: 'TITAN UP 615 JERSEY', color: 0xf4eee0, trim: 0x1d4e89 },
+    { name: 'Biggs 717 Flame Pants · Royal', short: '717 FLAME PANTS ROYAL', color: 0x2743a6, trim: 0xe2703a },
+    { name: 'Biggs Cream Shorts', short: 'BIGGS CREAM SHORTS', color: 0xefe3c8, trim: 0xe5c158 },
+    { name: 'TSU 615 Tiger Snapback', short: 'TSU 615 TIGER SNAPBACK', color: 0x24282f, trim: 0xe5c158 },
+  ] as const;
+  const HANGING_MERCH = [
+    { name: 'White Titan Up 615 Jersey', color: 0xf7f3e8, trim: 0xb02a30 },
+    { name: 'TSU 615 Tiger Track Pants', color: 0x1c2b4a, trim: 0xe5c158 },
+    { name: 'Biggs 717 Flame Pants · Navy', color: 0x1a2440, trim: 0xe2703a },
+  ] as const;
+
+  /** Small printed label/sign face, painted once and shared */
+  const printedLabel = (w: number, h: number, draw: (ctx: CanvasRenderingContext2D, W: number, H: number) => void) => {
+    const surface = drawnSurface(512, Math.max(64, Math.round(512 * (h / w))));
+    painted(surface, draw);
+    return new THREE.Mesh(new THREE.PlaneGeometry(w, h), surface.material);
+  };
+  const shelfLabel = (text: string, sub: string) =>
+    printedLabel(0.72, 0.13, (ctx, W, H) => {
+      ctx.fillStyle = '#f7f3e8';
+      ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = '#0e7c86';
+      ctx.fillRect(0, 0, W * 0.045, H);
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#17323a';
+      ctx.font = `900 ${H * 0.34}px Syne, sans-serif`;
+      ctx.fillText(text, W * 0.08, H * 0.48);
+      ctx.fillStyle = '#8a6d1f';
+      ctx.font = `700 ${H * 0.26}px 'Plus Jakarta Sans', sans-serif`;
+      ctx.fillText(sub, W * 0.08, H * 0.82);
+    });
+
+  // Racks: uprights + shelves. West = Shopify merch, east = crackers
   const rack = (rackX: number, kind: 'merch' | 'crackers', half = 1.05) => {
     for (const dz of [-half, half]) {
       for (const dx of [-0.2, 0.2]) box(0.06, 2.3, 0.06, dark, rackX + dx, 1.21, cz + dz);
@@ -369,12 +404,13 @@ export function buildLogistics(): LogisticsHandle {
           crackerBox.rotation.y = rackX < cx ? Math.PI / 2 : -Math.PI / 2;
           group.add(crackerBox);
         } else {
-          const mat = new THREE.MeshStandardMaterial({
-            color: merchColors[(level * 5 + i) % merchColors.length],
-            roughness: 0.85,
-          });
+          // Folded stack of this shelf's Shopify product, trim stripe on top
+          const product = SHOPIFY_MERCH[level % SHOPIFY_MERCH.length];
+          const mat = new THREE.MeshStandardMaterial({ color: product.color, roughness: 0.85 });
+          const trimMat = new THREE.MeshStandardMaterial({ color: product.trim, roughness: 0.7 });
           box(0.36, 0.13, 0.36, mat, rackX, shelfY + 0.09, itemZ);
           box(0.34, 0.11, 0.34, mat, rackX, shelfY + 0.21, itemZ);
+          box(0.35, 0.025, 0.1, trimMat, rackX, shelfY + 0.275, itemZ);
         }
       }
     }
@@ -383,12 +419,85 @@ export function buildLogistics(): LogisticsHandle {
   rack(1.3, 'merch', 0.83); // south end clear of the delivery door
   rack(5.5, 'crackers');
 
-  // Shipping parcel: cardboard, tape cross, white label
+  // Rack headers + shelf-edge product labels, aisle-facing
+  const rackHeader = (text: string, sub: string, x: number, ry: number) => {
+    const header = shelfLabel(text, sub);
+    header.scale.set(1.35, 1.6, 1);
+    header.position.set(x, 2.56, cz);
+    header.rotation.y = ry;
+    group.add(header);
+  };
+  rackHeader('SHOPIFY MERCH', 'THE W CLUB BIGGS • HOUSE CLOTHES', 1.56, Math.PI / 2);
+  rackHeader('CHEESE CRACKERS', 'BIGGS • BAKED CHEDDAR', 5.24, -Math.PI / 2);
+  SHOPIFY_MERCH.forEach((product, level) => {
+    const labelMesh = shelfLabel(product.short, 'SHOPIFY • IN STOCK');
+    labelMesh.position.set(1.545, 0.28 + level * 0.55 + 0.02, cz);
+    labelMesh.rotation.y = Math.PI / 2;
+    group.add(labelMesh);
+  });
+  const crackerShelfLabel = shelfLabel('BIGGS CHEESE CRACKERS', 'SHOPIFY • IN STOCK');
+  crackerShelfLabel.position.set(5.255, 0.85, cz);
+  crackerShelfLabel.rotation.y = -Math.PI / 2;
+  group.add(crackerShelfLabel);
+
+  // Hanging Shopify merch on a rail at the west rack's north end
+  const railZ = cz + 0.83;
+  const rail = add(new THREE.CylinderGeometry(0.02, 0.02, 0.44, 10), steel, 1.3, 2.24, railZ + 0.1);
+  rail.rotation.z = Math.PI / 2;
+  HANGING_MERCH.forEach((product, i) => {
+    const hx = 1.14 + i * 0.16;
+    const garment = new THREE.Group();
+    garment.position.set(hx, 2.22, railZ + 0.1);
+    const cloth = new THREE.MeshStandardMaterial({ color: product.color, roughness: 0.85 });
+    const trimMat = new THREE.MeshStandardMaterial({ color: product.trim, roughness: 0.7 });
+    box(0.3, 0.03, 0.03, steel, 0, -0.03, 0, garment); // hanger bar
+    box(0.34, 0.62, 0.045, cloth, 0, -0.38, 0, garment); // garment body
+    box(0.34, 0.09, 0.05, trimMat, 0, -0.14, 0, garment); // chest stripe
+    box(0.34, 0.06, 0.05, trimMat, 0, -0.66, 0, garment); // hem stripe
+    group.add(garment);
+  });
+
+  // Shopify shipping label: order number, product inside, barcode
+  const shippingLabel = (product: string, order: string) =>
+    printedLabel(0.3, 0.2, (ctx, W, H) => {
+      ctx.fillStyle = '#f7f3e8';
+      ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = '#0b2e33';
+      ctx.fillRect(0, 0, W, H * 0.24);
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#e5c158';
+      ctx.font = `900 ${H * 0.17}px Syne, sans-serif`;
+      ctx.fillText('SHOPIFY ORDER', W * 0.05, H * 0.18);
+      ctx.fillStyle = '#17323a';
+      ctx.font = `800 ${H * 0.15}px 'Plus Jakarta Sans', sans-serif`;
+      ctx.fillText(order, W * 0.05, H * 0.45);
+      ctx.font = `700 ${H * 0.14}px 'Plus Jakarta Sans', sans-serif`;
+      ctx.fillText(product, W * 0.05, H * 0.64);
+      let x = W * 0.05;
+      let s = 717;
+      ctx.fillStyle = '#17323a';
+      while (x < W * 0.62) {
+        s = (s * 16807) % 2147483647;
+        const bw = 2 + (s % 5);
+        ctx.fillRect(x, H * 0.74, bw, H * 0.18);
+        x += bw + 3;
+      }
+      ctx.font = `800 ${H * 0.15}px 'Plus Jakarta Sans', sans-serif`;
+      ctx.fillText('ca$hville →', W * 0.68, H * 0.88);
+    });
+
+  // Shipping parcel: cardboard, tape cross, Shopify order label
+  let parcelCount = 0;
   const parcel = (w: number, h: number, d: number) => {
     const p = new THREE.Group();
-    box(w, h, d, Math.random() > 0.5 ? cardboard : cardboardLight, 0, 0, 0, p);
+    box(w, h, d, parcelCount % 2 ? cardboard : cardboardLight, 0, 0, 0, p);
     box(w + 0.004, 0.012, d * 0.22, tape, 0, h / 2 + 0.002, 0, p);
-    box(w * 0.3, h * 0.42, 0.006, label, -w * 0.18, 0.02, d / 2 + 0.004, p);
+    const product = [...SHOPIFY_MERCH.map((m) => m.short), 'BIGGS CHEESE CRACKERS'][parcelCount % 5];
+    const labelMesh = shippingLabel(product, `#717${String(100 + parcelCount)}`);
+    labelMesh.scale.setScalar(Math.min(1, w / 0.42));
+    labelMesh.position.set(-w * 0.08, 0.01, d / 2 + 0.004);
+    p.add(labelMesh);
+    parcelCount++;
     return p;
   };
 
@@ -415,6 +524,57 @@ export function buildLogistics(): LogisticsHandle {
   box(0.2, 0.14, 0.03, glowStrip, 3.85, 1.08, -4.78);
   // Flat-pack boxes stacked under the table
   for (let i = 0; i < 4; i++) box(0.72, 0.035, 0.55, cardboardLight, 4.15, 0.36 + i * 0.04, -5.14);
+  // Shopify order slips on the table: what was bought, getting packaged
+  const orderSlip = (order: string, lines: string[]) =>
+    printedLabel(0.34, 0.44, (ctx, W, H) => {
+      ctx.fillStyle = '#fbf8ef';
+      ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = '#0e7c86';
+      ctx.fillRect(0, 0, W, H * 0.13);
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#f4eee0';
+      ctx.font = `900 ${H * 0.075}px Syne, sans-serif`;
+      ctx.fillText('SHOPIFY ORDER', W * 0.07, H * 0.095);
+      ctx.fillStyle = '#17323a';
+      ctx.font = `800 ${H * 0.062}px 'Plus Jakarta Sans', sans-serif`;
+      ctx.fillText(order, W * 0.07, H * 0.22);
+      ctx.font = `600 ${H * 0.055}px 'Plus Jakarta Sans', sans-serif`;
+      lines.forEach((line, i) => ctx.fillText(line, W * 0.07, H * (0.33 + i * 0.1)));
+      ctx.fillStyle = '#8a6d1f';
+      ctx.font = `800 ${H * 0.058}px 'Plus Jakarta Sans', sans-serif`;
+      ctx.fillText('PACK • SHIP • DELIVER', W * 0.07, H * 0.9);
+    });
+  const slipA = orderSlip('#717104', ['1× Titan Up 615 Jersey', '1× TSU 615 Tiger Snapback']);
+  slipA.rotation.set(-Math.PI / 2, 0, 0.15);
+  slipA.position.set(4.48, 0.962, -5.42);
+  group.add(slipA);
+  const slipB = orderSlip('#717105', ['1× Biggs Cream Shorts', '2× Biggs Cheese Crackers']);
+  slipB.rotation.set(-Math.PI / 2, 0, -0.1);
+  slipB.position.set(4.86, 0.962, -5.08);
+  group.add(slipB);
+  // Teal poly mailers with gold W, ready for merch orders
+  for (let i = 0; i < 3; i++) {
+    const mailer = box(0.42, 0.025, 0.32, teal, 3.82, 0.97 + i * 0.028, -5.42);
+    mailer.rotation.y = (i - 1) * 0.08;
+  }
+  const mailerMark = printedLabel(0.2, 0.14, (ctx, W, H) => {
+    ctx.fillStyle = '#0e7c86';
+    ctx.fillRect(0, 0, W, H);
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#e5c158';
+    ctx.font = `900 ${H * 0.62}px Syne, sans-serif`;
+    ctx.fillText('W', W / 2, H * 0.72);
+  });
+  mailerMark.rotation.set(-Math.PI / 2, 0, 0.08);
+  mailerMark.position.set(3.82, 1.045, -5.42);
+  group.add(mailerMark);
+  // Hanging sign over the packing table, aisle-facing
+  const packingSign = shelfLabel('SHOPIFY ORDERS', 'PACKING TABLE');
+  packingSign.scale.set(1.5, 1.9, 1);
+  packingSign.position.set(3.58, 2.05, -5.14);
+  packingSign.rotation.y = -Math.PI / 2;
+  group.add(packingSign);
+  for (const dz of [-0.4, 0.4]) box(0.02, 0.95, 0.02, dark, 3.58, 2.68, -5.14 + dz);
 
   // Conveyor to delivery, parcels rolling west toward the door
   box(2.24, 0.08, 0.5, dark, 3.25, 0.78, -6.18);
@@ -449,6 +609,9 @@ export function buildLogistics(): LogisticsHandle {
     p.rotation.y = turn;
     group.add(p);
   }
+  const stagingLabel = shelfLabel('SHOPIFY DELIVERY', 'PACKED ORDERS GOING OUT');
+  stagingLabel.position.set(4.95, 1.55, z0 + 0.04);
+  group.add(stagingLabel);
   const stagedCrackers = buildCheeseCrackerBox();
   stagedCrackers.position.set(5.32, 0.72, -6.24);
   stagedCrackers.rotation.y = 0.5;

@@ -135,6 +135,9 @@ present('src/room3d/buildLogistics.ts', /CHEESE/, 'Cheese crackers box branding 
 present('src/room3d/buildLogistics.ts', /buildCheeseCrackerBox/, 'Cheese crackers box builder stays');
 present('src/room3d/buildLogistics.ts', /LOGISTICS_DOOR/, 'Logistics doorway stays');
 present('src/room3d/buildLogistics.ts', /OUT FOR DELIVERY/, 'Logistics delivery staging stays');
+present('src/room3d/buildLogistics.ts', /SHOPIFY MERCH/, 'Logistics is Shopify merch fulfillment');
+present('src/room3d/buildLogistics.ts', /Titan Up 615 Jersey/, 'Logistics racks stock real Shopify merch by name');
+present('src/room3d/buildLogistics.ts', /SHOPIFY ORDER/, 'Packing table packs Shopify orders with slips/labels');
 present('src/room3d/buildArchitecture.ts', /buildCrackerDisplay/, 'Showroom cheese crackers display stays');
 present('src/room3d/createVillaScene.ts', /goToLogistics/, 'Logistics walk-in stays');
 absent(/Backlit Showroom Mirror/, 'Showroom mirror stays removed (logistics doorway instead)');
