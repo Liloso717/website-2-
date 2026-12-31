@@ -84,13 +84,15 @@ const SOLID: Record<NavFloor, [number, number, number, number][]> = {
     [DIVE.x + 0.42, -3.42, 0.94, 1.6 + DEEPER],
     [DIVE.x - 0.42, DIVE.x + 0.42, DIVE.tip - 0.12, 1.6 + DEEPER],
     [-0.6, 0.62, ROOF.steps.head - 0.5, ROOF.steps.foot + 0.02], // steps up to the roof (dry, tank not attached)
-    [0.68, 1.1, 0.9, 4.96], // aquarium east surround + arch tank tunnel east leg + entrance pillar + pillar wall tank expanding south from the pillar beside the flight (gap from treads/handrail, entrance opening and west corridor to the museum doorway clear, east loft walkway wide; tunnel canopy overhead, no solid over the steps)
+    [0.68, 1.1, 0.9, 3.55], // aquarium east surround + arch tank tunnel east leg + entrance pillar + pillar tank north leg (gap from treads/handrail, entrance opening clear, tunnel canopy overhead, no solid over the steps)
+    [0.68, 1.1, 4.55, 4.96], // pillar tank south leg — between the legs the curved arch tank over the museum doorway leaves a 1.0m arched passage (z 3.55..4.55) straight through to the landing doorway, fish overhead
     [5.58, 5.7, 1.66, 5.66], // clean wall behind live calendar and tour map (no tank round them)
     // The one big tank fills the divider wall above between the
     // doorways (z -2.5..3.1, floor to red top line), already solid
     // there; the arched top sits under the roof steps solid; the
-    // pillar wall tank solid is the extended box above. Doorways
-    // either side and the west corridor stay open.
+    // pillar wall tank solids are the two leg boxes above, arch
+    // passage between them. Doorways either side, the west corridor
+    // and the arch passage to the museum stay open.
     [-3.5, -3.4, -3.7, -2.96], // divider between photos and videos
     [1.26, 2.84, -3.6, -3.2], // sideboard under the bio wall
     [CLOSET.x1 - 0.16, 5.7, CLOSET.mirrorZ - 0.55, CLOSET.mirrorZ + 0.55], // the closet's mirror

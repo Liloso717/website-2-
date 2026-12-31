@@ -167,8 +167,11 @@ export function buildFrontRooms(): FrontRoomsHandle {
     bottle.userData.navPassable = true;
     group.add(bottle);
   });
-  // Relocated beside the back bio credenza so the VIP Members Lounge east wing stays clear
-  plant(0.92, U, -3.32, 1.0);
+  // Beside the back bio credenza, shifted west clear of the bio wall:
+  // at x 0.92 its leaves blocked the YouTube accolade plaque
+  // (plaque x 0.97..1.43 on the back wall) — plant stays in the room,
+  // accolade fully visible from the front
+  plant(0.38, U, -3.32, 1.0);
 
   // ---------- steel beams under both ceilings ----------
   const steel = (y: number, to: THREE.Group, from = -0.48) => {

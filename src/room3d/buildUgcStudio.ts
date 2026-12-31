@@ -9,7 +9,6 @@ import sealUrl from '../assets/images/villa_seal_512.webp';
 import { buildGarage } from './buildGarage';
 import { standIn } from './detailedRooms';
 import { BACK_WAY, BACK_WINDOWS, BOWL, DIVE, GARAGE, HALL, HALL_DOORWAY, TALL_HALL, wallPieces } from './houseSize';
-import type { MirrorSpec } from './mirrors';
 import { quads, type Quad } from './quads';
 import { softBox } from './softBox';
 import type { StudioSet } from './types';
@@ -52,8 +51,6 @@ export interface UgcStudioHandle {
   setRunning: (running: boolean) => void;
   /** Where the float is, and how it bobs, while he's on it */
   float: THREE.Object3D;
-  /** The giant wall mirror (one of Mike's four house mirrors) */
-  mirror: MirrorSpec;
   /** Milk and cereal fly up from here */
   splash: (x: number, z: number) => void;
   /** Bends the diving board, 1 is all the way down */
@@ -78,9 +75,6 @@ export const DONUT = { x: GARAGE.x0 + 0.3, z: 5.9 };
 /** The man cave's sofa, looking at the TV on the wall it shares with the shop */
 export const CAVE_SOFA = { x: -1.94, z: 0.49 };
 export const TREADMILL = { x: -3.55, z: -2.73, deck: 0.24 };
-
-/** The giant UGC studio wall mirror: what it spans */
-export const MIRRORS = { x0: -4.15, x1: -1.35, y0: 0.4, y1: 2.6, z: BACK_Z + 0.08 };
 
 /** A piece of cereal: how far round, and how fat */
 const LOOP_R = 0.105;
@@ -165,7 +159,7 @@ export const IRON_MERIDIAN = 'Iron Meridian';
 
 /**
  * The UGC studio under the museum: a room of oversized props to shoot content with. A pool, a bowl of
- * cereal deep enough to dive into off a high board, a mirror gym, a donut, and a man cave.
+ * cereal deep enough to dive into off a high board, a gym, a donut, and a man cave.
  */
 export function buildUgcStudio(mats: StudioMaterials, _reel: VideoReelHandle): UgcStudioHandle {
   const group = new THREE.Group();
@@ -611,22 +605,17 @@ export function buildUgcStudio(mats: StudioMaterials, _reel: VideoReelHandle): U
   box(0.48, 0.012, 0.14, mats.gold, 0, 0.032, plank - 0.1, board);
 
   // =========================================================
-  // GYM: the giant wall mirror, a treadmill and a dumbbell bigger than he is wide
+  // GYM: clean wall design, a treadmill and a dumbbell bigger than he is wide
+  // (Mike: only 3 mirrors in the house — showroom, closet, bed
+  // ceiling — so the giant VIP wall mirror came out; framed
+  // see-through teal epoxy tiger panels stand where it was)
   // =========================================================
-  const mirrorMat = new THREE.MeshBasicMaterial({ color: 0xe9f1f5 });
-  const panes: Quad[] = [];
   [-3.75, -2.75, -1.75].forEach((x) => {
     box(0.94, 2.34, 0.03, mats.glow, x, 1.5, BACK_Z + 0.03);
     standIn('studio', box(0.88, 2.28, 0.05, mats.gold, x, 1.5, BACK_Z + 0.04));
-    panes.push({
-      width: 0.8,
-      height: 2.2,
-      at: new THREE.Matrix4().makeTranslation(x, 1.5, BACK_Z + 0.078),
-    });
+    const panel = box(0.8, 2.2, 0.03, plaster, x, 1.5, BACK_Z + 0.065);
+    panel.name = 'clean teal epoxy tiger wall panel, giant VIP mirror removed';
   });
-  const mirrorMesh = quads(mirrorMat, panes);
-  group.add(mirrorMesh);
-  moving.push(mirrorMesh);
   box(3.1, 0.012, 1.95, rubber, -2.75, FLOOR + 0.006, -2.55);
 
   const mill = setPiece('treadmill', 'Treadmill');
@@ -1127,7 +1116,6 @@ export function buildUgcStudio(mats: StudioMaterials, _reel: VideoReelHandle): U
       }
     },
     float,
-    mirror: { mesh: mirrorMesh, x0: MIRRORS.x0, x1: MIRRORS.x1, y0: MIRRORS.y0, y1: MIRRORS.y1, z: BACK_Z + 0.078 },
     splash: (x, z) => {
       bitsLoose = true;
       bits.forEach((b) => {

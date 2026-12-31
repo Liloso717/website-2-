@@ -90,7 +90,7 @@ export function buildEntryHall({ black, gold, glow, plaster, floor }: HallMateri
   box(1.5, 0.014, 3.3, FRONT_DOOR.x, 0.068, 4.1, tint(0x0f3732), 0.004);
   [-0.69, 0.69].forEach((dx) => box(0.05, 0.016, 3.3, FRONT_DOOR.x + dx, 0.069, 4.1, brass, 0));
   // A narrow table at the end of it, with a round medallion over it and a lamp.
-  // (Not a mirror — Mike keeps only four mirrors in the house.)
+  // (Not a mirror — Mike keeps only three mirrors in the house.)
   box(1.35, 0.05, 0.34, midX, 0.86, HALL.z0 + 0.22, tint(0x6a452b));
   [-0.58, 0.58].forEach((dx) => box(0.05, 0.8, 0.28, midX + dx, 0.45, HALL.z0 + 0.22, ink));
   solid.add(place(new THREE.TorusGeometry(0.44, 0.035, 12, 48), midX, 1.78, HALL.z0 + 0.03), brass);
