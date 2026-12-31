@@ -1532,9 +1532,20 @@ export function BiggsRoom3DModal({
       onDriveHud: (hud) => {
         driveHudRef.current = hud;
       },
+      onOpenDestinationPicker: () => {
+        setBiggsMenu(null);
+        setGpsOpen(true);
+      },
       onPromptUpdate: (prompt) => {
         const el = promptRef.current;
-        if (el && prompt) el.style.transform = `translate3d(${prompt.x.toFixed(1)}px, ${prompt.y.toFixed(1)}px, 0)`;
+        if (el && prompt) {
+          const vw = window.innerWidth;
+          const vh = window.innerHeight;
+          const padX = Math.min(110, vw / 2);
+          const safeX = Math.max(padX, Math.min(vw - padX, prompt.x));
+          const safeY = Math.max(176, Math.min(vh - 88, prompt.y));
+          el.style.transform = `translate3d(${safeX.toFixed(1)}px, ${safeY.toFixed(1)}px, 0)`;
+        }
         lastPromptLabelRef.current = prompt?.label ?? null;
         const key = prompt ? `${prompt.label}|${prompt.secondary ?? ''}|${prompt.disabled ? 1 : 0}|${(prompt.choices ?? []).join(',')}` : '';
         if (key !== lastPromptUiRef.current) {
@@ -1770,9 +1781,10 @@ export function BiggsRoom3DModal({
     if (!holdingFolder) setFolderTab(null);
   }, [holdingFolder]);
 
-  // Keep clothing HUD strictly tied to active clothing interaction
+  // Keep clothing HUD strictly tied to active clothing interaction.
+  // Keep joystick visible while playing radio music so Biggs can keep walking around (only hide for full-hand iPod).
   const joystickShown =
-    !hudHidden && !isPanelOpen && !quickBooking && !snapshot.holdingBookingFolder && !biggsMenu && !bagDrawerOpen && !lookbookOpen && !careerTab && !activeAudioDevice && !snapshot.driving && !snapshot.passengerRide;
+    !hudHidden && !isPanelOpen && !quickBooking && !snapshot.holdingBookingFolder && !biggsMenu && !bagDrawerOpen && !lookbookOpen && !careerTab && activeAudioDevice !== 'ipod' && !snapshot.driving && !snapshot.passengerRide;
   const moveBiggs = useCallback((x: number, y: number) => controllerRef.current?.setJoystick(x, y), []);
   const pickNavDestination = useCallback((id: string | null) => controllerRef.current?.setNavDestination(id), []);
   const dropNavWaypoint = useCallback((at: [number, number] | null) => controllerRef.current?.setNavWaypoint(at), []);
@@ -1785,6 +1797,7 @@ export function BiggsRoom3DModal({
   useEffect(() => () => controllerRef.current?.setJogging(false), []);
   const grabJoystick = useCallback(() => {
     setShowHint(false);
+    setActiveAudioDevice((cur) => (cur === 'radio' ? null : cur));
     onTriggerHaptic?.(8);
   }, [onTriggerHaptic]);
 
@@ -2415,6 +2428,7 @@ export function BiggsRoom3DModal({
               onPickDestination={pickNavDestination}
               onDropWaypoint={dropNavWaypoint}
               onTriggerHaptic={onTriggerHaptic}
+              drivingCarName={snapshot.driving?.name ?? null}
             />
           </Suspense>
           {(snapshot.driving || snapshot.cityWalk) && !gpsOpen && (
@@ -2448,19 +2462,19 @@ export function BiggsRoom3DModal({
         />
       )}
 
-      {/* WHAT HE CAN DO WHERE HE'S STANDING — sits right on the thing itself */}
+      {/* WHAT HE CAN DO WHERE HE'S STANDING — sits cleanly above HUD controls */}
       <div
         ref={promptRef}
-        className="fixed top-0 left-0 z-20 pointer-events-none"
+        className="fixed top-0 left-0 z-[28] pointer-events-none"
         style={{
           willChange: 'transform',
-          visibility: hasPrompt && !hudHidden && !biggsMenu && !isPanelOpen ? 'visible' : 'hidden',
+          visibility: hasPrompt && !hudHidden && !biggsMenu && !isPanelOpen && !gpsOpen ? 'visible' : 'hidden',
         }}
       >
         {promptUi && (
-          <div key={promptUi.choices ? 'choices' : promptUi.disabled ? 'status' : promptUi.secondary ? 'dual' : 'single'} className="villa-prompt-in flex flex-col items-center gap-2 w-max -translate-x-1/2">
+          <div key={promptUi.choices ? 'choices' : promptUi.disabled ? 'status' : promptUi.secondary ? 'dual' : 'single'} className="villa-prompt-in flex flex-col items-center gap-2 w-max max-w-[calc(100vw-24px)] -translate-x-1/2 -translate-y-full">
             {promptUi.choices && (
-              <div className="flex items-center gap-2">
+              <div className="grid grid-cols-2 sm:flex sm:items-center gap-1.5 sm:gap-2">
                 {promptUi.choices.map((choice, i) => (
                   <button
                     key={choice}
@@ -2469,7 +2483,7 @@ export function BiggsRoom3DModal({
                       onTriggerHaptic?.(10);
                       controllerRef.current?.usePromptChoice(i);
                     }}
-                    className="pointer-events-auto min-h-[52px] min-w-[92px] px-4 py-2 rounded-2xl bg-[#0C3A3D]/95 text-white text-sm font-extrabold whitespace-nowrap shadow-[0_6px_18px_rgba(0,0,0,0.4)] border border-white/25 active:scale-95 transition-transform cursor-pointer"
+                    className="pointer-events-auto min-h-[46px] sm:min-h-[52px] min-w-[84px] sm:min-w-[92px] px-3 sm:px-4 py-1.5 sm:py-2 rounded-2xl bg-[#0C3A3D]/95 text-white text-xs sm:text-sm font-extrabold whitespace-nowrap shadow-[0_6px_18px_rgba(0,0,0,0.4)] border border-white/25 active:scale-95 transition-transform cursor-pointer"
                   >
                     {choice}
                   </button>
@@ -2618,7 +2632,7 @@ export function BiggsRoom3DModal({
           onLostPointerCapture={() => holdJog(false)}
           onContextMenu={(e) => e.preventDefault()}
           style={{ touchAction: 'none', WebkitTouchCallout: 'none' }}
-          className={`pointer-events-auto fixed right-2.5 sm:right-4 ${activeAudioDevice ? 'bottom-[calc(env(safe-area-inset-bottom,0px)+186px)]' : 'bottom-[calc(env(safe-area-inset-bottom,0px)+92px)]'} z-20 h-[64px] w-[64px] sm:h-[72px] sm:w-[72px] rounded-full border-2 flex flex-col items-center justify-center select-none cursor-pointer transition-all duration-150 ${
+          className={`pointer-events-auto fixed right-2.5 sm:right-4 ${activeAudioDevice ? 'bottom-[calc(env(safe-area-inset-bottom,0px)+124px)]' : 'bottom-[calc(env(safe-area-inset-bottom,0px)+76px)]'} z-20 h-[60px] w-[60px] sm:h-[68px] sm:w-[68px] rounded-full border-2 flex flex-col items-center justify-center select-none cursor-pointer transition-all duration-150 ${
             jogging
               ? 'bg-[#D8B15A] border-white text-[#0C3A3D] scale-95 opacity-100'
               : isDarkSky
@@ -2626,8 +2640,8 @@ export function BiggsRoom3DModal({
               : 'bg-white/30 border-white/75 text-[#0C3A3D] shadow-[0_4px_14px_rgba(0,0,0,0.16)] opacity-80'
           }`}
         >
-          <span className="text-[15px] leading-none" aria-hidden="true">🏃</span>
-          <span className="text-[11px] font-extrabold tracking-wide leading-tight">JOG</span>
+          <span className="text-[14px] leading-none" aria-hidden="true">🏃</span>
+          <span className="text-[10.5px] font-extrabold tracking-wide leading-tight">JOG</span>
         </button>
       )}
 
@@ -2635,20 +2649,20 @@ export function BiggsRoom3DModal({
       <div
         className={`pointer-events-none fixed ${
           activeAudioDevice && !isIpodWidgetExpanded ? 'bottom-3 md:bottom-5' : 'bottom-3 md:bottom-4'
-        } left-0 right-0 z-20 ${closet || showtime ? 'hidden' : 'flex'} flex-col items-center gap-1.5 pl-[112px] pr-2 sm:pl-[138px] sm:pr-4 pb-[env(safe-area-inset-bottom,0px)]`}
+        } left-0 right-0 z-20 ${closet || showtime ? 'hidden' : 'flex'} flex-col items-center gap-1.5 pl-[96px] pr-2 sm:pl-[132px] sm:pr-4 pb-[env(safe-area-inset-bottom,0px)]`}
       >
         {activeAudioDevice && onOpenIpodWidget && !isIpodWidgetExpanded && (
           <div
-            className={`pointer-events-auto flex items-center gap-1 sm:gap-1.5 border rounded-full pl-2.5 pr-1.5 py-1 shadow-[0_8px_24px_rgba(0,0,0,0.22)] max-w-[96vw] ${glassSurface}`}
+            className={`pointer-events-auto flex items-center gap-1 sm:gap-1.5 border rounded-full pl-2 pr-1 py-0.5 sm:pl-2.5 sm:pr-1.5 sm:py-1 shadow-[0_8px_24px_rgba(0,0,0,0.22)] max-w-full ${glassSurface}`}
           >
-            <Music2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+            <Music2 className="hidden sm:block w-3.5 h-3.5 text-emerald-400 shrink-0" />
             {activeAudioDevice !== 'ipod' && (
-            <div className="min-w-0 max-w-[104px] sm:max-w-[155px] leading-tight pr-0.5">
+            <div className="hidden sm:block min-w-0 max-w-[140px] leading-tight pr-0.5">
               <div className="text-[11px] font-bold truncate">
                 {audio?.trackTitle || (activeAudioDevice === 'radio' ? 'WCLUB 717 FM' : 'Classic iPod')}
               </div>
               <div className={`text-[9.5px] font-semibold truncate ${subText}`}>
-                {activeAudioDevice === 'radio' ? 'Tuning Radio' : 'Holding iPod'}
+                {activeAudioDevice === 'radio' ? 'Radio' : 'iPod'}
               </div>
             </div>
             )}
@@ -2665,7 +2679,7 @@ export function BiggsRoom3DModal({
                     );
                   }}
                   aria-label="Previous track"
-                  className={`w-11 h-11 rounded-full flex items-center justify-center cursor-pointer active:scale-95 transition-transform ${pillIdle}`}
+                  className={`w-9 h-9 sm:w-10 sm:h-10 rounded-full flex items-center justify-center cursor-pointer active:scale-95 transition-transform ${pillIdle}`}
                 >
                   <SkipBack className="w-3.5 h-3.5 fill-current" />
                 </button>
@@ -2678,7 +2692,7 @@ export function BiggsRoom3DModal({
                     controllerRef.current?.triggerAudioGesture?.('press');
                   }}
                   aria-label={audio.isPlaying ? 'Pause music' : 'Play music'}
-                  className="w-11 h-11 rounded-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 flex items-center justify-center cursor-pointer active:scale-95 transition-transform shrink-0"
+                  className="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 flex items-center justify-center cursor-pointer active:scale-95 transition-transform shrink-0"
                 >
                   {audio.isPlaying ? (
                     <Pause className="w-3.5 h-3.5 fill-current" />
@@ -2697,7 +2711,7 @@ export function BiggsRoom3DModal({
                     );
                   }}
                   aria-label="Next track"
-                  className={`w-11 h-11 rounded-full flex items-center justify-center cursor-pointer active:scale-95 transition-transform ${pillIdle}`}
+                  className={`w-9 h-9 sm:w-10 sm:h-10 rounded-full flex items-center justify-center cursor-pointer active:scale-95 transition-transform ${pillIdle}`}
                 >
                   <SkipForward className="w-3.5 h-3.5 fill-current" />
                 </button>
@@ -2710,9 +2724,10 @@ export function BiggsRoom3DModal({
                 onTriggerHaptic?.(8);
                 onOpenIpodWidget(activeAudioDevice);
               }}
-              className={`min-h-[44px] px-3.5 rounded-full text-[13px] font-bold cursor-pointer transition-colors whitespace-nowrap shrink-0 ${pillIdle}`}
+              className={`min-h-[36px] sm:min-h-[40px] px-2.5 sm:px-3 rounded-full text-[11.5px] sm:text-[12.5px] font-bold cursor-pointer transition-colors whitespace-nowrap shrink-0 ${pillIdle}`}
             >
-              Full player
+              <span className="sm:hidden">Player</span>
+              <span className="hidden sm:inline">Full player</span>
             </button>
             )}
             <button
@@ -2722,7 +2737,7 @@ export function BiggsRoom3DModal({
                 setActiveAudioDevice(null);
                 controllerRef.current?.setAudioInteraction?.(null);
               }}
-              className="min-h-[44px] px-4 rounded-full text-[13px] font-bold cursor-pointer whitespace-nowrap shrink-0 bg-[#0C3A3D] hover:bg-[#114a4e] text-white"
+              className="min-h-[36px] sm:min-h-[40px] px-3 sm:px-3.5 rounded-full text-[11.5px] sm:text-[12.5px] font-bold cursor-pointer whitespace-nowrap shrink-0 bg-[#0C3A3D] hover:bg-[#114a4e] text-white"
             >
               {activeAudioDevice === 'radio' ? 'Done' : 'Put it down'}
             </button>
@@ -3133,10 +3148,26 @@ export function BiggsRoom3DModal({
               />
             )}
             {snapshot.driving ? (
-              <div className={`flex items-center gap-2 rounded-full border px-3 py-2 text-[12px] font-semibold shadow-md ${glassSurface}`}>
-                <span>Chauffeur · {snapshot.driving.name}</span>
-                <button type="button" className="min-h-[44px] rounded-full px-3" onClick={() => setGpsOpen(true)}>Destination</button>
-                <button type="button" className="min-h-[44px] rounded-full px-3" onClick={() => controllerRef.current?.toggleDriverPov()}>
+              <div className={`pointer-events-auto flex items-center gap-1.5 sm:gap-2 rounded-full border px-2.5 sm:px-3 py-1 text-[11px] sm:text-[12px] font-semibold shadow-md max-w-full ${glassSurface}`}>
+                <span className="hidden sm:inline truncate max-w-[150px]">Chauffeur · {snapshot.driving.name}</span>
+                <button
+                  type="button"
+                  className="min-h-[40px] sm:min-h-[44px] rounded-full bg-[#0C3A3D] text-[#F4D482] border border-[#D8B15A]/60 px-3 font-extrabold whitespace-nowrap cursor-pointer active:scale-95 transition-transform"
+                  onClick={() => {
+                    onTriggerHaptic?.(8);
+                    setGpsOpen(true);
+                  }}
+                >
+                  Pick place
+                </button>
+                <button
+                  type="button"
+                  className={`min-h-[40px] sm:min-h-[44px] rounded-full px-2.5 sm:px-3 font-bold whitespace-nowrap cursor-pointer active:scale-95 transition-transform ${pillIdle}`}
+                  onClick={() => {
+                    onTriggerHaptic?.(6);
+                    controllerRef.current?.toggleDriverPov();
+                  }}
+                >
                   {snapshot.driving.driverPov ? 'Chase cam' : 'Passenger POV'}
                 </button>
               </div>

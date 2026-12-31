@@ -38,6 +38,8 @@ interface CityMiniMapProps {
    */
   onDropWaypoint?: (at: [number, number] | null) => void;
   onTriggerHaptic?: (ms: number) => void;
+  /** Non-null while Biggs is seated in a chauffeur car */
+  drivingCarName?: string | null;
 }
 
 const MIN_SPAN = 90;
@@ -69,6 +71,7 @@ export const CityMiniMap = React.memo(function CityMiniMap({
   onPickDestination,
   onDropWaypoint,
   onTriggerHaptic,
+  drivingCarName,
 }: CityMiniMapProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const bigCanvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -79,6 +82,10 @@ export const CityMiniMap = React.memo(function CityMiniMap({
   const [waypoint, setWaypoint] = useState<Spot | null>(null);
   const [walking, setWalking] = useState(false);
   const [placesOpen, setPlacesOpen] = useState(true);
+
+  useEffect(() => {
+    if (expanded && drivingCarName) setPlacesOpen(true);
+  }, [expanded, drivingCarName]);
 
   // Free-roam camera + pin, in refs so gestures and the draw loop never
   // wait on a React render
@@ -371,6 +378,7 @@ export const CityMiniMap = React.memo(function CityMiniMap({
     onTriggerHaptic?.(10);
     onDropWaypoint?.(at);
     queuePaint();
+    if (drivingCarName) onExpandedChange(false);
   };
 
   const onMapPointerCancel = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -431,7 +439,17 @@ export const CityMiniMap = React.memo(function CityMiniMap({
 
   return (
     <>
+      {instruction && !expanded && walking && !drivingCarName && (
+        <div className="pointer-events-none fixed left-1/2 -translate-x-1/2 top-[calc(env(safe-area-inset-top,0px)+116px)] z-20 max-w-[min(240px,80vw)] rounded-xl bg-[#0C3A3D]/94 border border-[#D8B15A]/45 px-3 py-1 text-center shadow-[0_8px_20px_rgba(0,0,0,0.35)]">
+          <div className="text-[11px] font-extrabold text-white leading-tight truncate">{instruction}</div>
+        </div>
+      )}
       <div className="pointer-events-auto fixed left-2.5 sm:left-3.5 bottom-[calc(env(safe-area-inset-bottom,0px)+12px)] z-20 flex flex-col items-start gap-1.5">
+        {instruction && !expanded && drivingCarName && (
+          <div className="w-max max-w-[180px] rounded-xl bg-[#0C3A3D]/94 border border-[#D8B15A]/45 px-2.5 py-1 text-left shadow-[0_8px_20px_rgba(0,0,0,0.35)]">
+            <div className="text-[11px] font-extrabold text-white leading-tight">{instruction}</div>
+          </div>
+        )}
         <div className="relative">
           <button
             type="button"
@@ -440,7 +458,7 @@ export const CityMiniMap = React.memo(function CityMiniMap({
               onTriggerHaptic?.(6);
               onExpandedChange(true);
             }}
-            className="block w-[96px] h-[96px] sm:w-[118px] sm:h-[118px] rounded-full overflow-hidden border-2 border-white/60 shadow-[0_10px_28px_rgba(0,0,0,0.4)] cursor-pointer active:scale-[0.98] transition-transform"
+            className="block w-[82px] h-[82px] sm:w-[112px] sm:h-[112px] rounded-full overflow-hidden border-2 border-white/60 shadow-[0_10px_28px_rgba(0,0,0,0.4)] cursor-pointer active:scale-[0.98] transition-transform"
           >
             <canvas
               ref={canvasRef}
@@ -456,21 +474,16 @@ export const CityMiniMap = React.memo(function CityMiniMap({
               onTriggerHaptic?.(6);
               setCollapsed(true);
             }}
-            className="absolute -right-[34px] top-0 min-h-[36px] min-w-[36px] rounded-full bg-[#0C3A3D]/92 border border-white/25 text-white text-sm font-bold shadow cursor-pointer active:scale-95"
+            className="absolute -right-1.5 -top-1.5 h-7 w-7 rounded-full bg-[#0C3A3D]/95 border border-white/30 text-white text-xs font-bold shadow flex items-center justify-center cursor-pointer active:scale-95"
           >
             ×
           </button>
         </div>
-        {instruction && !expanded && (
-          <div className="absolute left-full ml-2 bottom-1 w-max max-w-[150px] rounded-xl bg-[#0C3A3D]/94 border border-[#D8B15A]/45 px-2.5 py-1 text-left shadow-[0_8px_20px_rgba(0,0,0,0.35)]">
-            <div className="text-[11px] font-extrabold text-white leading-tight">{instruction}</div>
-          </div>
-        )}
       </div>
 
       {expanded && (
         <div
-          className="pointer-events-auto fixed inset-x-3 top-[calc(env(safe-area-inset-top,0px)+58px)] z-30 mx-auto max-w-md rounded-3xl bg-[#0C3A3D]/97 border border-[#D8B15A]/45 shadow-[0_18px_48px_rgba(0,0,0,0.5)] text-white overflow-hidden flex flex-col"
+          className="pointer-events-auto fixed inset-x-3 top-[calc(env(safe-area-inset-top,0px)+58px)] z-40 mx-auto max-w-md rounded-3xl bg-[#0C3A3D]/97 border border-[#D8B15A]/45 shadow-[0_18px_48px_rgba(0,0,0,0.5)] text-white overflow-hidden flex flex-col"
           style={{ maxHeight: 'calc(100dvh - env(safe-area-inset-top, 0px) - 70px)' }}
           onPointerDown={(e) => e.stopPropagation()}
           onPointerMove={(e) => e.stopPropagation()}
@@ -479,15 +492,19 @@ export const CityMiniMap = React.memo(function CityMiniMap({
           <div className="flex items-center justify-between gap-2 px-4 py-1.5 border-b border-[#D8B15A]/25">
             <div className="min-w-0">
               <div className="text-sm font-extrabold leading-tight">
-                Nashville — free roam
-                {walking && (
+                {drivingCarName ? 'Where to?' : 'Nashville — free roam'}
+                {drivingCarName ? (
+                  <span className="ml-2 rounded-full bg-[#D8B15A]/25 px-2 py-0.5 text-[10px] font-extrabold text-[#F4D482] align-middle">
+                    {drivingCarName === 'Maybach Two-Tone' ? 'MAYBACH' : drivingCarName === 'Turquoise Supercar' ? 'SUPERCAR' : drivingCarName.toUpperCase()}
+                  </span>
+                ) : walking ? (
                   <span className="ml-2 rounded-full bg-[#2DD4BF]/25 px-2 py-0.5 text-[10px] font-extrabold text-[#5EEAD4] align-middle">
                     WALKING
                   </span>
-                )}
+                ) : null}
               </div>
               <div className="text-[11px] font-bold text-[#F4D482] leading-tight">
-                Tap map for a pin · drag to look
+                {drivingCarName ? 'Pick a place below or tap the map — chauffeur drives' : 'Tap map for a pin · drag to look'}
               </div>
             </div>
             <button
@@ -503,7 +520,11 @@ export const CityMiniMap = React.memo(function CityMiniMap({
           <div
             ref={mapWrapRef}
             className="relative w-full shrink-0 touch-none select-none overflow-hidden bg-[#dfe8d8]"
-            style={{ height: 'min(52dvh, calc(100dvh - 240px))' }}
+            style={{
+              height: placesOpen
+                ? 'clamp(140px, 34dvh, calc(100dvh - 340px))'
+                : 'min(52dvh, calc(100dvh - 240px))',
+            }}
             onPointerDown={onMapPointerDown}
             onPointerMove={onMapPointerMove}
             onPointerUp={onMapPointerUp}
@@ -564,8 +585,8 @@ export const CityMiniMap = React.memo(function CityMiniMap({
             <span aria-hidden>{placesOpen ? '▴' : '▾'}</span>
           </button>
           {placesOpen && (
-            <div className="max-h-[24dvh] overflow-y-auto overscroll-contain px-2 pb-2 grid grid-cols-2 gap-1.5">
-              {NAV_DESTINATIONS.map((dest) => (
+            <div className="max-h-[36dvh] overflow-y-auto overscroll-contain px-2 pb-2 grid grid-cols-2 gap-1.5">
+              {NAV_DESTINATIONS.filter((dest) => !(dest.id === 'home' && (!hudRef.current || hudRef.current.y >= -10))).map((dest) => (
                 <div key={dest.id} className="flex gap-1">
                 <button
                   key={dest.id}

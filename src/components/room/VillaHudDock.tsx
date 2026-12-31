@@ -55,31 +55,40 @@ export const VillaHudDock = React.memo(function VillaHudDock({
                 aria-checked={active}
                 title={title}
                 onClick={() => onSelectView(id)}
-                className={`min-h-[38px] sm:min-h-[44px] min-w-[48px] sm:min-w-[56px] px-1.5 sm:px-2 rounded-full flex flex-col items-center justify-center gap-0.5 text-[10px] sm:text-[11px] leading-none font-bold whitespace-nowrap cursor-pointer transition-colors ${
+                className={`min-h-[38px] sm:min-h-[44px] min-w-[42px] sm:min-w-[56px] px-1.5 sm:px-2 rounded-full flex flex-col items-center justify-center gap-0.5 text-[9.5px] sm:text-[11px] leading-none font-bold whitespace-nowrap cursor-pointer transition-colors ${
                   active ? 'bg-emerald-600 text-white' : pillIdle
                 }`}
               >
                 <Icon className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-                {label}
+                {id === 'eyes' ? (
+                  <>
+                    <span className="sm:hidden">Eyes</span>
+                    <span className="hidden sm:inline">{label}</span>
+                  </>
+                ) : (
+                  label
+                )}
               </button>
             );
           })}
         </div>
-        <span className={`w-px h-5 sm:h-6 mx-0.5 shrink-0 ${isDarkSky ? 'bg-white/15' : 'bg-slate-900/12'}`} />
         {showLighting && (
-          <button
-            type="button"
-            aria-haspopup="dialog"
-            aria-expanded={lightingOpen}
-            title="Lights by room"
-            onClick={onToggleLighting}
-            className={`min-h-[44px] min-w-[52px] sm:min-w-[56px] px-1.5 sm:px-2 rounded-full flex flex-col items-center justify-center gap-0.5 text-[10px] sm:text-[11px] leading-none font-bold whitespace-nowrap cursor-pointer transition-colors ${
-              lightingOpen ? pillActive : pillIdle
-            }`}
-          >
-            <Lightbulb className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-            Lights
-          </button>
+          <>
+            <span className={`w-px h-5 sm:h-6 mx-0.5 shrink-0 ${isDarkSky ? 'bg-white/15' : 'bg-slate-900/12'}`} />
+            <button
+              type="button"
+              aria-haspopup="dialog"
+              aria-expanded={lightingOpen}
+              title="Lights by room"
+              onClick={onToggleLighting}
+              className={`min-h-[38px] sm:min-h-[44px] min-w-[44px] sm:min-w-[56px] px-1.5 sm:px-2 rounded-full flex flex-col items-center justify-center gap-0.5 text-[9.5px] sm:text-[11px] leading-none font-bold whitespace-nowrap cursor-pointer transition-colors ${
+                lightingOpen ? pillActive : pillIdle
+              }`}
+            >
+              <Lightbulb className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+              Lights
+            </button>
+          </>
         )}
       </div>
     </>

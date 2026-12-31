@@ -104,7 +104,7 @@ export const VillaJoystick = React.memo(function VillaJoystick({ isDarkSky, smal
       }}
       onContextMenu={(e) => e.preventDefault()}
       style={{ touchAction: 'none', WebkitTouchCallout: 'none' }}
-      className={`pointer-events-auto fixed left-2.5 sm:left-4 bottom-[calc(env(safe-area-inset-bottom,0px)+110px)] md:bottom-5 z-20 w-[84px] h-[84px] sm:w-[100px] sm:h-[100px] rounded-full border flex items-center justify-center select-none cursor-grab active:cursor-grabbing origin-bottom-left transition-all duration-200 opacity-75 active:opacity-100 ${
+      className={`pointer-events-auto fixed left-2.5 sm:left-4 bottom-[calc(env(safe-area-inset-bottom,0px)+102px)] sm:bottom-[calc(env(safe-area-inset-bottom,0px)+134px)] z-20 w-[80px] h-[80px] sm:w-[96px] sm:h-[96px] rounded-full border flex items-center justify-center select-none cursor-grab active:cursor-grabbing origin-bottom-left transition-all duration-200 opacity-80 active:opacity-100 ${
         small ? 'scale-[0.45]' : ''
       } ${
         isDarkSky ? 'bg-black/25 border-white/30' : 'bg-white/30 border-white/75 shadow-[0_4px_14px_rgba(0,0,0,0.16)]'

@@ -2896,6 +2896,18 @@ export default function App() {
       if (track && !track.audioPreviewUrl) {
         scResumeRef.current = { url: getSoundCloudTrackApiUrl(track), positionMs };
       }
+      const scGlobal = (window as any).SC;
+      const prevWidget = scWidgetRef.current;
+      if (prevWidget && scGlobal?.Widget?.Events) {
+        try {
+          prevWidget.unbind(scGlobal.Widget.Events.READY);
+          prevWidget.unbind(scGlobal.Widget.Events.PLAY);
+          prevWidget.unbind(scGlobal.Widget.Events.PLAY_PROGRESS);
+          prevWidget.unbind(scGlobal.Widget.Events.PAUSE);
+          prevWidget.unbind(scGlobal.Widget.Events.FINISH);
+          if (scGlobal.Widget.Events.ERROR) prevWidget.unbind(scGlobal.Widget.Events.ERROR);
+        } catch {}
+      }
       scWidgetReadyRef.current = false;
       scWidgetRef.current = null;
       scLoadedTrackUrlRef.current = '';

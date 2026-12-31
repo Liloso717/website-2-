@@ -78,12 +78,29 @@ if (typeof window !== 'undefined') {
       scheduleGlobalChunkReload();
     }
   });
-  window.addEventListener('error', (event) => {
-    if (isModuleLoadError(event.error ?? event.message)) {
-      event.preventDefault();
-      scheduleGlobalChunkReload();
-    }
-  });
+  window.addEventListener(
+    'error',
+    (event) => {
+      // Cross-origin 3P embeds (such as SoundCloud's widget api.js on non-SC postMessage payloads)
+      // emit opaque "Script error." events with empty filename and line 0. Suppress them cleanly.
+      if (
+        event.message === 'Script error.' &&
+        !event.filename &&
+        event.lineno === 0 &&
+        event.colno === 0 &&
+        event.error == null
+      ) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        return;
+      }
+      if (isModuleLoadError(event.error ?? event.message)) {
+        event.preventDefault();
+        scheduleGlobalChunkReload();
+      }
+    },
+    true
+  );
 }
 
 // Load the full application (including Firebase SDK & services) lazily AFTER the first screen shows,
