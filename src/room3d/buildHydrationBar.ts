@@ -5,6 +5,7 @@
 
 import * as THREE from 'three';
 import { Joiner, leaves, place, seeded, tint, type Tint } from '../squads/shapes';
+import { buildBarSnacks } from './buildBarSnacks';
 import { buildSmoothBottle } from './buildHandProps';
 import { BAR, ROOF } from './houseSize';
 import { HOUSE_MENU } from './houseMenu';
@@ -182,6 +183,7 @@ export function buildHydrationBar(): THREE.Group {
   finish(green, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.86, side: THREE.DoubleSide }), true);
   finish(glow, new THREE.MeshBasicMaterial({ vertexColors: true }), false);
   group.add(bottles);
+  group.add(buildBarSnacks());
 
   // ---------- the name, and the menu on the counter. One picture between them ----------
   const W = 1200;
