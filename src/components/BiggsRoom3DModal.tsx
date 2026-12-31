@@ -2432,7 +2432,7 @@ export function BiggsRoom3DModal({
         </>
       )}
 
-      {/* GAMEPLAY HUD — portrait/HP top-left, Nashville clock top-right, MP3 bottom-right */}
+      {/* GAMEPLAY HUD — portrait/HP/Lv top-left (only level display), Nashville clock top-right */}
       {!hudHidden && !isPanelOpen && !quickBooking && !bagDrawerOpen && !lookbookOpen && !careerTab && !closet && !showtime && (
         <GameplayHud
           level={careerProgress.level}
@@ -2443,29 +2443,7 @@ export function BiggsRoom3DModal({
           location={snapshot.statusText}
           skyLabel={snapshot.skyLabel}
           isDarkSky={isDarkSky}
-          showMp3={!snapshot.driving && !activeAudioDevice && Boolean(audio)}
-          trackTitle={station?.name || audio?.trackTitle || 'MP3 Player'}
-          trackSub={station ? 'Radio station · tap for iPod' : audio?.trackArtist || 'Tap for iPod'}
-          isPlaying={station ? stationPlaying : Boolean(audio?.isPlaying)}
-          onTogglePlay={() => {
-            onTriggerHaptic?.(8);
-            if (station) toggleStation('house');
-            else audio?.onTogglePlay();
-          }}
-          onNextTrack={() => {
-            onTriggerHaptic?.(6);
-            if (station) stepStation(1, 'house');
-            else audio?.onNextTrack();
-          }}
           onOpenPhone={onOpenSocialApp}
-          onOpenPlayer={() => {
-            onTriggerHaptic?.(8);
-            if (onOpenIpodWidget) onOpenIpodWidget('ipod');
-            else {
-              setActiveAudioDevice('ipod');
-              controllerRef.current?.setAudioInteraction?.('ipod');
-            }
-          }}
         />
       )}
 
@@ -2569,9 +2547,7 @@ export function BiggsRoom3DModal({
             bagCount={bagCount}
             bagDrawerOpen={bagDrawerOpen}
             hudHidden={hudHidden || activeAudioDevice === 'ipod'}
-            careerLevel={careerProgress.level}
             careerTierId={careerTier.id}
-            careerXpPct={careerXpPct}
             careerEnergy={careerLive.energy}
             careerMaxEnergy={careerMaxEnergy}
             careerEnergyRatio={careerEnergyRatio}
@@ -2665,7 +2641,7 @@ export function BiggsRoom3DModal({
           onLostPointerCapture={() => holdJog(false)}
           onContextMenu={(e) => e.preventDefault()}
           style={{ touchAction: 'none', WebkitTouchCallout: 'none' }}
-          className={`pointer-events-auto fixed right-2.5 sm:right-4 bottom-[calc(env(safe-area-inset-bottom,0px)+186px)] md:bottom-[calc(env(safe-area-inset-bottom,0px)+186px)] z-20 h-[64px] w-[64px] sm:h-[72px] sm:w-[72px] rounded-full border-2 flex flex-col items-center justify-center select-none cursor-pointer transition-all duration-150 ${
+          className={`pointer-events-auto fixed right-2.5 sm:right-4 ${activeAudioDevice ? 'bottom-[calc(env(safe-area-inset-bottom,0px)+186px)]' : 'bottom-[calc(env(safe-area-inset-bottom,0px)+92px)]'} z-20 h-[64px] w-[64px] sm:h-[72px] sm:w-[72px] rounded-full border-2 flex flex-col items-center justify-center select-none cursor-pointer transition-all duration-150 ${
             jogging
               ? 'bg-[#D8B15A] border-white text-[#0C3A3D] scale-95 opacity-100'
               : isDarkSky
@@ -3678,7 +3654,6 @@ export function BiggsRoom3DModal({
           vipPhone={{
             skyLabel: snapshot.skyLabel,
             isDarkSky,
-            level: careerProgress.level,
             tierId: careerTier.id,
             xpPct: careerXpPct,
             energy: careerLive.energy,

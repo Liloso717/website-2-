@@ -188,9 +188,13 @@ present('src/components/LiveCalendarModal.tsx', /WorldBookingMap/, 'Tour map sta
 
 // Gameplay HUD (Mike 2026-12-30, his video): portrait + HP/XP top-left,
 // Nashville clock top-right, round minimap bottom-left always (house +
-// city), MP3 PLAYER bottom-right, yard cat roaming outside.
+// city), yard cat roaming outside. Mike then removed the iPod/MP3
+// widget and duplicate level displays — portrait HUD Lv is the only one.
 {
-  present('src/components/room/GameplayHud.tsx', /MP3 PLAYER/, 'Gameplay MP3 card stays');
+  check(!/MP3 PLAYER|showMp3/.test(files.find((f) => f.path === 'src/components/room/GameplayHud.tsx')?.text ?? ''), 'iPod/MP3 widget stays removed from gameplay HUD');
+  present('src/components/room/GameplayHud.tsx', /Lv\{level\}/, 'Portrait HUD keeps the one level display');
+  check(!/Lv\{|Level \{/.test(files.find((f) => f.path === 'src/components/room/VillaTopHud.tsx')?.text ?? ''), 'Top bar duplicate level stays removed');
+  check(!/Lv\{|Level \{/.test(files.find((f) => f.path === 'src/components/room/BiggsVipPhone.tsx')?.text ?? ''), 'VIP phone duplicate level stays removed');
   present('src/components/room/GameplayHud.tsx', /HP \{hp\}\/100/, 'Gameplay HP bar stays');
   present('src/components/BiggsRoom3DModal.tsx', /<GameplayHud/, 'Gameplay HUD mounted');
   present('src/components/room/CityMiniMap.tsx', /rounded-full overflow-hidden/, 'Round minimap stays');
@@ -199,8 +203,8 @@ present('src/components/LiveCalendarModal.tsx', /WorldBookingMap/, 'Tour map sta
 }
 
 // Biggs VIP phone (Mike 2026-12-30): not only Club Social — Spotify,
-// YouTube, SoundCloud, all 314 songs, Nashville weather/time, level &
-// energy & wins on the home screen, sponsors advertise on the phone.
+// YouTube, SoundCloud, all 314 songs, Nashville weather/time, energy &
+// wins on the home screen (level only in portrait HUD), sponsors on phone.
 {
   present('src/components/room/BiggsVipPhone.tsx', /Biggs Songs/, 'VIP phone Biggs Songs app stays');
   present('src/components/room/BiggsVipPhone.tsx', /badge: '314'/, 'VIP phone 314 songs badge stays');

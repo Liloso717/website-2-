@@ -44,7 +44,6 @@ export interface VipPhoneData {
   /** "Nashville 5:42 PM · Rain · 58°" — real Nashville time + weather */
   skyLabel?: string;
   isDarkSky: boolean;
-  level: number;
   tierId: string;
   xpPct: number;
   energy: number;
@@ -70,7 +69,7 @@ const APP_TITLES: Record<Exclude<VipPhoneApp, 'home' | 'social'>, string> = {
   soundcloud: 'SoundCloud',
   songs: 'Biggs Songs',
   weather: 'Nashville Weather',
-  stats: 'Level & Wins',
+  stats: 'Energy & Wins',
   sponsors: 'Sponsors',
 };
 
@@ -97,7 +96,7 @@ function parseSky(skyLabel?: string): { condition: string; temp: string } {
 
 /**
  * Biggs's VIP phone screen: a red/gold home screen with Nashville
- * time/weather, level/energy/wins widgets and the sponsor slot, plus the
+ * time/weather, energy/wins widgets and the sponsor slot, plus the
  * apps — Club Social (rendered by the overlay), Spotify stations, YouTube,
  * SoundCloud, all 314 Biggs songs, weather, stats and sponsors. Everything
  * plays in-house on tap; nothing autoplays.
@@ -154,7 +153,7 @@ export const BiggsVipPhone: React.FC<{
     { id: 'soundcloud', label: 'SoundCloud', bg: 'from-[#FF7700] to-[#B34A00]', glyph: <Cloud className="h-6 w-6 text-white" /> },
     { id: 'songs', label: 'Biggs Songs', bg: 'from-[#D8B15A] to-[#8A6414]', glyph: <ListMusic className="h-6 w-6 text-white" />, badge: '314' },
     { id: 'weather', label: 'Weather', bg: 'from-[#2C7FB8] to-[#14486E]', glyph: <Sun className="h-6 w-6 text-white" /> },
-    { id: 'stats', label: 'Level & Wins', bg: 'from-[#7E22CE] to-[#3B0764]', glyph: <Trophy className="h-6 w-6 text-white" /> },
+    { id: 'stats', label: 'Energy & Wins', bg: 'from-[#7E22CE] to-[#3B0764]', glyph: <Trophy className="h-6 w-6 text-white" /> },
     { id: 'sponsors', label: 'Sponsors', bg: 'from-[#334155] to-[#0F172A]', glyph: <Megaphone className="h-6 w-6 text-[#F4D482]" /> },
   ];
 
@@ -176,16 +175,16 @@ export const BiggsVipPhone: React.FC<{
         </span>
       </button>
 
-      {/* Level / energy / wins widget */}
+      {/* Energy / wins widget — level lives only in the portrait gameplay HUD */}
       <button
         type="button"
         onClick={() => tap('stats')}
-        aria-label="Open level, energy and wins"
+        aria-label="Open energy and wins"
         className="mt-3 w-full rounded-2xl border border-[#D8B15A]/45 bg-black/45 px-3 py-2.5 text-left backdrop-blur-[2px] active:scale-[0.99] cursor-pointer"
       >
         <span className="flex items-center gap-2 text-[11px] font-black tracking-wide">
           <Crown className="h-4 w-4 text-[#F4D482]" />
-          MRBIGGS717O <span className="text-[#F4D482]">Lv{data.level}</span>
+          MRBIGGS717O
           <span className="ml-auto flex items-center gap-1 text-[#F4D482]">
             <Trophy className="h-3.5 w-3.5" /> {data.wins.toLocaleString()} wins
           </span>
@@ -562,12 +561,11 @@ const StatsApp: React.FC<{ data: VipPhoneData; hp: number }> = ({ data, hp }) =>
     <div className="rounded-2xl border border-[#D8B15A]/50 bg-gradient-to-br from-[#3D0A12] to-black/60 px-4 py-4 text-center">
       <Crown className="mx-auto h-8 w-8 text-[#F4D482]" />
       <p className="mt-1.5 text-sm font-black tracking-wide">MRBIGGS717O</p>
-      <p className="text-4xl font-black text-[#F4D482]">Level {data.level}</p>
       <p className="mt-0.5 text-[11px] font-bold uppercase tracking-[0.18em] text-white/70">{data.tierId}-List · {data.location}</p>
       <div className="mt-3 h-[8px] overflow-hidden rounded bg-black/70">
         <div className="h-full bg-gradient-to-r from-sky-600 to-cyan-400" style={{ width: `${Math.max(0, Math.min(100, data.xpPct))}%` }} />
       </div>
-      <p className="mt-1 text-[10px] font-bold text-white/65">XP to next level · {Math.round(data.xpPct)}%</p>
+      <p className="mt-1 text-[10px] font-bold text-white/65">XP progress · {Math.round(data.xpPct)}%</p>
     </div>
     <div className="mt-3 grid grid-cols-2 gap-2.5">
       <div className="rounded-2xl bg-white/10 px-3.5 py-3.5">
