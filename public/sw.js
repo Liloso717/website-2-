@@ -1,9 +1,9 @@
-const SHELL_CACHE = 'wclubbiggs-shell-v8';
-const ASSET_CACHE = 'wclubbiggs-assets-v8';
+const SHELL_CACHE = 'wclubbiggs-shell-v9';
+const ASSET_CACHE = 'wclubbiggs-assets-v9';
 // Keep the phone's storage small: at most this many cached files, newest kept,
 // and nothing bigger than MAX_CACHED_BYTES. Bumping the version above also
 // deletes the old, unlimited caches on the next visit.
-const MAX_CACHED_FILES = 70;
+const MAX_CACHED_FILES = 110;
 const MAX_CACHED_BYTES = 900 * 1024;
 
 async function trimCache(cache) {
@@ -15,7 +15,7 @@ async function trimCache(cache) {
 }
 const SHELL_URLS = ['/manifest.webmanifest', '/favicon.ico', '/apple-touch-icon.png'];
 const IMMUTABLE_BUNDLE_RE = /^\/assets\/.+-[A-Za-z0-9_-]{6,}\.(?:js|css)$/i;
-const STATIC_MEDIA_RE = /\.(?:webp|png|jpe?g|svg|ico|woff2?)$/i;
+const STATIC_MEDIA_RE = /\.(?:webp|png|jpe?g|svg|ico|woff2?|glb)$/i;
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
@@ -67,7 +67,8 @@ self.addEventListener('fetch', (event) => {
         const response = await fetch(request);
         const ct = (response.headers.get('content-type') || '').toLowerCase();
         const size = Number(response.headers.get('content-length') || 0);
-        if (response && response.ok && !ct.includes('text/html') && size <= MAX_CACHED_BYTES) {
+        const cap = url.pathname.endsWith('.glb') ? 2 * 1024 * 1024 : MAX_CACHED_BYTES;
+        if (response && response.ok && !ct.includes('text/html') && size <= cap) {
           cache
             .put(request, response.clone())
             .then(() => trimCache(cache))

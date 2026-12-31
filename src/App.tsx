@@ -3306,8 +3306,11 @@ export default function App() {
               Math.max(0, (e.relativePosition || e.currentPosition / resolvedDur) * 100)
             );
             const isMusicModalOpen = activeModalRef.current === 'music';
+            // In the 3D house every progress tick re-renders App + the whole
+            // house modal: 4s buckets there (iPod bar still moves), 1s elsewhere.
+            const bucketMs = activeModalRef.current === 'room' ? 4000 : 1000;
             const secChanged =
-              Math.floor(e.currentPosition / 1000) !== Math.floor(prev.currentMs / 1000);
+              Math.floor(e.currentPosition / bucketMs) !== Math.floor(prev.currentMs / bucketMs);
             if (!secChanged && (!isMusicModalOpen || Math.abs(pct - prev.percent) < 0.8)) {
               return prev;
             }
@@ -4751,7 +4754,8 @@ export default function App() {
                 : 30000;
             const pct = durMs > 0 ? Math.min(100, Math.max(0, (curMs / durMs) * 100)) : 0;
             setPlaybackProgress((prev) => {
-              const secChanged = Math.floor(curMs / 1000) !== Math.floor(prev.currentMs / 1000);
+              const bucketMs = activeModalRef.current === 'room' ? 4000 : 1000;
+              const secChanged = Math.floor(curMs / bucketMs) !== Math.floor(prev.currentMs / bucketMs);
               const pctThreshold = activeModalRef.current === 'music' ? 0.35 : 1.0;
               if (!secChanged && Math.abs(pct - prev.percent) < pctThreshold) return prev;
               return { currentMs: curMs, durationMs: durMs, percent: pct };

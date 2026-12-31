@@ -113,7 +113,7 @@ export const CityMiniMap = React.memo(function CityMiniMap({
     let last = 0;
     let lastDrawKey = '';
     const isMobile = isMobileOrLowMemDevice();
-    const minInterval = expanded ? (isMobile ? 75 : 50) : isMobile ? 160 : 120;
+    const minInterval = expanded ? (isMobile ? 120 : 50) : isMobile ? 250 : 120;
 
     const paint = (now: number, force = false) => {
       if (document.hidden) return;
