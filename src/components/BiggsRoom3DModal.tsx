@@ -711,19 +711,18 @@ export function BiggsRoom3DModal({
   const socialOpen = socialDevice !== null;
   const onSocialOpenChangeRef = useRef(onSocialOpenChange);
   onSocialOpenChangeRef.current = onSocialOpenChange;
-  const onOpenSocialApp = renderSocialApp
-    ? () => {
-        onTriggerHaptic?.(8);
-        setBagDrawerOpen(false);
-        setCareerTab(null);
-        setLookbookOpen(false);
-        setActiveAudioDevice(null);
-        setSocialBooting(true);
-        setSocialDevice('phone');
-        onSocialOpenChangeRef.current?.(true);
-        controllerRef.current?.takeOutPhone();
-      }
-    : undefined;
+  const openSocialApp = useCallback(() => {
+    onTriggerHaptic?.(8);
+    setBagDrawerOpen(false);
+    setCareerTab(null);
+    setLookbookOpen(false);
+    setActiveAudioDevice(null);
+    setSocialBooting(true);
+    setSocialDevice('phone');
+    onSocialOpenChangeRef.current?.(true);
+    controllerRef.current?.takeOutPhone();
+  }, [onTriggerHaptic]);
+  const onOpenSocialApp = renderSocialApp ? openSocialApp : undefined;
   const onOpenStudioPc = renderSocialApp
     ? () => {
         onTriggerHaptic?.(8);
@@ -964,7 +963,10 @@ export function BiggsRoom3DModal({
     const tick = () => {
       if (!document.hidden) setCareerNow(Date.now());
     };
-    const timer = window.setInterval(tick, 1000);
+    // Energy regen is one bolt per 5 minutes: a 1s tick re-rendered the
+    // whole 3,900-line modal every second for a tooltip countdown.
+    // 30s while playing, 1s only while the Career sheet is open.
+    const timer = window.setInterval(tick, careerTab ? 1000 : 30000);
     const onVisibility = () => {
       if (!document.hidden) setCareerNow(Date.now());
     };
@@ -973,7 +975,7 @@ export function BiggsRoom3DModal({
       window.clearInterval(timer);
       document.removeEventListener('visibilitychange', onVisibility);
     };
-  }, [needsCareerTick]);
+  }, [needsCareerTick, careerTab]);
 
   // Sync career energy ratio into Biggs's 3D hovering emerald crystal (Plumbob)
   useEffect(() => {
@@ -1702,7 +1704,9 @@ export function BiggsRoom3DModal({
     const startRaf = window.requestAnimationFrame(() => {
       startTimer = window.setTimeout(() => {
         innerCleanup = initScene();
-        setSceneReady(true);
+        // Let the first frames (shader compile + texture upload) happen
+        // under the loading overlay, not as a hitch on first input.
+        requestAnimationFrame(() => requestAnimationFrame(() => setSceneReady(true)));
       }, weakGpu ? 120 : 30);
     });
     return () => {
@@ -1774,6 +1778,8 @@ export function BiggsRoom3DModal({
   const joystickShown =
     !hudHidden && !isPanelOpen && !quickBooking && !snapshot.holdingBookingFolder && !biggsMenu && !bagDrawerOpen && !lookbookOpen && !careerTab && !activeAudioDevice && !snapshot.driving && !snapshot.passengerRide;
   const moveBiggs = useCallback((x: number, y: number) => controllerRef.current?.setJoystick(x, y), []);
+  const pickNavDestination = useCallback((id: string | null) => controllerRef.current?.setNavDestination(id), []);
+  const dropNavWaypoint = useCallback((at: [number, number] | null) => controllerRef.current?.setNavWaypoint(at), []);
   // Hold JOG with the other thumb and he jogs instead of walking
   const [jogging, setJogging] = useState(false);
   const holdJog = useCallback((on: boolean) => {
@@ -1792,7 +1798,7 @@ export function BiggsRoom3DModal({
     Boolean(selectedProduct && selectedSpec) &&
     Boolean(snapshot.holdingItemId);
 
-  const handleOpenShowroomShop = (tab: 'browse' | 'bag' = 'browse') => {
+  const handleOpenShowroomShop = useCallback((tab: 'browse' | 'bag' = 'browse') => {
     onTriggerHaptic?.(8);
     setActivityMode('showroom');
     setCameraPreset('showroom');
@@ -1810,15 +1816,36 @@ export function BiggsRoom3DModal({
     } else {
       controllerRef.current?.enterShowroomShop(0);
     }
-  };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [onTriggerHaptic, shopProducts, selectedProduct]);
 
-  const handleToggleCutaway = () => {
+  const openBagFromTopHud = useCallback(() => handleOpenShowroomShop('bag'), [handleOpenShowroomShop]);
+  const openCareerTab = useCallback(
+    (tab: CareerTab) => {
+      onTriggerHaptic?.(8);
+      setBagDrawerOpen(false);
+      setLookbookOpen(false);
+      setCareerNotice(null);
+      setCareerTab(tab);
+    },
+    [onTriggerHaptic]
+  );
+  const toggleHudHidden = useCallback(() => {
+    onTriggerHaptic?.(6);
+    setHudHidden((prev) => !prev);
+  }, [onTriggerHaptic]);
+  const closeFromTopHud = useCallback(() => {
+    onTriggerHaptic?.(8);
+    onClose();
+  }, [onTriggerHaptic, onClose]);
+  const handleToggleCutaway = useCallback(() => {
     onTriggerHaptic?.(8);
     const next = !cutaway;
     setCutaway(next);
     controllerRef.current?.setCutaway(next);
     pushToast(next ? 'Walls & roof hidden · Open house view' : 'Walls & roof restored');
-  };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cutaway, onTriggerHaptic]);
 
   const showCamera = (preset: CameraPreset) => {
     // The billboard stands on the roof, so bring the roof back to see it
@@ -2389,8 +2416,8 @@ export function BiggsRoom3DModal({
               hudRef={driveHudRef}
               expanded={gpsOpen}
               onExpandedChange={setGpsOpen}
-              onPickDestination={(id) => controllerRef.current?.setNavDestination(id)}
-              onDropWaypoint={(at) => controllerRef.current?.setNavWaypoint(at)}
+              onPickDestination={pickNavDestination}
+              onDropWaypoint={dropNavWaypoint}
               onTriggerHaptic={onTriggerHaptic}
             />
           </Suspense>
@@ -2504,14 +2531,6 @@ export function BiggsRoom3DModal({
           availableWs >= 10000
             ? `${(availableWs / 1000).toFixed(1).replace(/\.0$/, '')}K`
             : availableWs.toLocaleString();
-        const openCareer = (tab: CareerTab) => {
-          onTriggerHaptic?.(8);
-          setBagDrawerOpen(false);
-          setLookbookOpen(false);
-          setCareerNotice(null);
-          setCareerTab(tab);
-        };
-
         if (quickBooking || closet || showtime || cityAt !== null) return null; // these have their own way out, and this would sit on his head
         return (
           <VillaTopHud
@@ -2537,17 +2556,11 @@ export function BiggsRoom3DModal({
                 ? `Energy ${careerLive.energy}/${careerMaxEnergy}`
                 : `Energy ${careerLive.energy}/${careerMaxEnergy} · +1 in ${formatCountdown(boltMs)}`
             }
-            onOpenCareer={openCareer}
+            onOpenCareer={openCareerTab}
             onToggleCutaway={handleToggleCutaway}
-            onOpenBag={() => handleOpenShowroomShop('bag')}
-            onToggleHudHidden={() => {
-              onTriggerHaptic?.(6);
-              setHudHidden((prev) => !prev);
-            }}
-            onClose={() => {
-              onTriggerHaptic?.(8);
-              onClose();
-            }}
+            onOpenBag={openBagFromTopHud}
+            onToggleHudHidden={toggleHudHidden}
+            onClose={closeFromTopHud}
           />
         );
       })()}

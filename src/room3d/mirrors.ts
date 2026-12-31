@@ -129,7 +129,7 @@ export function createMirrors(specs: MirrorSpec[], { renderer, scene, isMobile, 
       middle: new THREE.Vector3((x0 + x1) / 2, (y0 + y1) / 2, z),
       corners: [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(([x, y]) => new THREE.Vector3(x, y, z).applyMatrix4(mesh.matrixWorld)),
       target: null as THREE.WebGLRenderTarget | null,
-      age: 9,
+      age: -1.5, // first reflection waits ~1.5s: boot frames compile shaders instead
       unseen: 0,
     };
   });

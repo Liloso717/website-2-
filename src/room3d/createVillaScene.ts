@@ -5079,8 +5079,11 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       passengerRide: passengerRide ? { kind: passengerRide.kind, destName: passengerRide.destName } : null,
       awayFromHouse: driving !== null || cityWalk || elevator.phase !== 'idle',
     };
-    const key = `${snap.resolvedPose}|${snap.floor}|${snap.isMoving}|${snap.resolvedTimeSlot}|${snap.skyLabel}|${snap.statusText}|${snap.baggedCount}|${snap.view}|${snap.holdingItemId}|${snap.holdingItemFlipped}|${snap.holdingBookingFolder}|${snap.readingWall}|${snap.studioSet}|${snap.roamingRoof}|${snap.canSit}|${snap.sitLabel}|${snap.sittingDown}|${snap.inYard}|${snap.place}|${snap.usingPhone}|${snap.writingBooking}|${snap.tryingOnItemId}|${snap.focusedPropLabel ?? ''}|${snap.isDancing}|${snap.driving ? `${snap.driving.name}:${snap.driving.driverPov ? 1 : 0}` : ''}|${snap.cityWalk ? 1 : 0}|${snap.passengerRide ? snap.passengerRide.kind : ''}|${snap.awayFromHouse ? 1 : 0}`;
-    if (force || key !== lastNotifiedKey) {
+    const key = `${snap.resolvedPose}|${snap.floor}|${snap.isMoving}|${snap.resolvedTimeSlot}|${snap.skyLabel}|${snap.statusText}|${snap.shoppingSpotLabel ?? ''}|${snap.baggedCount}|${snap.povMode ?? ''}|${snap.view}|${snap.holdingItemId}|${snap.holdingItemFlipped}|${snap.holdingBookingFolder}|${snap.readingWall}|${snap.studioSet}|${snap.roamingRoof}|${snap.canSit}|${snap.sitLabel}|${snap.sittingDown}|${snap.inYard}|${snap.place}|${snap.usingPhone}|${snap.writingBooking}|${snap.tryingOnItemId}|${snap.focusedPropLabel ?? ''}|${snap.isDancing}|${snap.driving ? `${snap.driving.name}:${snap.driving.driverPov ? 1 : 0}` : ''}|${snap.cityWalk ? 1 : 0}|${snap.passengerRide ? `${snap.passengerRide.kind}:${snap.passengerRide.destName}` : ''}|${snap.awayFromHouse ? 1 : 0}`;
+    // force means "check now", not "re-render the whole modal regardless":
+    // 115 forced call sites were bypassing the key gate during play.
+    void force;
+    if (key !== lastNotifiedKey) {
       lastNotifiedKey = key;
       options.onStateChange?.(snap);
     }
@@ -10836,10 +10839,10 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     const every = moving
       ? isMobile
         ? quality >= 2
-          ? 0.32
+          ? 0.4
           : quality >= 1
-          ? 0.24
-          : 0.16
+          ? 0.32
+          : 0.24
         : 0.033
       : isMobile
       ? 0.35
@@ -11378,7 +11381,8 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     villa.iceStatue.update(dt, elapsed);
     // The pet bird lives outside: it only follows Biggs while he's out on
     // the property (yard, patio, driveway, roof), never indoors or in town.
-    villa.petBird.update(
+    // Bird lives at the property: no update cost while Biggs is in Nashville
+    if (biggs.root.position.y > -10) villa.petBird.update(
       dt,
       elapsed,
       biggs.root.position,
@@ -11855,7 +11859,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       bagShownUntil = 0;
       syncBiggsShoppingBag();
     }
-    if (snapshotPollAge >= 0.15) {
+    if (snapshotPollAge >= 0.3) {
       snapshotPollAge = 0;
       emitStateSnapshot();
     }
