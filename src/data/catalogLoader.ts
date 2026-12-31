@@ -4,7 +4,6 @@
  */
 
 import type { SoundCloudTrackItem } from './soundcloudPlaylist';
-import { DEFAULT_FEATURED_TRACK } from './featuredTrackStub';
 
 let cachedMergedPromise: Promise<{
   tracks: SoundCloudTrackItem[];
@@ -23,10 +22,7 @@ export function loadFullCatalogTracks(): Promise<{
 
   cachedMergedPromise = Promise.all([
     import('./soundcloudPlaylist'),
-    import('./appleMusicFullCatalog').catch(() => ({
-      FULL_APPLE_MUSIC_CATALOG: [] as SoundCloudTrackItem[],
-      APPLE_MUSIC_ALBUMS: [] as string[],
-    })),
+    import('./appleMusicFullCatalog'),
   ])
     .then(([{ SOUNDCLOUD_ALL_109_TRACKS }, { FULL_APPLE_MUSIC_CATALOG, APPLE_MUSIC_ALBUMS }]) => {
       const soundcloudCore = SOUNDCLOUD_ALL_109_TRACKS.filter(
@@ -66,12 +62,12 @@ export function loadFullCatalogTracks(): Promise<{
         appleAlbums: APPLE_MUSIC_ALBUMS,
       };
     })
-    .catch(() => {
+    .catch((error) => {
+      // Reject (don't latch a 1-track stub forever): App resets its loaded
+      // flag on catch, so close/reopen retries the chunk after a stale
+      // publish instead of showing "Loading songs" permanently.
       cachedMergedPromise = null;
-      return {
-        tracks: [DEFAULT_FEATURED_TRACK],
-        appleAlbums: [],
-      };
+      throw error;
     });
 
   return cachedMergedPromise;

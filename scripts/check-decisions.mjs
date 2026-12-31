@@ -302,6 +302,19 @@ present('src/components/LiveCalendarModal.tsx', /WorldBookingMap/, 'Tour map sta
   present('src/room3d/nashvilleSky.ts', /nashvilleFormatter/, 'Nashville formatter stays hoisted');
 }
 
+// Site not loading (Mike 2026-12-31): data-booted only once the real App
+// mounts, watchdog banner (not root replacement) if it never does, stale
+// HTML-for-JS chunk errors route to recovery, house open clears the
+// WebGL-blocked latch, context-loss callback never touches TDZ ctrl.
+present('src/main.tsx', /function MountedApp/, 'Booted marker waits for real App mount');
+present('index.html', /boot-watchdog/, 'Boot watchdog banner stays');
+present('src/utils/lazyWithRetry.ts', /failed to load module script/, 'Stale chunk MIME errors recover');
+present('src/components/BiggsRoom3DModal.tsx', /explicit retry: a WebGL-blocked latch/, 'House open clears WebGL latch');
+absent(/controllerRef\.current === ctrl\) setWebglUnavailable/, 'Context-loss callback stays TDZ-safe');
+absent(/new THREE\.Clock\(/, 'Deprecated THREE.Clock stays out (console warning)');
+absent(/PCFSoftShadowMap/, 'PCFSoftShadowMap removed in three r187 stays out (console warning)');
+present('src/room3d/createVillaScene.ts', /sceneBuildReady = true/, 'scene build ready guard');
+
 // VIP rename stays
 present('src/App.tsx', /WClub VIP/, 'WClub VIP rename stays');
 

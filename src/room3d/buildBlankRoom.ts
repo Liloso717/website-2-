@@ -36,6 +36,12 @@ interface CrackerBranding {
 }
 let branding: CrackerBranding | null = null;
 
+/** Scene dispose kills the shared materials/canvases; drop the cache so
+ *  reopening the house repaints instead of showing blank cracker boxes. */
+export function clearCrackerBrandingCache() {
+  branding = null;
+}
+
 /** Paint now, repaint once the site typefaces land (like the ice statue) */
 function painted(surface: ReturnType<typeof drawnSurface>, draw: (ctx: CanvasRenderingContext2D, W: number, H: number) => void) {
   const paint = () => surface.paint(draw);

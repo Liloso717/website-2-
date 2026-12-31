@@ -1,5 +1,5 @@
-const SHELL_CACHE = 'wclubbiggs-shell-v9';
-const ASSET_CACHE = 'wclubbiggs-assets-v9';
+const SHELL_CACHE = 'wclubbiggs-shell-v10';
+const ASSET_CACHE = 'wclubbiggs-assets-v10';
 // Keep the phone's storage small: at most this many cached files, newest kept,
 // and nothing bigger than MAX_CACHED_BYTES. Bumping the version above also
 // deletes the old, unlimited caches on the next visit.
@@ -54,7 +54,22 @@ self.addEventListener('fetch', (event) => {
   }
 
   if (request.mode === 'navigate') {
-    event.respondWith(fetch(request));
+    // Network-first so a fresh publish wins, but cache the shell and fall
+    // back to it instead of a browser error page when the network hiccups.
+    event.respondWith(
+      fetch(request)
+        .then((response) => {
+          if (response && response.ok) {
+            const copy = response.clone();
+            event.waitUntil(caches.open(SHELL_CACHE).then((cache) => cache.put('/', copy)).catch(() => {}));
+          }
+          return response;
+        })
+        .catch(async () => {
+          const cache = await caches.open(SHELL_CACHE);
+          return (await cache.match('/')) || Response.error();
+        })
+    );
     return;
   }
 
@@ -64,7 +79,8 @@ self.addEventListener('fetch', (event) => {
       caches.open(ASSET_CACHE).then(async (cache) => {
         const cached = await cache.match(request);
         if (cached) return cached;
-        const response = await fetch(request);
+        let response;
+        try { response = await fetch(request); } catch { return Response.error(); }
         const ct = (response.headers.get('content-type') || '').toLowerCase();
         const size = Number(response.headers.get('content-length') || 0);
         const cap = url.pathname.endsWith('.glb') ? 2 * 1024 * 1024 : MAX_CACHED_BYTES;

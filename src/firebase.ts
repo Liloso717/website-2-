@@ -79,7 +79,6 @@ export function ensureGuestAuth(): Promise<string | null> {
         const cred = await signInAnonymously(auth);
         return cred.user.uid;
       } catch (error) {
-        console.warn('Guest sign-in unavailable:', error);
         return null;
       } finally {
         guestAuthPromise = null;
@@ -210,7 +209,6 @@ export function handleFirestoreError(error: unknown, operationType: OperationTyp
     operationType,
     path
   };
-  console.error('Firestore Error: ', JSON.stringify(errInfo));
   throw new Error(JSON.stringify(errInfo));
 }
 
@@ -222,7 +220,6 @@ export async function testConnection() {
     await getDocFromServer(doc(db, 'test', 'connection'));
   } catch (error) {
     if (error instanceof Error && error.message.includes('the client is offline')) {
-      console.warn('Firestore operating in offline cache mode until connection resumes.');
     }
   }
 }

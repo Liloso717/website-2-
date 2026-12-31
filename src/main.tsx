@@ -198,12 +198,21 @@ function DeferredAppRoot() {
 
   return (
     <Suspense fallback={<FirstScreenHeroShell />}>
-      <LazyApp />
+      <MountedApp />
     </Suspense>
   );
 }
 
-document.getElementById('root')?.setAttribute('data-booted', '1');
+// data-booted is set by MountedApp once the real App chunk has loaded and
+// mounted — setting it here disarmed the index.html watchdog while a failed
+// App chunk left only the hero shell on screen ("site not loading").
+function MountedApp() {
+  useEffect(() => {
+    document.getElementById('root')?.setAttribute('data-booted', '1');
+    document.getElementById('boot-watchdog')?.remove();
+  }, []);
+  return <LazyApp />;
+}
 createRoot(document.getElementById('root')!).render(
   <AppErrorBoundary>
     <DissolveProvider>

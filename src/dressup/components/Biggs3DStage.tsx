@@ -88,7 +88,7 @@ export const Biggs3DStage: React.FC<Biggs3DStageProps> = ({
     renderer.toneMappingExposure = 1.12;
     // Shadows on desktop hardware GPUs; keep mobile/software GPUs lean to avoid OOM
     renderer.shadowMap.enabled = !isMobile && !isSoftware;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
     renderer.setPixelRatio(
       isSoftware ? 1 : Math.min(window.devicePixelRatio || 1, isMobile ? 1.5 : 2)
     );

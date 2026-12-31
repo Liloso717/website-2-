@@ -717,6 +717,9 @@ export function BiggsRoom3DModal({
     setLookbookOpen(false);
     setActiveAudioDevice(null);
     setSocialBooting(true);
+    // Boot overlay must never stick if onPhoneReady can't fire (mid-stairs,
+    // mid-act, controller not ready): show the phone after 4s regardless.
+    window.setTimeout(() => setSocialBooting(false), 4000);
     setSocialDevice('phone');
     onSocialOpenChangeRef.current?.(true);
     controllerRef.current?.takeOutPhone();
@@ -1294,6 +1297,9 @@ export function BiggsRoom3DModal({
     let cancelled = false;
     const initScene = async (): Promise<(() => void) | undefined> => {
     setWebglUnavailable(false);
+    // Opening the house is an explicit retry: a WebGL-blocked latch from an
+    // earlier context loss must not keep the modal dead until page reload.
+    setWebGLContextBlocked(false);
     let ctrl: VillaSceneController;
     try {
       ctrl = await createVillaScene({
@@ -1618,7 +1624,9 @@ export function BiggsRoom3DModal({
       },
       onContextLostChange: (lost: boolean) => {
         if (lost) contextLossCountRef.current += 1;
-        if (controllerRef.current === ctrl) setWebglUnavailable(lost);
+        // ctrl is still in TDZ while createVillaScene is building; never
+        // reference it from a callback that can fire during the build.
+        if (!cancelled) setWebglUnavailable(lost);
       },
       onShopTvScreenUpdate: (projection: ShopTvScreenProjection) => {
         lastShopTvProjRef.current = projection;
@@ -3655,7 +3663,7 @@ export function BiggsRoom3DModal({
             fans: careerLive.fans,
             jobsDone: careerLive.jobsDone,
             location: snapshot.statusText,
-            driving: Boolean(snapshot.driving),
+            driving: Boolean(snapshot.driving || snapshot.passengerRide),
             audio,
             wallVideos,
             sponsorAd: villaAds.find((a) => a.spaceId === 'vip-phone') ?? null,

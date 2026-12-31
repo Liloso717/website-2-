@@ -62,7 +62,7 @@ import type { ShopTvVisualState } from '../services/cable99';
 import type { WallVideo } from '../services/villaMedia';
 import type { ShopCourse } from '../services/shopifyShop';
 import { BACK_DOOR, FIELD_EDGE_Z, OUTSIDE_Z, PATIO_SPOT, SQUAD_BATTLE, YARD_SPOT } from './buildBackyard';
-import { BLANK_ROOM } from './buildBlankRoom';
+import { BLANK_ROOM, clearCrackerBrandingCache } from './buildBlankRoom';
 import { DAYBED, PATIO, PATIO_TV, RIVER_STEPS, RUNWAY, STAGE, patioHeight } from './buildPatio';
 import { driftSpot, RIVER } from './buildRiver';
 import type { HandItem } from './buildHandProps';
@@ -1366,6 +1366,10 @@ function saveQuality(level: number) {
 export async function createVillaScene(options: VillaSceneOptions): Promise<VillaSceneController> {
   const { container } = options;
   let disposed = false;
+  // False until the whole build finishes: async callbacks (weather,
+  // visibility, context restore) must not touch state declared later
+  // in this 12k-line build (TDZ ReferenceErrors during load).
+  let sceneBuildReady = false;
   // Chunked build: yield to the main thread between heavy blocks so the
   // loading spinner keeps spinning instead of freezing for the whole build.
   let lastBuildYield = performance.now();
@@ -1435,7 +1439,7 @@ export async function createVillaScene(options: VillaSceneOptions): Promise<Vill
   renderer.setSize(viewW, viewH);
   renderer.shadowMap.enabled = !isSoftwareGpu;
   // Soft shadows sample the shadow map many times per pixel; phones get plain PCF
-  renderer.shadowMap.type = isMobile || isWeakGpu ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
   // Redrawn only when something that casts one has moved (see updateShadows)
   renderer.shadowMap.autoUpdate = false;
   renderer.shadowMap.needsUpdate = !isSoftwareGpu;
@@ -5097,6 +5101,7 @@ export async function createVillaScene(options: VillaSceneOptions): Promise<Vill
   const centerNdc = new THREE.Vector2(0, 0);
 
   function emitStateSnapshot(force = false) {
+    if (!sceneBuildReady) return;
     const resolvedTimeSlot = liveSkySlot();
     const isDancing = biggs.getCurrentClip() === 'dance' && runtimeSync.isPlayingMusic;
     const snap: RoomSceneStateSnapshot = {
@@ -6986,7 +6991,7 @@ export async function createVillaScene(options: VillaSceneOptions): Promise<Vill
   renderer.domElement.addEventListener('webglcontextrestored', onContextRestored, false);
 
   const onVisibilityChange = () => {
-    if (disposed) return;
+    if (disposed || !sceneBuildReady) { docHidden = document.hidden; return; }
     docHidden = document.hidden;
     if (docHidden) {
       resetPointerState();
@@ -7005,7 +7010,7 @@ export async function createVillaScene(options: VillaSceneOptions): Promise<Vill
     }
   };
   const onPageHide = () => {
-    if (disposed) return;
+    if (disposed || !sceneBuildReady) { docHidden = true; return; }
     docHidden = true;
     villa.videoReel.setPlaying(false);
     villa.cornerTv.setPaused(true);
@@ -7543,10 +7548,26 @@ export async function createVillaScene(options: VillaSceneOptions): Promise<Vill
   // =========================================================
   // MAIN ANIMATION LOOP
   // =========================================================
-  const clock = new THREE.Clock();
+  // THREE.Clock is deprecated in r187 and logs a console warning on every
+  // house open; this is the same two calls with no warning.
+  const clock = (() => {
+    let start = performance.now();
+    let last = start;
+    return {
+      getDelta: () => {
+        const now = performance.now();
+        const dt = (now - last) / 1000;
+        last = now;
+        return dt;
+      },
+      getElapsedTime: () => (performance.now() - start) / 1000,
+    };
+  })();
   let rafId = 0;
+  let loopRunning = false;
   let swTimerId = 0;
   const stopLoop = () => {
+    loopRunning = false;
     if (rafId) {
       cancelAnimationFrame(rafId);
       rafId = 0;
@@ -7799,7 +7820,7 @@ export async function createVillaScene(options: VillaSceneOptions): Promise<Vill
   function startEngine() {
     try {
       engineCtx = engineCtx ?? new AudioContext();
-      void engineCtx.resume();
+      void engineCtx.resume().catch(() => {});
       if (engineNodes) return;
       const osc = engineCtx.createOscillator();
       osc.type = 'sawtooth';
@@ -11175,8 +11196,11 @@ export async function createVillaScene(options: VillaSceneOptions): Promise<Vill
   };
 
   const animate = () => {
-    if (isLoopHalted()) return;
-    if (!isSoftwareGpu) rafId = requestAnimationFrame(animate);
+    if (!sceneBuildReady || isLoopHalted()) { loopRunning = false; return; }
+    if (loopRunning && rafId) return;
+    loopRunning = true;
+    rafId = 0;
+    if (!isSoftwareGpu) rafId = requestAnimationFrame(() => { rafId = 0; animate(); });
     if (renderer.getContext().isContextLost()) return;
     watchSpeed(performance.now());
     // Nothing going on: half the frames look the same and save battery and heat on a phone
@@ -12173,7 +12197,7 @@ export async function createVillaScene(options: VillaSceneOptions): Promise<Vill
     }
 
     if (isSoftwareGpu && !isLoopHalted()) {
-      afterSoftwareDraw(animate);
+      afterSoftwareDraw(() => { rafId = 0; animate(); });
     }
   };
 
@@ -12196,6 +12220,7 @@ export async function createVillaScene(options: VillaSceneOptions): Promise<Vill
   const tvCorner = new THREE.Vector3();
 
   await yieldBuild();
+  sceneBuildReady = true;
   applyActivityMode(activityMode);
   animate();
 
@@ -12915,6 +12940,7 @@ export async function createVillaScene(options: VillaSceneOptions): Promise<Vill
     resetCamera: () => triggerCameraPreset('hero'),
     dispose: () => {
       disposed = true;
+      clearCrackerBrandingCache();
       window.clearInterval(skyWeatherTimer);
       stopEngine();
       if (engineCtx) void engineCtx.close().catch(() => {});

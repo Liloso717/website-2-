@@ -41,9 +41,6 @@ export class AppErrorBoundary extends React.Component<
   }
 
   componentDidCatch(error: unknown) {
-    if (typeof console !== 'undefined' && typeof console.warn === 'function') {
-      console.warn('Recovered UI boundary error:', error);
-    }
     if (isModuleLoadError(error)) {
       triggerChunkRecoveryReload();
     }
