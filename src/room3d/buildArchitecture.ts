@@ -619,7 +619,7 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
       envMapIntensity: 1.4,
     })
   );
-  mirrorGlass.position.z = 0.055;
+  mirrorGlass.position.z = 0.065;
   standIn('showroom', mirrorFrame);
   mirrorGroup.add(mirrorBacklight, mirrorFrame, mirrorGlass);
   mirrorGroup.userData.navPassable = true;
@@ -1501,7 +1501,7 @@ around({ x0: -0.39, x1: 5.8, z0: -3.76, z1: 1.8 + DEEPER }, STAIRWELL)
     new THREE.MeshStandardMaterial({ color: 0xdfeaf0, roughness: 0.05, metalness: 0.9 })
   );
   bedMirrorGlass.rotation.x = Math.PI / 2; // front (+z) faces down at the bed
-  bedMirrorGlass.position.y = -0.028;
+  bedMirrorGlass.position.y = -0.04;
   bedMirrorGroup.add(bedMirrorGlow, bedMirrorFrame, bedMirrorGlass);
   bedMirrorGroup.userData.navPassable = true;
   tagInteractable(bedMirrorGroup, { action: 'sleep', label: 'Bed ceiling mirror' }, interactables);

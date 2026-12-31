@@ -57,10 +57,13 @@ varying vec2 vUv;
 varying vec3 vWorldPos;
 varying vec3 vWorldNormal;
 void main() {
-  // Plain silver glass with a soft streak, until there's something to show or from far away
+  // Plain silver glass with a soft streak, until there's something to show or from far away.
+  // Bright enough to read as a mirror surface at night and in weak-GPU light mode
+  // (where the reflection pass never runs) — never an invisible/black hole.
   float streak = smoothstep(0.25, 0.0, abs(fract((vPlace.x + vPlace.y * 0.6) * 0.8) - 0.5));
-  vec3 plain = vec3(0.50, 0.56, 0.60) + streak * 0.055;
-  vec3 seen = texture2DProj(picture, vSeen).rgb * vec3(0.955, 0.98, 0.975);
+  vec3 plain = vec3(0.62, 0.68, 0.72) + streak * 0.09;
+  // Night lift: a real reflection of a dim room still reads, not a black rectangle
+  vec3 seen = texture2DProj(picture, vSeen).rgb * vec3(1.03, 1.06, 1.05) + vec3(0.035, 0.04, 0.045);
   vec3 col = mix(plain, seen, ready);
 
   // Subtle Fresnel glass grazing sheen + crisp architectural bevel edge
@@ -105,7 +108,17 @@ export function createMirrors(specs: MirrorSpec[], { renderer, scene, isMobile, 
   const mirrors = specs.map(({ mesh, x0, x1, y0, y1, z }) => {
     const uniforms = { picture: { value: null as THREE.Texture | null }, ready: { value: 0 }, seenFrom: { value: new THREE.Matrix4() } };
     const old = mesh.material as THREE.Material;
-    mesh.material = new THREE.ShaderMaterial({ uniforms, vertexShader: VERTEX, fragmentShader: FRAGMENT });
+    mesh.material = new THREE.ShaderMaterial({
+      uniforms,
+      vertexShader: VERTEX,
+      fragmentShader: FRAGMENT,
+      // Glass sits only millimetres proud of its frame; pull it toward the
+      // camera in depth so it never z-fights away at distance/grazing angles
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -2,
+    });
+    mesh.visible = true;
     old.dispose();
     mesh.updateWorldMatrix(true, false);
     const wide = Math.min(tall, Math.round((tall * (x1 - x0)) / (y1 - y0) / 16) * 16);
@@ -121,6 +134,23 @@ export function createMirrors(specs: MirrorSpec[], { renderer, scene, isMobile, 
     };
   });
   type Mirror = (typeof mirrors)[number];
+
+  // Render-target fallback ladder. HalfFloat + MSAA + mipmaps is the full-quality
+  // picture, but some phone/old-Mac GPUs report the extension yet give an
+  // incomplete framebuffer for that combo — which used to leave a black mirror
+  // with ready=1. Probe completeness on the first draw and step down a rung
+  // (same 512/640 resolution throughout) until the target actually works.
+  let targetLevel = floats ? 0 : 1;
+  const makeTarget = (wide: number) => {
+    const target = new THREE.WebGLRenderTarget(wide, tall, {
+      type: targetLevel === 0 ? THREE.HalfFloatType : THREE.UnsignedByteType,
+      samples: targetLevel < 2 ? (isMobile ? 2 : 4) : 0,
+    });
+    target.texture.generateMipmaps = targetLevel < 2;
+    target.texture.minFilter = targetLevel < 2 ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter;
+    target.texture.magFilter = THREE.LinearFilter;
+    return target;
+  };
 
   const forget = (mirror: Mirror) => {
     mirror.target?.dispose();
@@ -164,18 +194,7 @@ export function createMirrors(specs: MirrorSpec[], { renderer, scene, isMobile, 
         if (other !== mirror && other.target) forget(other);
       }
     }
-    if (!mirror.target) {
-      mirror.target = new THREE.WebGLRenderTarget(mirror.wide, tall, {
-        type: floats ? THREE.HalfFloatType : THREE.UnsignedByteType,
-        // A small target redrawn a few times a second can afford 2x
-        // on a phone (one live target at a time there), 4x elsewhere.
-        samples: isMobile ? 2 : 4,
-      });
-      // Mipmaps too: without them a mirror seen small shimmers as its
-      // picture is minified. Same resolution, no graphics downgrade.
-      mirror.target.texture.generateMipmaps = true;
-      mirror.target.texture.minFilter = THREE.LinearMipmapLinearFilter;
-    }
+    if (!mirror.target) mirror.target = makeTarget(mirror.wide);
     // The same camera, reflected in the glass. Flipped left to right as well, so shapes don't turn inside out
     plane.setFromNormalAndCoplanarPoint(normal, centre);
     const { x: nx, y: ny, z: nz } = plane.normal;
@@ -218,7 +237,21 @@ export function createMirrors(specs: MirrorSpec[], { renderer, scene, isMobile, 
     renderer.shadowMap.needsUpdate = false;
     try {
       if (renderer.getContext().isContextLost()) return;
-      renderer.setRenderTarget(mirror.target);
+      // Bind and prove the framebuffer is complete; step down the ladder and
+      // retry in the same draw rather than showing a black/incomplete picture
+      const gl = renderer.getContext();
+      for (;;) {
+        renderer.setRenderTarget(mirror.target);
+        if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE) break;
+        if (targetLevel >= 2) {
+          forget(mirror); // plain silver glass shows instead of black
+          return;
+        }
+        targetLevel += 1;
+        for (const other of mirrors) if (other !== mirror && other.target) forget(other);
+        mirror.target?.dispose();
+        mirror.target = makeTarget(mirror.wide);
+      }
       renderer.clear();
       renderer.render(scene, view);
       mirror.uniforms.seenFrom.value.copy(toPicture).multiply(p).multiply(view.matrixWorldInverse);
@@ -243,7 +276,9 @@ export function createMirrors(specs: MirrorSpec[], { renderer, scene, isMobile, 
       if (renderer.getContext().isContextLost()) return;
       camera.updateMatrixWorld();
       let due: { mirror: Mirror; box: [number, number, number, number]; late: number } | null = null;
-      const minSize = isMobile ? 0.18 : 0.11;
+      // Low enough that a mirror across the room still shows Biggs, not plain
+      // silver — the old 0.18 phone gate meant most views never reflected
+      const minSize = isMobile ? 0.08 : 0.06;
       for (const mirror of mirrors) {
         mirror.age += dt;
         const box = covers(mirror, camera);
@@ -265,7 +300,9 @@ export function createMirrors(specs: MirrorSpec[], { renderer, scene, isMobile, 
             ? 0.6
             : size > 0.35
             ? 0.22
-            : 0.38
+            : size > 0.18
+            ? 0.38
+            : 0.6 // small in frame: slow redraw, projective picture tracks camera
           : !lively
           ? 0.3
           : size > 0.35

@@ -65,12 +65,25 @@ present('src/app/soundcloud.ts', /autoPlay = false/, 'SoundCloud autoplay stays 
   check(Boolean(tv) && !/allow="[^"]*autoplay/.test(tv.text), 'Iron Meridian iframe gets no autoplay permission');
 }
 
-// Exactly Mike's four house mirrors
+// Exactly Mike's four house mirrors, and they must actually show: full-quality
+// HalfFloat/MSAA/mipmap target with a framebuffer-completeness fallback ladder
+// (some GPUs give an incomplete target for that combo = black mirror), bright
+// plain-silver glass for weak-GPU light mode, low size gate so a mirror across
+// the room still reflects Biggs
 {
   const arch = files.find((f) => f.path === 'src/room3d/buildArchitecture.ts');
   const block = arch?.text.match(/mirrors: \[([\s\S]*?)\n {4}\],/);
   const entries = block ? block[1].split('\n').filter((l) => l.trim().endsWith(',')).length : -1;
   check(entries === 4, `House keeps exactly 4 mirrors — found ${entries}`);
+  const mirrors = files.find((f) => f.path === 'src/room3d/mirrors.ts');
+  check(
+    !!mirrors &&
+      /checkFramebufferStatus/.test(mirrors.text) &&
+      /targetLevel/.test(mirrors.text) &&
+      /isMobile \? 512 : 640/.test(mirrors.text) &&
+      /minSize = isMobile \? 0\.08/.test(mirrors.text),
+    'Mirrors keep 512/640 reflection + completeness fallback ladder + low size gate'
+  );
 }
 
 // Calendar + tour map placement stays

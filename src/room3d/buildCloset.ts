@@ -170,7 +170,7 @@ export function buildCloset(): ClosetHandle {
     { solid: false, mat: shine, to: mirror }
   );
   const pane = new THREE.Mesh(new THREE.PlaneGeometry(W, TALL), new THREE.MeshStandardMaterial({ color: 0xb9c8cd, roughness: 0.1, metalness: 0.6 }));
-  pane.position.set(0, up, 0.027);
+  pane.position.set(0, up, 0.035);
   mirror.add(pane);
 
   // ---------- Light along the shelf and over the way in, a rug, and somewhere to sit ----------
