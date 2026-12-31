@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import { buildCarInterior } from './buildCarInterior';
-import { buildDually } from './buildDually';
 import { standIn } from './detailedRooms';
 import { softBox } from './softBox';
 
@@ -324,25 +323,6 @@ export function buildDrivewayCars(): DrivewayCarsHandle {
   supercar.userData.driveVehicle = true;
   carClickTargets.push(supercar);
   group.add(supercar);
-
-  // =========================================================
-  // TRUCK: LIFTED DUALLY, parked in its own bay with the others — the
-  // garage platform stays empty and ready, never blocked by the truck
-  // =========================================================
-  const dually = buildDually({ glass: tintedGlassMat, chrome: chromeMat, head: mHeadMat, tail: mTailMat });
-  dually.position.set(1.6, 0.02, 4.82);
-  dually.rotation.y = 1.5;
-  const duallyInterior = buildCarInterior('Lifted Dually');
-  duallyInterior.group.visible = false;
-  dually.add(duallyInterior.group);
-  dually.userData.carInterior = duallyInterior;
-  const truckBeam = new THREE.PointLight(0xfff0cc, 0, 6.5, 1.7);
-  truckBeam.position.set(0, 1.05, 2.6);
-  dually.add(truckBeam);
-  headlightSpots.push(truckBeam);
-  dually.userData.driveVehicle = true;
-  carClickTargets.push(dually);
-  group.add(dually);
 
   return {
     group,

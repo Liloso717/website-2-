@@ -39,7 +39,6 @@ export interface MiniMapView {
 }
 
 const CAR_COLORS: Record<string, string> = {
-  'Lifted Dually': '#a3b18a',
   'Maybach Two-Tone': '#e8b07d',
   'Turquoise Supercar': '#22d3ee',
 };
@@ -411,7 +410,6 @@ function drawGrounds(ctx: CanvasRenderingContext2D, w: number, h: number, view: 
   for (const bay of [
     [-5.9, 10.82],
     [-2.2, 10.82],
-    [1.6, 10.82],
   ]) {
     ctx.strokeRect(px(bay[0] - 1.8), py(bay[1] + 0.95), 3.6 * scale, 1.9 * scale);
   }

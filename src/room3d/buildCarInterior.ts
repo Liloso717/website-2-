@@ -10,7 +10,7 @@ import { BODY, drawnSurface, fitText, HEADING, type DrawnSurface } from './wallP
 import { drawMiniMap, type MiniMapCar } from './miniMapDraw';
 import { formatNavDistance, type NavRoute } from './cityNav';
 
-export type CarInteriorKind = 'Lifted Dually' | 'Maybach Two-Tone' | 'Turquoise Supercar';
+export type CarInteriorKind = 'Maybach Two-Tone' | 'Turquoise Supercar';
 
 export interface CarNavScreenState {
   route: NavRoute;
@@ -109,67 +109,6 @@ interface InteriorLayout {
 }
 
 const LAYOUTS: Record<CarInteriorKind, InteriorLayout> = {
-  'Lifted Dually': {
-    driverEye: { x: 0.26, y: 1.5, z: 0.02 },
-    seat: { x: 0.26, y: 0.8, z: -0.01, scale: 0.55 },
-    driverX: 0.26,
-    halfWidth: 0.48,
-    floorY: 1.208,
-    floorZMin: -0.44,
-    floorZMax: 0.72,
-    dashY: 1.255,
-    dashHeight: 0.095,
-    dashZBack: 0.48,
-    dashZFront: 0.66,
-    dashWidth: 0.88,
-    clusterCenter: [0.26, 1.35, 0.53],
-    clusterSize: [0.23, 0.082],
-    wheelCenter: [0.26, 1.335, 0.41],
-    wheelRadius: 0.102,
-    wheelTiltX: 0.34,
-    radioCenter: [0.0, 1.33, 0.505],
-    radioSize: [0.185, 0.105],
-    radioYawTowardDriver: 0.16,
-    consoleY: 1.245,
-    consoleWidth: 0.2,
-    consoleZMin: -0.34,
-    consoleZMax: 0.47,
-    shifterZ: 0.26,
-    seatBackZ: -0.17,
-    seatTopY: 1.43,
-    headrestY: 1.505,
-    pillarBottom: [0.455, 1.24, 0.64],
-    pillarTop: [0.435, 1.59, 0.46],
-    pillarRadius: 0.015,
-    headerY: 1.605,
-    headerZ: 0.455,
-    headerWidth: 0.86,
-    mirrorPos: [0.0, 1.555, 0.415],
-    doorCardX: 0.46,
-    doorCardY: 1.255,
-    doorCardZMin: -0.36,
-    doorCardZMax: 0.52,
-    maxMph: 120,
-    maxRpm: 6500,
-    badgeText: 'WCLUB 717 · DUALLY',
-    accentHex: '#19C5BE',
-    accentSecondaryHex: '#D8B15A',
-    palette: {
-      dashPrimary: 0x1d2228,
-      dashUpper: 0x171b20,
-      trim: 0xd8b15a,
-      trimRoughness: 0.28,
-      trimMetalness: 0.82,
-      metal: 0xdce4ec,
-      darkPlastic: 0x121519,
-      floor: 0x15181c,
-      seatPrimary: 0x22272e,
-      seatBolster: 0x171b20,
-      led: 0x19c5be,
-      marker: 0xd8b15a,
-      headliner: 0x262a30,
-    },
-  },
   'Maybach Two-Tone': {
     driverEye: { x: 0.22, y: 0.88, z: -0.1 },
     // Head clearance: seated head top is seat.y + scale * 1.45 (see
@@ -973,16 +912,6 @@ export function buildCarInterior(kind: CarInteriorKind): CarInteriorHandle {
       addPart(group, new THREE.CylinderGeometry(0.015, 0.015, 0.016, 12), darkMat, vx, ventY, ventZ - 0.001, Math.PI / 2, 0, 0);
       addPart(group, new THREE.CylinderGeometry(0.005, 0.005, 0.019, 8), metalMat, vx, ventY, ventZ - 0.002, Math.PI / 2, 0, 0);
     });
-  } else if (kind === 'Lifted Dually') {
-    // Chunky vertical chrome truck vents with dark slats
-    [-ventXOuter, -ventXInner, ventXInner, ventXOuter].forEach((vx) => {
-      if (Math.abs(vx - layout.driverX) < 0.09) return;
-      addPart(group, softBox(0.042, 0.056, 0.014, 0.006, 1), metalMat, vx, ventY, ventZ);
-      addPart(group, new THREE.BoxGeometry(0.032, 0.044, 0.016), darkMat, vx, ventY, ventZ - 0.001);
-      for (let s = -1; s <= 1; s++) {
-        addPart(group, new THREE.BoxGeometry(0.03, 0.004, 0.018), metalMat, vx, ventY + s * 0.012, ventZ - 0.002);
-      }
-    });
   } else {
     // Low-profile fighter-jet carbon & turquoise vents
     [-ventXOuter, -ventXInner, ventXInner, ventXOuter].forEach((vx) => {
@@ -1195,11 +1124,7 @@ export function buildCarInterior(kind: CarInteriorKind): CarInteriorHandle {
   const shZ = layout.shifterZ;
   addPart(group, softBox(0.068, 0.012, 0.082, 0.005, 1), metalMat, 0, consoleTopY + 0.006, shZ);
   addPart(group, new THREE.CylinderGeometry(0.014, 0.026, 0.032, 10), darkMat, 0, consoleTopY + 0.022, shZ);
-  if (kind === 'Lifted Dually') {
-    // Chunky chrome T-handle truck shifter
-    addPart(group, new THREE.CylinderGeometry(0.007, 0.007, 0.052, 10), metalMat, 0, consoleTopY + 0.05, shZ);
-    addPart(group, softBox(0.056, 0.022, 0.024, 0.008, 2), trimMat, 0, consoleTopY + 0.076, shZ);
-  } else if (kind === 'Maybach Two-Tone') {
+  if (kind === 'Maybach Two-Tone') {
     // Sleek crystal/chrome rotary controller + sculpted toggle
     addPart(group, new THREE.CylinderGeometry(0.022, 0.024, 0.016, 16), metalMat, 0, consoleTopY + 0.024, shZ - 0.02);
     addPart(group, new THREE.CylinderGeometry(0.016, 0.016, 0.018, 14), trimMat, 0, consoleTopY + 0.026, shZ - 0.02);
@@ -1248,7 +1173,7 @@ export function buildCarInterior(kind: CarInteriorKind): CarInteriorHandle {
     const cushionH = 0.042;
     const cushionY = layout.floorY + cushionH * 0.65;
     const cushionZ = layout.seatBackZ + 0.14;
-    const seatW = kind === 'Lifted Dually' ? 0.29 : 0.25;
+    const seatW = 0.25;
 
     // Seat base cushion + side thigh bolsters
     addPart(sg, softBox(seatW, cushionH, 0.26, 0.016, 2), seatMat, 0, cushionY, cushionZ);
@@ -1330,8 +1255,8 @@ export function buildCarInterior(kind: CarInteriorKind): CarInteriorHandle {
   // Hanging rearview mirror with metallic stalk + dark reflective glass facing `-Z`
   const [mX, mY, mZ] = layout.mirrorPos;
   addStrut(group, [0, layout.headerY - 0.006, layout.headerZ - 0.004], [mX, mY + 0.012, mZ + 0.008], 0.0045, 0.0045, darkMat, 6);
-  const mirrorW = kind === 'Lifted Dually' ? 0.145 : 0.12;
-  const mirrorH = kind === 'Lifted Dually' ? 0.036 : 0.03;
+  const mirrorW = 0.12;
+  const mirrorH = 0.03;
   addPart(group, softBox(mirrorW, mirrorH, 0.016, 0.006, 1), darkMat, mX, mY, mZ);
   addPart(group, new THREE.PlaneGeometry(mirrorW - 0.01, mirrorH - 0.008), mirrorGlassMat, mX, mY, mZ - 0.0085, 0, Math.PI, 0);
 

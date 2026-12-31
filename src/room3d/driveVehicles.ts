@@ -426,7 +426,6 @@ export interface CarBay {
 export const CAR_BAYS: Record<string, CarBay> = {
   'Maybach Two-Tone': { x: -5.9, z: 10.82, yaw: 1.5, id: 'bay:Maybach Two-Tone' },
   'Turquoise Supercar': { x: -2.2, z: 10.82, yaw: 1.5, id: 'bay:Turquoise Supercar' },
-  'Lifted Dually': { x: 1.6, z: 10.82, yaw: 1.5, id: 'bay:Lifted Dually' },
 };
 
 /** Spare spots, only used when a car's own bay is taken; verified clear before use */
@@ -451,7 +450,6 @@ export const CITY_EXIT_SPOT: CarBay = { x: -9.28, z: 30, yaw: -Math.PI / 2, id: 
 
 /** Full body footprint per car (detailed bodies where they exist), for anti-stack checks */
 export const CAR_FOOTPRINTS: Record<string, { halfLength: number; halfWidth: number }> = {
-  'Lifted Dually': { halfLength: 1.78, halfWidth: 0.87 },
   'Maybach Two-Tone': { halfLength: 1.74, halfWidth: 0.78 },
   'Turquoise Supercar': { halfLength: 1.72, halfWidth: 0.8 },
 };

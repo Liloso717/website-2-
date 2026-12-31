@@ -902,32 +902,44 @@ export function buildCityTraffic(light = false): CityTrafficHandle {
     group.add(mesh);
   }
 
-  // Parked cars pool by radius too: remember each one's baked matrix so it can
-  // shrink away outside the radius and come back inside it. Refreshed only
-  // when the focus has moved a good way, not every frame.
-  const parkedBase: { kindIdx: number; idx: number; x: number; z: number; mat: THREE.Matrix4 }[] = [];
+  // Parked cars pool by radius too. Active cars (parked inside the radius +
+  // moving/highway cars in the band) are compacted into the front of each
+  // kind's instance buffer every update and mesh.count is set to just those,
+  // so pooled cars cost zero vertices. Before this, every car in Nashville
+  // was submitted at scale 0.001 — ~248k triangles a frame on a phone.
+  const parkedBase: { kindIdx: number; x: number; z: number; mat: THREE.Matrix4; colorHex: number }[] = [];
   parkedByKind.forEach((list, kindIdx) => {
     list.forEach((pk, idx) => {
       const mat = new THREE.Matrix4();
       meshes[kindIdx].getMatrixAt(idx, mat);
-      parkedBase.push({ kindIdx, idx, x: -pk.r, z: pk.o, mat });
+      parkedBase.push({ kindIdx, x: -pk.r, z: pk.o, mat, colorHex: pk.colorHex });
     });
   });
   let parkedFocusKey = '';
   let parkedActive = parkedBase.length;
-  const zeroMat = new THREE.Matrix4().makeScale(0.001, 0.001, 0.001);
+  let parkedInside = parkedBase;
   const refreshParked = (fx: number, fz: number, radius: number) => {
     const key = `${Math.round(fx / 60)},${Math.round(fz / 60)},${Math.round(radius / 60)}`;
     if (key === parkedFocusKey) return;
     parkedFocusKey = key;
-    parkedActive = 0;
-    for (const pk of parkedBase) {
-      const inside = Math.hypot(pk.x - fx, pk.z - fz) <= radius + 60;
-      if (inside) parkedActive += 1;
-      meshes[pk.kindIdx].setMatrixAt(pk.idx, inside ? pk.mat : zeroMat);
-    }
-    for (const mesh of meshes) mesh.instanceMatrix.needsUpdate = true;
+    parkedInside = parkedBase.filter((pk) => Math.hypot(pk.x - fx, pk.z - fz) <= radius + 60);
+    parkedActive = parkedInside.length;
   };
+  // Braking only ever looks at the same lane: group once instead of
+  // scanning every car for every car each frame.
+  const laneGroups = new Map<string, MovingCar[]>();
+  for (const car of movingCars) {
+    const key = `r${car.routeIdx}`;
+    const list = laneGroups.get(key);
+    if (list) list.push(car);
+    else laneGroups.set(key, [car]);
+  }
+  const highwayGroups = new Map<string, HighwayCar[]>();
+  for (const car of highwayCars) {
+    const list = highwayGroups.get(car.laneKey);
+    if (list) list.push(car);
+    else highwayGroups.set(car.laneKey, [car]);
+  }
 
   // Assign moving car paint colors
   for (let i = 0; i < movingCars.length; i += 1) {
@@ -997,9 +1009,8 @@ export function buildCityTraffic(light = false): CityTrafficHandle {
     if (Number.isFinite(radius)) refreshParked(fx, fz, radius);
     else if (parkedFocusKey !== 'all') {
       parkedFocusKey = 'all';
+      parkedInside = parkedBase;
       parkedActive = parkedBase.length;
-      for (const pk of parkedBase) meshes[pk.kindIdx].setMatrixAt(pk.idx, pk.mat);
-      for (const mesh of meshes) mesh.instanceMatrix.needsUpdate = true;
     }
     const lightsOn = lamps > 0.15;
     lightsMesh.visible = lightsOn;
@@ -1022,10 +1033,8 @@ export function buildCityTraffic(light = false): CityTrafficHandle {
         let hardCap = Infinity;
 
         // The car ahead in the same lane: queue behind it, never through it
-        for (let j = 0; j < movingCars.length; j += 1) {
-          if (j === i) continue;
-          const other = movingCars[j];
-          if (!other.active || other.routeIdx !== car.routeIdx) continue;
+        for (const other of laneGroups.get(`r${car.routeIdx}`) ?? []) {
+          if (other === car || !other.active) continue;
           let ahead = other.dist - car.dist;
           if (ahead <= 0) ahead += car.length;
           if (ahead > 40) continue;
@@ -1067,6 +1076,15 @@ export function buildCityTraffic(light = false): CityTrafficHandle {
       }
     }
 
+    // Compact active cars into the front of each buffer (see parkedBase).
+    const slots = [0, 0, 0];
+    let lightSlot = 0;
+    for (const pk of parkedInside) {
+      const slot = slots[pk.kindIdx]++;
+      meshes[pk.kindIdx].setMatrixAt(slot, pk.mat);
+      meshes[pk.kindIdx].setColorAt(slot, scratchColor.setHex(pk.colorHex));
+    }
+
     for (let i = 0; i < movingCars.length; i += 1) {
       const car = movingCars[i];
       const dist = car.dist;
@@ -1106,10 +1124,13 @@ export function buildCityTraffic(light = false): CityTrafficHandle {
         scratchMat.scale(scratchScale);
       }
 
+      if (sc <= 0.001) continue; // pooled: not submitted at all
       scratchMat.setPosition(x, y, z);
-      meshes[car.kindIdx].setMatrixAt(car.instanceIdx, scratchMat);
+      const slot = slots[car.kindIdx]++;
+      meshes[car.kindIdx].setMatrixAt(slot, scratchMat);
+      meshes[car.kindIdx].setColorAt(slot, scratchColor.setHex(movingColors[i]));
       if (lightsOn) {
-        lightsMesh.setMatrixAt(i, scratchMat);
+        lightsMesh.setMatrixAt(lightSlot++, scratchMat);
       }
     }
 
@@ -1124,10 +1145,8 @@ export function buildCityTraffic(light = false): CityTrafficHandle {
         if (!car.active) continue; // pooled outside the radius
         let desired = car.speed;
         let hardCap = Infinity;
-        for (let j = 0; j < highwayCars.length; j += 1) {
-          if (j === i) continue;
-          const other = highwayCars[j];
-          if (!other.active || other.laneKey !== car.laneKey) continue;
+        for (const other of highwayGroups.get(car.laneKey) ?? []) {
+          if (other === car || !other.active) continue;
           let ahead = other.dist - car.dist;
           if (ahead <= 0) ahead += car.length;
           if (ahead > 70) continue;
@@ -1182,10 +1201,11 @@ export function buildCityTraffic(light = false): CityTrafficHandle {
       scratchRight.crossVectors(UP_AXIS, scratchFwd).normalize();
       scratchUp.crossVectors(scratchFwd, scratchRight);
       scratchMat.makeBasis(scratchRight, scratchUp, scratchFwd);
+      let sc = 1;
       {
         // Fade in/out at the route ends (interchange mouths, turnaround
         // wrap) and over the traffic-radius band, so cars never pop
-        let sc = bandScale(x, z);
+        sc = bandScale(x, z);
         car.active = sc > 0;
         if (!car.ring) {
           const edgeLen = 14;
@@ -1200,16 +1220,20 @@ export function buildCityTraffic(light = false): CityTrafficHandle {
           scratchMat.scale(scratchScale);
         }
       }
+      if (sc <= 0.001) continue; // pooled: not submitted at all
       scratchMat.setPosition(x, at.y, z);
-      meshes[car.kindIdx].setMatrixAt(car.instanceIdx, scratchMat);
-      if (lightsOn) lightsMesh.setMatrixAt(movingCars.length + i, scratchMat);
+      const slot = slots[car.kindIdx]++;
+      meshes[car.kindIdx].setMatrixAt(slot, scratchMat);
+      meshes[car.kindIdx].setColorAt(slot, scratchColor.setHex(highwayColors[i]));
+      if (lightsOn) lightsMesh.setMatrixAt(lightSlot++, scratchMat);
     }
 
     for (let k = 0; k < 3; k += 1) {
-      if (movingCountsByKind[k] > 0) {
-        meshes[k].instanceMatrix.needsUpdate = true;
-      }
+      meshes[k].count = slots[k];
+      meshes[k].instanceMatrix.needsUpdate = true;
+      if (meshes[k].instanceColor) meshes[k].instanceColor.needsUpdate = true;
     }
+    lightsMesh.count = lightSlot;
     if (lightsOn) {
       lightsMesh.instanceMatrix.needsUpdate = true;
     }

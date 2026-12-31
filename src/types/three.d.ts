@@ -412,6 +412,7 @@ declare module 'three' {
   export const SRGBColorSpace: any;
   export const NoColorSpace: any;
   export const HalfFloatType: number;
+  export const DynamicDrawUsage: number;
   export const DoubleSide: any;
   export const FrontSide: any;
   export const BackSide: any;

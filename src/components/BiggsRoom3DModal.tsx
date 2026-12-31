@@ -217,9 +217,6 @@ const GlobeSheet = lazyWithRetry(() =>
 const LibrarySheet = lazyWithRetry(() =>
   import('./room/LibrarySheet').then((m) => ({ default: m.LibrarySheet }))
 );
-const CarRadioDeck = lazyWithRetry(() =>
-  import('./room/CarRadioDeck').then((m) => ({ default: m.CarRadioDeck }))
-);
 const CityMiniMap = lazyWithRetry(() =>
   import('./room/CityMiniMap').then((m) => ({ default: m.CityMiniMap }))
 );
@@ -1775,7 +1772,7 @@ export function BiggsRoom3DModal({
 
   // Keep clothing HUD strictly tied to active clothing interaction
   const joystickShown =
-    !hudHidden && !isPanelOpen && !quickBooking && !snapshot.holdingBookingFolder && !biggsMenu && !bagDrawerOpen && !lookbookOpen && !careerTab && !activeAudioDevice;
+    !hudHidden && !isPanelOpen && !quickBooking && !snapshot.holdingBookingFolder && !biggsMenu && !bagDrawerOpen && !lookbookOpen && !careerTab && !activeAudioDevice && !snapshot.driving && !snapshot.passengerRide;
   const moveBiggs = useCallback((x: number, y: number) => controllerRef.current?.setJoystick(x, y), []);
   // Hold JOG with the other thumb and he jogs instead of walking
   const [jogging, setJogging] = useState(false);
@@ -2578,8 +2575,8 @@ export function BiggsRoom3DModal({
             {toast ??
               (snapshot.driving
                 ? snapshot.driving.driverPov
-                  ? `${snapshot.driving.name} · Driver POV · drag to look · C chase`
-                  : `Driving the ${snapshot.driving.name} · stick/WASD drives · C driver POV`
+                  ? `${snapshot.driving.name} · Passenger POV · drag to look · C chase`
+                  : `Chauffeur driving the ${snapshot.driving.name} · Biggs rides passenger · tap map for destination`
                 : isClothingHudVisible
                 ? 'Press E to Try On · F to Flip · Q to Put Down & Roam'
                 : snapshot.povMode === 'first-person'
@@ -3133,19 +3130,13 @@ export function BiggsRoom3DModal({
               />
             )}
             {snapshot.driving ? (
-              <Suspense fallback={null}>
-                <CarRadioDeck
-                  carName={snapshot.driving.name}
-                  driverPov={Boolean(snapshot.driving.driverPov)}
-                  onTogglePov={() => controllerRef.current?.toggleDriverPov()}
-                  isDarkSky={isDarkSky}
-                  glassSurface={glassSurface}
-                  pillIdle={pillIdle}
-                  onTriggerHaptic={onTriggerHaptic}
-                  audio={audio}
-                  onOpenGps={() => setGpsOpen(true)}
-                />
-              </Suspense>
+              <div className={`flex items-center gap-2 rounded-full border px-3 py-2 text-[12px] font-semibold shadow-md ${glassSurface}`}>
+                <span>Chauffeur · {snapshot.driving.name}</span>
+                <button type="button" className="min-h-[44px] rounded-full px-3" onClick={() => setGpsOpen(true)}>Destination</button>
+                <button type="button" className="min-h-[44px] rounded-full px-3" onClick={() => controllerRef.current?.toggleDriverPov()}>
+                  {snapshot.driving.driverPov ? 'Chase cam' : 'Passenger POV'}
+                </button>
+              </div>
             ) : (
               <VillaHudDock
                 view={view}
