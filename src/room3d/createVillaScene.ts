@@ -6356,7 +6356,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       }
       if (rawAction === 'ad') {
         const spaceId = obj.userData.villaTo as VillaAdSpaceId;
-        if (povMode === 'third-person') triggerCameraPreset(spaceId);
+        if (povMode === 'third-person' && spaceId !== 'vip-phone') triggerCameraPreset(spaceId);
         options.onOpenAd?.(spaceId);
         return true;
       }
