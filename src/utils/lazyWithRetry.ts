@@ -20,7 +20,7 @@ export function isModuleLoadError(error: unknown): boolean {
       : typeof error === 'string'
       ? error
       : '';
-  return /importing a module script failed|failed to fetch dynamically imported module|error loading dynamically imported module|loading chunk|loading css chunk|unable to preload css|does not provide an export named|invalid hook call|reading '(?:useId|useState|useEffect|useContext|useRef|useMemo|useCallback)'/i.test(
+  return /importing a module script failed|failed to fetch dynamically imported module|error loading dynamically imported module|loading chunk|loading css chunk|unable to preload css|failed to load module script|expected a javascript|mime type.*text\/html|does not provide an export named|invalid hook call|reading '(?:useId|useState|useEffect|useContext|useRef|useMemo|useCallback)'/i.test(
     msg
   );
 }

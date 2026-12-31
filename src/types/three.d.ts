@@ -421,7 +421,6 @@ declare module 'three' {
   export const LinearFilter: any;
   export const LinearMipmapLinearFilter: any;
   export const PCFShadowMap: any;
-  export const PCFSoftShadowMap: any;
   export const RGBAFormat: any;
   export const UnsignedByteType: any;
   export const AdditiveBlending: any;

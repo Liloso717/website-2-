@@ -914,7 +914,7 @@ export function routeProgress(
   const travelledAtBest = best.travelled;
   const remaining = Math.max(0, route.length - travelledAtBest);
   const toDest = dist(at, route.destination.pin ?? route.destination.at);
-  const arrived = remaining < 45 || toDest < 30;
+  const arrived = remaining < 8 || toDest < 6;
 
   // Segment labels: from the planner when present, else matched against the
   // interstate centrelines (HUD-reconstructed routes carry no labels)
