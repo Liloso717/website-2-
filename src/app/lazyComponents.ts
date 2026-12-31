@@ -114,8 +114,12 @@ export const LoyaltyRewardsModal = lazyWithRetry(() =>
   }))
 );
 
-export const BiggsRoom3DModal = lazyWithRetry(() =>
+const loadBiggsRoom = () =>
   import('../components/BiggsRoom3DModal').then((m) => ({
     default: m.BiggsRoom3DModal,
-  }))
-);
+  }));
+export const BiggsRoom3DModal = lazyWithRetry(loadBiggsRoom);
+/** Intent prefetch: start chunk+three download/parse on press/hover, before click. */
+export const preloadBiggsRoom = () => {
+  void loadBiggsRoom().catch(() => {});
+};

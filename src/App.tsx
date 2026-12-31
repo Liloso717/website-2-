@@ -966,6 +966,30 @@ export default function App() {
     }
   }, [activeModal, siteSearchOpen, villaSocialOpen, isPlaying, ipodExpandSeq, ipodBringUpSeq, ensureFullCatalogLoaded]);
 
+  // In the house, warm the song catalog on idle (well after boot) so the
+  // VIP phone's 314 songs don't parse mid-play on first open.
+  useEffect(() => {
+    if (activeModal !== 'room') return;
+    const conn = (navigator as unknown as { connection?: { saveData?: boolean } }).connection;
+    if (conn?.saveData) return;
+    const win = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    let idleId = 0;
+    const timer = window.setTimeout(() => {
+      if (typeof win.requestIdleCallback === 'function') {
+        idleId = win.requestIdleCallback(() => ensureFullCatalogLoaded(), { timeout: 8000 });
+      } else {
+        ensureFullCatalogLoaded();
+      }
+    }, 6000);
+    return () => {
+      window.clearTimeout(timer);
+      if (idleId) win.cancelIdleCallback?.(idleId);
+    };
+  }, [activeModal, ensureFullCatalogLoaded]);
+
   // The Classic iPod full player only loads on demand when explicitly opened
   // from Biggs's in-house iPod/Radio — no persistent floating mini-widget bar
   useEffect(() => {
@@ -2655,7 +2679,9 @@ export default function App() {
         activeModalRef.current === 'games';
       if (tickCount % 5 === 0) {
         flushPendingListenBatch();
-        if (typeof document === 'undefined' || !document.hidden) {
+        // Room modal doesn't consume this; rendering App+modal every 5s
+        // while playing the house is pure hitch. Flush happens on exit.
+        if (activeModalRef.current !== 'room' && (typeof document === 'undefined' || !document.hidden)) {
           setLiveListenSeconds(nextSec);
         }
       } else if (isStatsModalOpen && !document.hidden) {
@@ -4630,6 +4656,85 @@ export default function App() {
     />
   );
 
+  // Memoized room props: inline objects made every App render re-render the
+  // whole house modal and fire setRuntimeSync even when nothing changed.
+  const roomPlaybackPercent = Math.round(playbackProgress.percent / 5) * 5;
+  const roomRuntimeSync = useMemo(
+    () => ({
+      isPlayingMusic: isPlaying,
+      currentTrackTitle: trackInfo?.title,
+      currentTrackArtist: trackInfo?.artist,
+      playbackPercent: roomPlaybackPercent,
+      activeVisitorsCount: activePresenceRecords.length,
+      completedTasksCount: listenerProfile?.completedTaskIds?.length ?? 0,
+      userDisplayName: listenerProfile?.displayName || currentUser?.displayName || undefined,
+    }),
+    [
+      isPlaying,
+      trackInfo?.title,
+      trackInfo?.artist,
+      roomPlaybackPercent,
+      activePresenceRecords.length,
+      listenerProfile?.completedTaskIds?.length,
+      listenerProfile?.displayName,
+      currentUser?.displayName,
+    ]
+  );
+  const roomAudioActionsRef = useRef({ togglePlayMusic, nextTrack, prevTrack, selectSoundCloudTrack, toggleMuteVolume, toggleShuffleMode, triggerHaptic });
+  roomAudioActionsRef.current = { togglePlayMusic, nextTrack, prevTrack, selectSoundCloudTrack, toggleMuteVolume, toggleShuffleMode, triggerHaptic };
+  const roomAudio = useMemo(
+    () => ({
+      tracks: catalogTracks,
+      currentTrackIndex,
+      trackTitle: trackInfo.title,
+      trackArtist: trackInfo.artist,
+      trackArtwork: trackInfo.artwork,
+      isPlaying,
+      playbackPercent: playbackProgress.percent,
+      currentMs: playbackProgress.currentMs,
+      durationMs: playbackProgress.durationMs,
+      isMuted,
+      shuffleMode,
+      onTogglePlay: (e?: React.MouseEvent | React.TouchEvent) => {
+        roomAudioActionsRef.current.togglePlayMusic(e);
+        roomAudioActionsRef.current.triggerHaptic(10);
+      },
+      onNextTrack: () => {
+        roomAudioActionsRef.current.nextTrack();
+        roomAudioActionsRef.current.triggerHaptic(10);
+      },
+      onPrevTrack: () => {
+        roomAudioActionsRef.current.prevTrack();
+        roomAudioActionsRef.current.triggerHaptic(8);
+      },
+      onSelectTrack: (idx: number) => {
+        roomAudioActionsRef.current.selectSoundCloudTrack(idx, true);
+        roomAudioActionsRef.current.triggerHaptic(10);
+      },
+      onToggleMute: () => {
+        roomAudioActionsRef.current.toggleMuteVolume();
+        roomAudioActionsRef.current.triggerHaptic(8);
+      },
+      onToggleShuffle: () => {
+        roomAudioActionsRef.current.toggleShuffleMode();
+        roomAudioActionsRef.current.triggerHaptic(8);
+      },
+    }),
+    [
+      catalogTracks,
+      currentTrackIndex,
+      trackInfo.title,
+      trackInfo.artist,
+      trackInfo.artwork,
+      isPlaying,
+      playbackProgress.percent,
+      playbackProgress.currentMs,
+      playbackProgress.durationMs,
+      isMuted,
+      shuffleMode,
+    ]
+  );
+
   // Who is playing the Dress-Up Game, shared by the Merch page and the villa mirror
   const dressUpPlayerProps = {
     hasProfile: Boolean(listenerProfile),
@@ -5443,52 +5548,8 @@ export default function App() {
                   memberDisplayName={listenerProfile?.displayName || currentUser?.displayName || ''}
                   profileWinsCount={listenerProfile?.winsCount ?? 0}
                   onTriggerHaptic={triggerHaptic}
-                  runtimeSync={{
-                    isPlayingMusic: isPlaying,
-                    currentTrackTitle: trackInfo?.title,
-                    currentTrackArtist: trackInfo?.artist,
-                    playbackPercent: playbackProgress.percent,
-                    activeVisitorsCount: activePresenceRecords.length,
-                    completedTasksCount: listenerProfile?.completedTaskIds?.length ?? 0,
-                    userDisplayName: listenerProfile?.displayName || currentUser?.displayName || undefined,
-                  }}
-                  audio={{
-                    tracks: catalogTracks,
-                    currentTrackIndex,
-                    trackTitle: trackInfo.title,
-                    trackArtist: trackInfo.artist,
-                    trackArtwork: trackInfo.artwork,
-                    isPlaying,
-                    playbackPercent: playbackProgress.percent,
-                    currentMs: playbackProgress.currentMs,
-                    durationMs: playbackProgress.durationMs,
-                    isMuted,
-                    shuffleMode,
-                    onTogglePlay: (e) => {
-                      togglePlayMusic(e);
-                      triggerHaptic(10);
-                    },
-                    onNextTrack: () => {
-                      nextTrack();
-                      triggerHaptic(10);
-                    },
-                    onPrevTrack: () => {
-                      prevTrack();
-                      triggerHaptic(8);
-                    },
-                    onSelectTrack: (idx) => {
-                      selectSoundCloudTrack(idx, true);
-                      triggerHaptic(10);
-                    },
-                    onToggleMute: () => {
-                      toggleMuteVolume();
-                      triggerHaptic(8);
-                    },
-                    onToggleShuffle: () => {
-                      toggleShuffleMode();
-                      triggerHaptic(8);
-                    },
-                  }}
+                  runtimeSync={roomRuntimeSync}
+                  audio={roomAudio}
                 />
               )}
 

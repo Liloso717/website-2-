@@ -107,6 +107,45 @@ const TAILLIGHT_GLOW: Tint = [1.0, 0.12, 0.08];
 const UP_AXIS = new THREE.Vector3(0, 1, 0);
 
 /**
+ * Exact-key vertex weld (position+normal+color): same triangles, same
+ * interpolation, ~61% fewer vertices submitted per car (8,652 → 3,338 mobile).
+ */
+function weldGeometry(geo: THREE.BufferGeometry): THREE.BufferGeometry {
+  const pos = geo.getAttribute('position');
+  const nor = geo.getAttribute('normal');
+  const col = geo.getAttribute('color');
+  if (!pos || !nor || !col || geo.getIndex()) return geo;
+  const seen = new Map<string, number>();
+  const index: number[] = [];
+  const positions: number[] = [];
+  const normals: number[] = [];
+  const colors: number[] = [];
+  for (let i = 0; i < pos.count; i++) {
+    const key = [
+      pos.getX(i), pos.getY(i), pos.getZ(i),
+      nor.getX(i), nor.getY(i), nor.getZ(i),
+      col.getX(i), col.getY(i), col.getZ(i),
+    ].join(',');
+    let at = seen.get(key);
+    if (at === undefined) {
+      at = positions.length / 3;
+      seen.set(key, at);
+      positions.push(pos.getX(i), pos.getY(i), pos.getZ(i));
+      normals.push(nor.getX(i), nor.getY(i), nor.getZ(i));
+      colors.push(col.getX(i), col.getY(i), col.getZ(i));
+    }
+    index.push(at);
+  }
+  const out = new THREE.BufferGeometry();
+  out.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  out.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+  out.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  out.setIndex(index);
+  geo.dispose();
+  return out;
+}
+
+/**
  * Builds one sculpted vertex-colored car geometry (`~4.48m long, ~1.78m wide, ~1.42–1.52m tall`)
  * with nose facing `+Z` local and tires sitting flush on `y = 0`.
  */
@@ -330,7 +369,7 @@ function createCarGeometry(kind: CarKind, light: boolean): THREE.BufferGeometry 
     }
   }
 
-  return join.build();
+  return weldGeometry(join.build());
 }
 
 /**
@@ -349,7 +388,7 @@ function createLightLensGeometry(): THREE.BufferGeometry {
     tail.translate(side * 0.66, 0.73, -2.295);
     join.add(tail, TAILLIGHT_GLOW);
   }
-  return join.build();
+  return weldGeometry(join.build());
 }
 
 interface ParkedSpec {
@@ -867,8 +906,10 @@ export function buildCityTraffic(light = false): CityTrafficHandle {
     }
   }
 
-  // Create 3 InstancedMeshes (one per car geometry) sharing `carMat`
-  const meshes: THREE.InstancedMesh[] = [];
+  // Cell-bucketed instancing: cars are written into 200m-cell InstancedMesh
+  // buckets (cap 16, overflow bucket per cell) with real bounding spheres,
+  // so the frustum culls in-radius-but-off-screen traffic instead of
+  // vertex-shading every car around Biggs. Same matrices/colors/order.
   const scratchMat = new THREE.Matrix4();
   const scratchFwd = new THREE.Vector3();
   const scratchRight = new THREE.Vector3();
@@ -876,42 +917,79 @@ export function buildCityTraffic(light = false): CityTrafficHandle {
   const scratchScale = new THREE.Vector3();
   const scratchColor = new THREE.Color();
 
-  for (let kindIdx = 0; kindIdx < 3; kindIdx += 1) {
-    const total = parkedByKind[kindIdx].length + movingCountsByKind[kindIdx];
-    const mesh = new THREE.InstancedMesh(carGeos[kindIdx], carMat, Math.max(1, total));
-    mesh.count = total;
-    mesh.frustumCulled = false;
+  interface TrafficBucket {
+    mesh: THREE.InstancedMesh;
+    slot: number;
+    minX: number; maxX: number; minY: number; maxY: number; minZ: number; maxZ: number;
+  }
+  const BUCKET_CAP = 16;
+  const BUCKET_CELL = 200;
+  const carPools: TrafficBucket[][] = [[], [], []];
+  const lightPool: TrafficBucket[] = [];
+  const carCells: Map<number, TrafficBucket[]>[] = [new Map(), new Map(), new Map()];
+  const lightCells = new Map<number, TrafficBucket[]>();
+
+  const makeBucket = (geo: THREE.BufferGeometry, mat: THREE.Material): TrafficBucket => {
+    const mesh = new THREE.InstancedMesh(geo, mat, BUCKET_CAP);
+    mesh.count = 0;
+    mesh.visible = false;
+    mesh.frustumCulled = true;
+    // Critical: static cell-split must never touch live traffic buckets
+    mesh.userData.noCellSplit = true;
     mesh.castShadow = false;
     mesh.receiveShadow = false;
-
-    // Bake static parked car matrices and paint colors
-    parkedByKind[kindIdx].forEach((p, idx) => {
-      const len = Math.hypot(-p.dr, p.do_) || 1;
-      const fx = -p.dr / len;
-      const fz = p.do_ / len;
-      scratchFwd.set(fx, 0, fz);
-      scratchRight.crossVectors(UP_AXIS, scratchFwd).normalize();
-      scratchUp.crossVectors(scratchFwd, scratchRight);
-      scratchMat.makeBasis(scratchRight, scratchUp, scratchFwd);
-      scratchMat.setPosition(-p.r, 0, p.o);
-      mesh.setMatrixAt(idx, scratchMat);
-      mesh.setColorAt(idx, scratchColor.setHex(p.colorHex));
-    });
-
-    meshes.push(mesh);
+    mesh.renderOrder = 1;
+    mesh.raycast = () => {};
     group.add(mesh);
-  }
+    return { mesh, slot: 0, minX: Infinity, maxX: -Infinity, minY: Infinity, maxY: -Infinity, minZ: Infinity, maxZ: -Infinity };
+  };
+  const bucketFor = (
+    pool: TrafficBucket[],
+    cells: Map<number, TrafficBucket[]>,
+    geo: THREE.BufferGeometry,
+    mat: THREE.Material,
+    x: number,
+    z: number
+  ): TrafficBucket => {
+    const key = (Math.floor(x / BUCKET_CELL) + 64) * 128 + (Math.floor(z / BUCKET_CELL) + 64);
+    let list = cells.get(key);
+    if (!list) {
+      list = [];
+      cells.set(key, list);
+    }
+    for (const bucket of list) if (bucket.slot < BUCKET_CAP) return bucket;
+    const bucket = makeBucket(geo, mat);
+    list.push(bucket);
+    pool.push(bucket);
+    return bucket;
+  };
+  const growBucket = (b: TrafficBucket, x: number, y: number, z: number) => {
+    if (x - 2.6 < b.minX) b.minX = x - 2.6;
+    if (x + 2.6 > b.maxX) b.maxX = x + 2.6;
+    if (y - 0.2 < b.minY) b.minY = y - 0.2;
+    if (y + 1.8 > b.maxY) b.maxY = y + 1.8;
+    if (z - 2.6 < b.minZ) b.minZ = z - 2.6;
+    if (z + 2.6 > b.maxZ) b.maxZ = z + 2.6;
+  };
+  const putCar = (kindIdx: number, x: number, y: number, z: number, mat: THREE.Matrix4, colorHex: number) => {
+    const b = bucketFor(carPools[kindIdx], carCells[kindIdx], carGeos[kindIdx], carMat, x, z);
+    const slot = b.slot++;
+    b.mesh.setMatrixAt(slot, mat);
+    b.mesh.setColorAt(slot, scratchColor.setHex(colorHex));
+    growBucket(b, x, y, z);
+  };
 
-  // Parked cars pool by radius too. Active cars (parked inside the radius +
-  // moving/highway cars in the band) are compacted into the front of each
-  // kind's instance buffer every update and mesh.count is set to just those,
-  // so pooled cars cost zero vertices. Before this, every car in Nashville
-  // was submitted at scale 0.001 — ~248k triangles a frame on a phone.
+  // Parked cars pool by radius too; active cars are written into their
+  // cell buckets every update, pooled cars cost zero vertices.
   const parkedBase: { kindIdx: number; x: number; z: number; mat: THREE.Matrix4; colorHex: number }[] = [];
   parkedByKind.forEach((list, kindIdx) => {
-    list.forEach((pk, idx) => {
-      const mat = new THREE.Matrix4();
-      meshes[kindIdx].getMatrixAt(idx, mat);
+    list.forEach((pk) => {
+      const len = Math.hypot(-pk.dr, pk.do_) || 1;
+      scratchFwd.set(-pk.dr / len, 0, pk.do_ / len);
+      scratchRight.crossVectors(UP_AXIS, scratchFwd).normalize();
+      scratchUp.crossVectors(scratchFwd, scratchRight);
+      const mat = new THREE.Matrix4().makeBasis(scratchRight, scratchUp, scratchFwd);
+      mat.setPosition(-pk.r, 0, pk.o);
       parkedBase.push({ kindIdx, x: -pk.r, z: pk.o, mat, colorHex: pk.colorHex });
     });
   });
@@ -941,21 +1019,7 @@ export function buildCityTraffic(light = false): CityTrafficHandle {
     else highwayGroups.set(car.laneKey, [car]);
   }
 
-  // Assign moving car paint colors
-  for (let i = 0; i < movingCars.length; i += 1) {
-    const car = movingCars[i];
-    meshes[car.kindIdx].setColorAt(car.instanceIdx, scratchColor.setHex(movingColors[i]));
-  }
-  for (let i = 0; i < highwayCars.length; i += 1) {
-    const car = highwayCars[i];
-    meshes[car.kindIdx].setColorAt(car.instanceIdx, scratchColor.setHex(highwayColors[i]));
-  }
-  for (const mesh of meshes) {
-    mesh.instanceMatrix.needsUpdate = true;
-    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-  }
-
-  // 4th draw call (night only): crisp warm-white headlights + ruby-red taillights for all moving cars
+  // Night headlights/taillights, bucketed the same way
   const lightsGeo = createLightLensGeometry();
   const lightsMat = new THREE.MeshBasicMaterial({
     vertexColors: true,
@@ -964,17 +1028,42 @@ export function buildCityTraffic(light = false): CityTrafficHandle {
     depthWrite: false,
     toneMapped: false,
   });
-  const lightsMesh = new THREE.InstancedMesh(
-    lightsGeo,
-    lightsMat,
-    Math.max(1, movingCars.length + highwayCars.length)
-  );
-  lightsMesh.count = movingCars.length + highwayCars.length;
-  lightsMesh.frustumCulled = false;
-  lightsMesh.castShadow = false;
-  lightsMesh.receiveShadow = false;
-  lightsMesh.visible = false;
-  group.add(lightsMesh);
+  const putLight = (x: number, y: number, z: number, mat: THREE.Matrix4) => {
+    const b = bucketFor(lightPool, lightCells, lightsGeo, lightsMat, x, z);
+    b.mesh.setMatrixAt(b.slot++, mat);
+    growBucket(b, x, y, z);
+  };
+  const resetBuckets = () => {
+    for (const pool of [...carPools, lightPool]) {
+      for (const b of pool) {
+        b.slot = 0;
+        b.minX = b.minY = b.minZ = Infinity;
+        b.maxX = b.maxY = b.maxZ = -Infinity;
+      }
+    }
+  };
+  const finalizeBuckets = (pool: TrafficBucket[], show: boolean) => {
+    for (const b of pool) {
+      b.mesh.count = b.slot;
+      b.mesh.visible = show && b.slot > 0;
+      if (b.slot === 0) continue;
+      const cx = (b.minX + b.maxX) / 2;
+      const cy = (b.minY + b.maxY) / 2;
+      const cz = (b.minZ + b.maxZ) / 2;
+      const radius = Math.hypot(b.maxX - cx, b.maxY - cy, b.maxZ - cz);
+      if (!b.mesh.boundingSphere) b.mesh.boundingSphere = new THREE.Sphere();
+      b.mesh.boundingSphere.center.set(cx, cy, cz);
+      b.mesh.boundingSphere.radius = radius;
+      b.mesh.instanceMatrix.clearUpdateRanges();
+      b.mesh.instanceMatrix.addUpdateRange(0, b.slot * 16);
+      b.mesh.instanceMatrix.needsUpdate = true;
+      if (b.mesh.instanceColor) {
+        b.mesh.instanceColor.clearUpdateRanges();
+        b.mesh.instanceColor.addUpdateRange(0, b.slot * 3);
+        b.mesh.instanceColor.needsUpdate = true;
+      }
+    }
+  };
 
   // Half-wheelbase probe distance for smooth bridge ramp pitch alignment
   const PITCH_HALF = 2.0;
@@ -1013,7 +1102,6 @@ export function buildCityTraffic(light = false): CityTrafficHandle {
       parkedActive = parkedBase.length;
     }
     const lightsOn = lamps > 0.15;
-    lightsMesh.visible = lightsOn;
     if (lightsOn) {
       const glowAlpha = (lamps - 0.15) / 0.45;
       lightsMat.opacity = glowAlpha > 1 ? 1 : glowAlpha;
@@ -1076,13 +1164,10 @@ export function buildCityTraffic(light = false): CityTrafficHandle {
       }
     }
 
-    // Compact active cars into the front of each buffer (see parkedBase).
-    const slots = [0, 0, 0];
-    let lightSlot = 0;
+    // Write active cars into their 200m cell buckets (see parkedBase).
+    resetBuckets();
     for (const pk of parkedInside) {
-      const slot = slots[pk.kindIdx]++;
-      meshes[pk.kindIdx].setMatrixAt(slot, pk.mat);
-      meshes[pk.kindIdx].setColorAt(slot, scratchColor.setHex(pk.colorHex));
+      putCar(pk.kindIdx, pk.x, 0, pk.z, pk.mat, pk.colorHex);
     }
 
     for (let i = 0; i < movingCars.length; i += 1) {
@@ -1126,12 +1211,8 @@ export function buildCityTraffic(light = false): CityTrafficHandle {
 
       if (sc <= 0.001) continue; // pooled: not submitted at all
       scratchMat.setPosition(x, y, z);
-      const slot = slots[car.kindIdx]++;
-      meshes[car.kindIdx].setMatrixAt(slot, scratchMat);
-      meshes[car.kindIdx].setColorAt(slot, scratchColor.setHex(movingColors[i]));
-      if (lightsOn) {
-        lightsMesh.setMatrixAt(lightSlot++, scratchMat);
-      }
+      putCar(car.kindIdx, x, y, z, scratchMat, movingColors[i]);
+      if (lightsOn) putLight(x, y, z, scratchMat);
     }
 
     // Interstate cars: same braking manners as street traffic (queue behind
@@ -1222,29 +1303,19 @@ export function buildCityTraffic(light = false): CityTrafficHandle {
       }
       if (sc <= 0.001) continue; // pooled: not submitted at all
       scratchMat.setPosition(x, at.y, z);
-      const slot = slots[car.kindIdx]++;
-      meshes[car.kindIdx].setMatrixAt(slot, scratchMat);
-      meshes[car.kindIdx].setColorAt(slot, scratchColor.setHex(highwayColors[i]));
-      if (lightsOn) lightsMesh.setMatrixAt(lightSlot++, scratchMat);
+      putCar(car.kindIdx, x, at.y, z, scratchMat, highwayColors[i]);
+      if (lightsOn) putLight(x, at.y, z, scratchMat);
     }
 
-    for (let k = 0; k < 3; k += 1) {
-      meshes[k].count = slots[k];
-      meshes[k].instanceMatrix.needsUpdate = true;
-      if (meshes[k].instanceColor) meshes[k].instanceColor.needsUpdate = true;
-    }
-    lightsMesh.count = lightSlot;
-    if (lightsOn) {
-      lightsMesh.instanceMatrix.needsUpdate = true;
-    }
+    for (const pool of carPools) finalizeBuckets(pool, true);
+    finalizeBuckets(lightPool, lightsOn);
   };
 
   // Seed initial moving car transforms at time = 0
   update(0, 0);
 
   const dispose = (): void => {
-    for (const mesh of meshes) mesh.dispose();
-    lightsMesh.dispose();
+    for (const pool of [...carPools, lightPool]) for (const b of pool) b.mesh.dispose();
     for (const geo of carGeos) geo.dispose();
     lightsGeo.dispose();
     carMat.dispose();

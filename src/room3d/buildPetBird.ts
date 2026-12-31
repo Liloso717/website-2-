@@ -268,6 +268,12 @@ export function buildPetBird(): PetBirdHandle {
   let wantFollow = false;
   let lastBiggsOutside = false;
   let chirpHop = 0;
+  const scratchPos = new THREE.Vector3();
+  const scratchAhead = new THREE.Vector3();
+  const scratchTarget = new THREE.Vector3();
+  const scratchBefore = new THREE.Vector3();
+  const scratchMove = new THREE.Vector3();
+  const scratchDir = new THREE.Vector3();
   let audio: AudioContext | null = null;
 
   group.position.copy(spot.at);
@@ -390,8 +396,8 @@ export function buildPetBird(): PetBirdHandle {
         const t = Math.min(1, flyT);
         // Ease in and out so take-off and landing are gentle
         const eased = t * t * (3 - 2 * t);
-        const pos = curve.getPointAt(eased);
-        const ahead = curve.getPointAt(Math.min(1, eased + 0.012));
+        const pos = curve.getPointAt(eased, scratchPos);
+        const ahead = curve.getPointAt(Math.min(1, eased + 0.012), scratchAhead);
         group.position.copy(pos);
         const wantHeading = Math.atan2(ahead.x - pos.x, ahead.z - pos.z);
         let turn = wantHeading - heading;
@@ -410,7 +416,7 @@ export function buildPetBird(): PetBirdHandle {
         // Loops round Biggs, a little above his head, never through the house:
         // only entered while he's outside, and it bails to a perch if he goes in
         const a = elapsed * 0.85;
-        const target = new THREE.Vector3(
+        const target = scratchTarget.set(
           biggs.x + Math.cos(a) * 1.7,
           Math.max(biggs.y + 1.55 + Math.sin(elapsed * 1.7) * 0.25, 1.7),
           biggs.z + Math.sin(a) * 1.7
@@ -418,17 +424,19 @@ export function buildPetBird(): PetBirdHandle {
         // Never through the house: if the loop would swing inside the
         // footprint below the roof, flatten it against the nearest wall
         if (target.y < 8.6 && target.x > HOUSE.x0 && target.x < HOUSE.x1 && target.z > HOUSE.z0 && target.z < HOUSE.z1) {
-          const pushes: [number, () => void][] = [
-            [target.x - HOUSE.x0, () => (target.x = HOUSE.x0 - 0.4)],
-            [HOUSE.x1 - target.x, () => (target.x = HOUSE.x1 + 0.4)],
-            [target.z - HOUSE.z0, () => (target.z = HOUSE.z0 - 0.4)],
-            [HOUSE.z1 - target.z, () => (target.z = HOUSE.z1 + 0.4)],
-          ];
-          pushes.sort((p, q) => p[0] - q[0])[0][1]();
+          const d0 = target.x - HOUSE.x0;
+          const d1 = HOUSE.x1 - target.x;
+          const d2 = target.z - HOUSE.z0;
+          const d3 = HOUSE.z1 - target.z;
+          const nearest = Math.min(d0, d1, d2, d3);
+          if (nearest === d0) target.x = HOUSE.x0 - 0.4;
+          else if (nearest === d1) target.x = HOUSE.x1 + 0.4;
+          else if (nearest === d2) target.z = HOUSE.z0 - 0.4;
+          else target.z = HOUSE.z1 + 0.4;
         }
-        const before = group.position.clone();
+        const before = scratchBefore.copy(group.position);
         group.position.lerp(target, Math.min(1, dt * 2.4));
-        const move = group.position.clone().sub(before);
+        const move = scratchMove.copy(group.position).sub(before);
         if (move.lengthSq() > 0.000001) {
           const wantHeading = Math.atan2(move.x, move.z);
           let turn = wantHeading - heading;
@@ -460,7 +468,7 @@ export function buildPetBird(): PetBirdHandle {
         if (roamTarget) {
           hopT += dt * 2.6;
           const hop = Math.abs(Math.sin(hopT * Math.PI));
-          const dir = roamTarget.clone().sub(group.position);
+          const dir = scratchDir.copy(roamTarget).sub(group.position);
           dir.y = 0;
           const dist = dir.length();
           if (dist > 0.01) {

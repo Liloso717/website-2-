@@ -289,6 +289,9 @@ export function createMirrors(specs: MirrorSpec[], { renderer, scene, isMobile, 
           continue;
         }
         mirror.unseen = 0;
+        // Under real strain a small mirror's projective picture already
+        // tracks the camera; skip its second scene draw entirely.
+        if (isMobile && quality >= 2 && size < 0.18) continue;
         // Redraw cadence: a big lively mirror at ~3fps on a phone read
         // as steppy, Biggs jumping pose to pose in the glass. ~4.5fps
         // when it's big and he's moving is the compromise that keeps
@@ -298,7 +301,7 @@ export function createMirrors(specs: MirrorSpec[], { renderer, scene, isMobile, 
         // When the adaptive sharpness has already stepped down, the phone
         // is struggling: mirror redraws (a second scene draw) space out too.
         // The projective picture tracks the camera between redraws.
-        const strain = isMobile ? (quality >= 2 ? 2.2 : quality >= 1 ? 1.6 : 1) : 1;
+        const strain = isMobile ? (quality >= 3 ? 3 : quality >= 2 ? 2.2 : quality >= 1 ? 1.6 : 1) : 1;
         const every = isMobile
           ? (!lively
             ? 0.6

@@ -1561,6 +1561,9 @@ export function buildAquarium(): { museum: THREE.Group; biggs: THREE.Group; pill
   // camera is out in Nashville.
   const dummy = new THREE.Object3D();
   const steer = new THREE.Vector3();
+  const nextScratch = new THREE.Vector3();
+  const lookScratch = new THREE.Vector3();
+  const speciesMeshes = [...new Set(fish.map((f) => f.mesh))];
   const centre = new THREE.Vector3(CX, 5.2, 0.4);
   let last = 0;
   let lastT = performance.now() / 1000;
@@ -1639,7 +1642,7 @@ export function buildAquarium(): { museum: THREE.Group; biggs: THREE.Group; pill
       } else {
         steer.normalize().multiplyScalar(f.speed * (eating ? 1.8 : 1));
         f.vel.lerp(steer, Math.min(1, dt * 1.7));
-        const next = f.pos.clone().addScaledVector(f.vel, dt);
+        const next = nextScratch.copy(f.pos).addScaledVector(f.vel, dt);
         if (insideTank(next.x, next.y, next.z, 0.04)) {
           f.pos.copy(next);
         } else {
@@ -1654,7 +1657,7 @@ export function buildAquarium(): { museum: THREE.Group; biggs: THREE.Group; pill
       f.puff += ((eating && f.species === 'puffer' ? 1 : 0) - f.puff) * Math.min(1, dt * 2.2);
       dummy.position.copy(f.pos);
       dummy.position.y += Math.sin(t * (f.species === 'stingray' ? 1.1 : 1.6) + f.phase) * (f.species === 'stingray' ? 0.035 : 0.018);
-      dummy.lookAt(f.pos.clone().add(f.vel));
+      dummy.lookAt(lookScratch.copy(f.pos).add(f.vel));
       dummy.rotateZ(
         f.species === 'stingray'
           ? Math.sin(t * 2.3 + f.phase) * 0.38
@@ -1665,10 +1668,7 @@ export function buildAquarium(): { museum: THREE.Group; biggs: THREE.Group; pill
       dummy.updateMatrix();
       f.mesh.setMatrixAt(f.index, dummy.matrix);
     });
-    plan.forEach(({ species }) => {
-      const mesh = fish.find((f) => f.species === species)?.mesh;
-      if (mesh) mesh.instanceMatrix.needsUpdate = true;
-    });
+    for (const mesh of speciesMeshes) mesh.instanceMatrix.needsUpdate = true;
     bubbles.forEach((b, i) => {
       b.y += b.speed * dt;
       if (!insideTank(b.x, b.y, b.z, 0.06)) Object.assign(b, bubbleHome(b.v));

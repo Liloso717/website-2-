@@ -827,7 +827,19 @@ const POSE_TARGETS: Record<Exclude<BiggsResolvedPose, 'walk'>, PoseTarget> = {
   showroom: SHOWROOM_SHOP_STOPS[0],
 };
 
-const liveSkySlot = (): TimeOfDayMode => nashvilleSun(new Date()).slot;
+// Cached 20s: this was constructing Intl formatters ~1,000×/min via snapshot
+// polls and per-frame car-interior reads. Sky slot/label lag ≤20s is invisible.
+let liveSunCache: ReturnType<typeof nashvilleSun> | null = null;
+let liveSunCacheAt = 0;
+const liveSun = () => {
+  const now = Date.now();
+  if (!liveSunCache || now - liveSunCacheAt > 20_000) {
+    liveSunCache = nashvilleSun(new Date(now));
+    liveSunCacheAt = now;
+  }
+  return liveSunCache;
+};
+const liveSkySlot = (): TimeOfDayMode => liveSun().slot;
 
 const TIME_PALETTES: Record<
   TimeOfDayMode,
@@ -1338,8 +1350,19 @@ function saveQuality(level: number) {
   }
 }
 
-export function createVillaScene(options: VillaSceneOptions): VillaSceneController {
+export async function createVillaScene(options: VillaSceneOptions): Promise<VillaSceneController> {
   const { container } = options;
+  let disposed = false;
+  // Chunked build: yield to the main thread between heavy blocks so the
+  // loading spinner keeps spinning instead of freezing for the whole build.
+  let lastBuildYield = performance.now();
+  const yieldBuild = async () => {
+    if (performance.now() - lastBuildYield < 12) return;
+    const scheduler = (window as unknown as { scheduler?: { yield?: () => Promise<void> } }).scheduler;
+    if (scheduler?.yield) await scheduler.yield();
+    else await new Promise<void>((resolve) => window.setTimeout(resolve, 0));
+    lastBuildYield = performance.now();
+  };
   const isMobile = isMobileOrLowMemDevice() || window.innerWidth < 768;
   const isSoftwareGpu = detectSoftwareWebGL();
   const isWeakGpu = isSoftwareGpu || detectWeakGpu();
@@ -1535,7 +1558,9 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   // BUILD SCENE MODULES (TEXTURES, ARCHITECTURE, CARS, BIGGS)
   // =========================================================
   const textures = createVillaTextures(isMobile);
+  await yieldBuild();
   const villa = buildVillaArchitecture(textures);
+  await yieldBuild();
   const cars = buildDrivewayCars();
   // Every house point light except the two outdoor lamps (those already toggle
   // on phones after dark): the four interior lamps plus the museum tank's two blue
@@ -1548,6 +1573,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     if (obj.isPointLight && !villa.exteriorLights.includes(obj)) houseCoreLights.push(obj);
   });
   const biggs = buildBiggsCharacter(textures, options.initialOutfit ?? 'teal-tank');
+  await yieldBuild();
 
   scene.add(villa.group);
   scene.add(cars.group);
@@ -5052,7 +5078,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       floor: currentFloor,
       isMoving: waypoints.length > 0 || Boolean(roofWalk?.route.length),
       resolvedTimeSlot,
-      skyLabel: skyReadout(nashvilleSun(new Date()), skyWeather),
+      skyLabel: skyReadout(liveSun(), skyWeather),
       statusText: computeStatusText(),
       shoppingSpotLabel: SHOWROOM_SHOP_STOPS[showroomStopIndex % SHOWROOM_SHOP_STOPS.length].label,
       baggedCount: bagItemCount,
@@ -5637,6 +5663,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   // =========================================================
   // THINGS TO USE: floating icons, a prompt when he's next to one, and rings on the floor
   // =========================================================
+  await yieldBuild();
   const nav = createVillaNav([
     ...villa.interactables.filter((o) => o.userData.villaAction !== 'window'),
     ...villa.obstacles,
@@ -6213,6 +6240,13 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       museumVisHold = x < MUSEUM_EDGE_X && y > 3.3 && camera.zoom > 1.35;
     }
     return museumVisHold;
+  };
+
+  /** Loft detailed furniture only when upstairs/in view — not at showroom boot */
+  const loftInView = () => {
+    if (isPerspectivePov()) return currentFloor !== 'downstairs' && !inMuseum() && !onRoof();
+    const { y } = controls.target;
+    return (y > 3.3 && camera.zoom > 1.1 && !museumInView()) || currentFloor !== 'downstairs';
   };
 
   /** Uses whatever was tapped, or anything on it. `at` is the exact point. False if it's just decoration. */
@@ -7509,7 +7543,6 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     swTimerId = window.setTimeout(poll, 5);
   };
   const MIRROR_STOP_LIST = Object.values(MIRROR_STOPS);
-  let disposed = false;
 
   const shinyMaterials = new Set<any>();
   const glossMaterials = new Set<any>();
@@ -7572,6 +7605,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   // The cars themselves stay whole: their bodies join under each car, so they can be driven.
   // (The Maybach and Supercar join in detailedRooms, under the car, for the same reason.)
   batchStatic(cars.group, [...[...carStandIns.values()].flat(), ...cars.carClickTargets]);
+  await yieldBuild();
   const rooms = detailedRooms({
     parent: villa.group,
     standIns: [
@@ -9989,12 +10023,15 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     // cooked at full sharpness for ~11s before the first step down. 2.5s covers the opening texture
     // burst (long load gaps don't count toward it), and ~1s of sustained slow frames is proof enough;
     // a wrong step down still climbs back up below, and the saved level only ever moves one step.
-    if (gap > 0.25 || (age += gap) < 1.2) return;
+    // Cap instead of ignore: sustained <4fps must still step down. One
+    // tab-switch gap adds only 0.5 to slowFor, under the 0.6 threshold.
+    const cappedGap = Math.min(gap, 0.25);
+    if ((age += cappedGap) < 1.2) return;
     // Hard lag (under ~20fps) counts double so it reaches a step in ~0.3s;
     // 24-30fps counts half — a GPU-bound 30fps still steps down instead of
     // juddering at full sharpness forever, just more slowly.
-    slowFor = gap > 0.05 ? slowFor + gap * 2 : gap > 0.034 ? slowFor + gap : Math.max(0, slowFor - gap * 2); // capped-30fps phones never step down: blur wouldn't speed them
-    smoothFor = gap < 0.018 ? smoothFor + gap : Math.max(0, smoothFor - gap * 4);
+    slowFor = cappedGap > 0.05 ? slowFor + cappedGap * 2 : cappedGap > 0.034 ? slowFor + cappedGap : Math.max(0, slowFor - cappedGap * 2); // capped-30fps phones never step down: blur wouldn't speed them
+    smoothFor = cappedGap < 0.018 ? smoothFor + cappedGap : Math.max(0, smoothFor - cappedGap * 4);
     if (slowFor > 0.6) {
       if (sharp && stillStep < STILL_STEPS.length - 1) {
         stillStep += 1;
@@ -10829,7 +10866,9 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     shadowAge += dt;
     const every = moving
       ? isMobile
-        ? quality >= 2
+        ? quality >= 3
+          ? 0.55
+          : quality >= 2
           ? 0.4
           : quality >= 1
           ? 0.32
@@ -10957,6 +10996,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     );
   };
 
+  await yieldBuild();
   const mirrors = createMirrors(villa.mirrors, {
     renderer,
     scene,
@@ -11870,7 +11910,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       inNashville
         ? { loft: false, showroom: false, outside: true, studio: false, museum: false }
         : {
-            loft: true,
+            loft: cutawayEnabled || loftInView(),
             showroom: true,
             outside: true,
             studio: cutawayEnabled || studioInView(),
@@ -12034,6 +12074,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   const tvToCam = new THREE.Vector3();
   const tvCorner = new THREE.Vector3();
 
+  await yieldBuild();
   applyActivityMode(activityMode);
   animate();
 
