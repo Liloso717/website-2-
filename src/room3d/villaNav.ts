@@ -39,7 +39,8 @@ const SOLID: Record<NavFloor, [number, number, number, number][]> = {
     // Wall between the shop, and the studio and entry hall, with a doorway at the back and one further on
     [-0.80, -0.52, BACK_WAY.z1 + 0.04, HALL_DOORWAY.z0],
     [-0.80, -0.52, HALL_DOORWAY.z1, 1.85 + DEEPER],
-    [-3.3, -0.7, HALL.z0 - 0.14, HALL.z0 + 0.42], // back of the entry hall, and the ice statue at its end (doorways either side stay clear)
+    [-3.3, -0.7, HALL.z0 - 0.14, HALL.z0], // back wall of the entry hall
+    [-2.87, -1.13, HALL.z0, HALL.z0 + 0.42], // ice statue footprint only — the hall corners beside it stay walkable
     [-3.31, -3.17, HALL.z0 - 0.1, HALL_DOORWAY.z0],
     [-3.31, -3.17, HALL_DOORWAY.z1, 1.3 + DEEPER],
     [-3.2, -2.68, HALL.z0, HALL.z0 + 0.6], // the hall's plant
@@ -216,39 +217,52 @@ export function createVillaNav(furniture: THREE.Object3D[]): VillaNav {
     return { x: a.x0 + (i % cols) * CELL, z: a.z0 + Math.floor(i / cols) * CELL };
   };
 
-  const nearestCell = (floor: NavFloor, x: number, z: number) => {
-    const { blocked } = grids[floor];
-    const start = toCell(floor, x, z);
-    if (!blocked[start]) return start;
-    let best = start;
+  // Expanding-ring search round the target cell: the closest open cell
+  // is almost always a step or two away, so this touches a handful of
+  // cells instead of scanning the whole ~48k-cell floor (and allocating
+  // a point object per cell) on every tap that lands in furniture.
+  const nearestCellWhere = (floor: NavFloor, x: number, z: number, ok: (i: number) => boolean) => {
+    const { cols, rows } = grids[floor];
+    const a = AREAS[floor];
+    const cc = THREE.MathUtils.clamp(Math.round((x - a.x0) / CELL), 0, cols - 1);
+    const rr = THREE.MathUtils.clamp(Math.round((z - a.z0) / CELL), 0, rows - 1);
+    let best = -1;
     let bestDist = Infinity;
-    for (let i = 0; i < blocked.length; i++) {
-      if (blocked[i]) continue;
-      const p = toPoint(floor, i);
-      const d = (p.x - x) ** 2 + (p.z - z) ** 2;
-      if (d < bestDist) {
-        bestDist = d;
-        best = i;
+    const maxRing = Math.max(cols, rows);
+    for (let ring = 0; ring <= maxRing; ring++) {
+      // Every cell in later rings is at least this far: stop once beaten
+      if (best >= 0 && (ring - 1) * CELL > Math.sqrt(bestDist)) break;
+      for (let dr = -ring; dr <= ring; dr++) {
+        for (let dc = -ring; dc <= ring; dc++) {
+          if (Math.max(Math.abs(dr), Math.abs(dc)) !== ring) continue;
+          const c = cc + dc;
+          const r = rr + dr;
+          if (c < 0 || r < 0 || c >= cols || r >= rows) continue;
+          const i = r * cols + c;
+          if (!ok(i)) continue;
+          const d = (a.x0 + c * CELL - x) ** 2 + (a.z0 + r * CELL - z) ** 2;
+          if (d < bestDist) {
+            bestDist = d;
+            best = i;
+          }
+        }
       }
     }
     return best;
   };
 
+  const nearestCell = (floor: NavFloor, x: number, z: number) => {
+    const { blocked } = grids[floor];
+    const start = toCell(floor, x, z);
+    if (!blocked[start]) return start;
+    const best = nearestCellWhere(floor, x, z, (i) => !blocked[i]);
+    return best >= 0 ? best : start;
+  };
+
   /** The closest open cell in one connected patch, or -1 when the patch has none near */
   const nearestCellInPart = (floor: NavFloor, x: number, z: number, partId: number) => {
     const { blocked, part } = grids[floor];
-    let best = -1;
-    let bestDist = Infinity;
-    for (let i = 0; i < blocked.length; i++) {
-      if (blocked[i] || part[i] !== partId) continue;
-      const p = toPoint(floor, i);
-      const d = (p.x - x) ** 2 + (p.z - z) ** 2;
-      if (d < bestDist) {
-        bestDist = d;
-        best = i;
-      }
-    }
-    return best;
+    return nearestCellWhere(floor, x, z, (i) => !blocked[i] && part[i] === partId);
   };
 
   const clear = (floor: NavFloor, a: NavPoint, b: NavPoint) => {
@@ -268,27 +282,60 @@ export function createVillaNav(furniture: THREE.Object3D[]): VillaNav {
     const { cols, rows, blocked } = grids[floor];
     const cost = new Float32Array(cols * rows).fill(Infinity);
     const from = new Int32Array(cols * rows).fill(-1);
-    const open = new Set<number>([start]);
     const goalC = goal % cols;
     const goalR = Math.floor(goal / cols);
     const guess = (i: number) => Math.hypot((i % cols) - goalC, Math.floor(i / cols) - goalR);
     cost[start] = 0;
-    while (open.size) {
-      let at = -1;
-      let low = Infinity;
-      open.forEach((i) => {
-        const f = cost[i] + guess(i);
-        if (f < low) {
-          low = f;
-          at = i;
+    const done = new Uint8Array(cols * rows);
+    // Binary heap by f-score. The old open-Set was rescanned in full for
+    // every cell popped — O(open^2) on a ~48k-cell floor, a visible hitch
+    // between tapping a destination and Biggs setting off.
+    const heapF: number[] = [guess(start)];
+    const heapI: number[] = [start];
+    const heapPush = (f: number, i: number) => {
+      heapF.push(f);
+      heapI.push(i);
+      let at = heapF.length - 1;
+      while (at > 0) {
+        const parent = (at - 1) >> 1;
+        if (heapF[parent] <= heapF[at]) break;
+        [heapF[parent], heapF[at]] = [heapF[at], heapF[parent]];
+        [heapI[parent], heapI[at]] = [heapI[at], heapI[parent]];
+        at = parent;
+      }
+    };
+    const heapPop = (): number => {
+      const top = heapI[0];
+      const lastF = heapF.pop()!;
+      const lastI = heapI.pop()!;
+      if (heapF.length) {
+        heapF[0] = lastF;
+        heapI[0] = lastI;
+        let at = 0;
+        for (;;) {
+          const left = at * 2 + 1;
+          const right = left + 1;
+          let small = at;
+          if (left < heapF.length && heapF[left] < heapF[small]) small = left;
+          if (right < heapF.length && heapF[right] < heapF[small]) small = right;
+          if (small === at) break;
+          [heapF[small], heapF[at]] = [heapF[at], heapF[small]];
+          [heapI[small], heapI[at]] = [heapI[at], heapI[small]];
+          at = small;
         }
-      });
+      }
+      return top;
+    };
+    while (heapF.length) {
+      const at = heapPop();
+      if (done[at]) continue;
+      done[at] = 1;
       if (at === goal) {
         const cells = [at];
-        while (from[at] >= 0) cells.unshift((at = from[at]));
+        let cur = at;
+        while (from[cur] >= 0) cells.unshift((cur = from[cur]));
         return cells;
       }
-      open.delete(at);
       const c = at % cols;
       const r = Math.floor(at / cols);
       for (let dr = -1; dr <= 1; dr++) {
@@ -303,7 +350,7 @@ export function createVillaNav(furniture: THREE.Object3D[]): VillaNav {
           if (total < cost[next]) {
             cost[next] = total;
             from[next] = at;
-            open.add(next);
+            heapPush(total + guess(next), next);
           }
         }
       }

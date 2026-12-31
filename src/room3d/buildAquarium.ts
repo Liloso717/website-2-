@@ -637,9 +637,6 @@ export function buildAquarium(): { museum: THREE.Group; biggs: THREE.Group; pill
     const archLightBar = new THREE.Mesh(new THREE.BoxGeometry(A.x1 - A.x0 - 0.12, 0.025, A.z1 - A.z0 - 0.3), new THREE.MeshBasicMaterial({ color: 0xbfeaff }));
     archLightBar.position.set((A.x0 + A.x1) / 2, A.topY - 0.06, (A.z0 + A.z1) / 2);
     pillar.add(archLightBar);
-    const doorLight = new THREE.PointLight(0x2fa8d8, 1.5, 4.5, 1.8);
-    doorLight.position.set((A.x0 + A.x1) / 2, 6.15, (A.z0 + A.z1) / 2);
-    pillar.add(doorLight);
   }
   tapPane(pillar, { ...PILLAR_TANK, z1: DOORWAY_ARCH.z0 }, 'pillar wall tank, tap to feed');
   tapPane(pillar, { ...PILLAR_TANK, z0: DOORWAY_ARCH.z1 }, 'pillar wall tank, tap to feed');
@@ -745,9 +742,6 @@ export function buildAquarium(): { museum: THREE.Group; biggs: THREE.Group; pill
       cap.raycast = () => {};
       museum.add(cap);
     });
-    const archLight = new THREE.PointLight(0x2fa8d8, 1.4, 4.5, 1.8);
-    archLight.position.set(0.55, archBottomY(1.6) + 0.5, 1.6);
-    museum.add(archLight);
   }
 
   // East surround channel: the aquarium wraps round the staircase —
@@ -846,9 +840,6 @@ export function buildAquarium(): { museum: THREE.Group; biggs: THREE.Group; pill
     // Cross channel under the flight, arch -> east surround, top below treads
     panel(rows(1.5, 2.0, 6, (z) => [new THREE.Vector3(STAIR_ARCH.x1, stairSlopeY(z) - 0.38, z), new THREE.Vector3(E.x0, stairSlopeY(z) - 0.38, z)]), glassMat, 'tank cross channel under stairs, clear of dry steps', 7);
     panel(rows(1.5, 2.0, 6, (z) => [new THREE.Vector3(STAIR_ARCH.x1, archBottomY(z), z), new THREE.Vector3(E.x0, archBottomY(z), z)]), pour, 'tank cross channel bed under stairs, no tiger print');
-    const light = new THREE.PointLight(0x2fa8d8, 2.0, 4.5, 1.8);
-    light.position.set(1.25, surroundBottomY(1.75) + 0.8, 1.75);
-    museum.add(light);
   }
   // The arched stairway entrance: tank arch band over the entrance
   // at the foot of the roof stairs + east tank pillar leg. Biggs
@@ -938,9 +929,6 @@ export function buildAquarium(): { museum: THREE.Group; biggs: THREE.Group; pill
     // No south glass on the pillar any more: that face is open water
     // into the pillar wall tank expanding south from it — the tank's
     // own south end glass closes the far end instead.
-    const entLight = new THREE.PointLight(0x2fa8d8, 1.6, 4.5, 1.8);
-    entLight.position.set(0.3, 6.1, 3.35);
-    museum.add(entLight);
   }
 
   // The ARCH TANK tunnel over the whole roof stair flight (Mike's
@@ -1062,22 +1050,23 @@ export function buildAquarium(): { museum: THREE.Group; biggs: THREE.Group; pill
       cap.renderOrder = 7; cap.raycast = () => {};
       museum.add(cap);
     });
-    const tunnelLight = new THREE.PointLight(0x2fa8d8, 1.8, 5, 1.8);
-    tunnelLight.position.set(0.1, tunnelUnderY(0.1, 1.9) + 0.6, 1.9);
-    museum.add(tunnelLight);
   }
-  // Soft blue spill both sides of the big tank, both halves
+  // Soft blue spill from the tank: THREE lights for the whole connected
+  // aquarium (museum side, loft side, pillar/doorway side), retuned
+  // stronger/wider to cover the arch, surround, entrance and tunnel.
+  // It used to be eleven point lights (six spill + five fixtures) and
+  // in a forward renderer every lit pixel pays for every one of them,
+  // wherever it is — that was the single biggest phone cost in the
+  // house. The glow edges, light bars and emissive water carry the
+  // rest of the read exactly as before.
   const spill = (parent: THREE.Group, v: TankBounds, side: number, strength: number) => {
-    const light = new THREE.PointLight(0x2fa8d8, strength, 6.5, 1.7);
+    const light = new THREE.PointLight(0x2fa8d8, strength, 8.5, 1.7);
     light.position.set(side < 0 ? v.x0 - 0.45 : v.x1 + 0.45, (v.y0 + v.y1) / 2, (v.z0 + v.z1) / 2);
     parent.add(light);
   };
-  spill(museum, MUSEUM_TANK, -1, 2.6);
-  spill(museum, MUSEUM_TANK, 1, 1.6);
-  spill(biggs, BIGGS_TANK, 1, 2.2);
-  spill(biggs, BIGGS_TANK, -1, 1.2);
-  spill(pillar, PILLAR_TANK, 1, 1.8);
-  spill(pillar, PILLAR_TANK, -1, 1.2);
+  spill(museum, MUSEUM_TANK, -1, 3.6);
+  spill(biggs, BIGGS_TANK, 1, 3.4);
+  spill(pillar, PILLAR_TANK, 1, 2.8);
 
   // ---------- Biggs's fish: one instanced mesh per species ----------
   // Local +z is the head. Vertex colours carry the markings.
@@ -1487,7 +1476,9 @@ export function buildAquarium(): { museum: THREE.Group; biggs: THREE.Group; pill
   plan.forEach(({ species, museum: inMuseum, biggs: inBiggs, speed }) => {
     const mesh = new THREE.InstancedMesh(geos[species], fishMat, inMuseum + inBiggs);
     mesh.name = `Biggs fish: ${SPECIES_LABEL[species]} (one big tank)`;
-    mesh.frustumCulled = false;
+    // One sphere over the whole connected tank (big tank + arch tunnel +
+    // pillar): off-screen fish cost nothing, on-screen they all draw.
+    mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(0.12, 6.1, 1.2), 4.4);
     museum.add(mesh);
     for (let i = 0; i < inMuseum + inBiggs; i++) {
       const home = i < inMuseum ? MUSEUM_TANK : BIGGS_TANK;
@@ -1514,7 +1505,7 @@ export function buildAquarium(): { museum: THREE.Group; biggs: THREE.Group; pill
     FLAKES
   );
   flakeMesh.name = 'fish food, dropped when players feed either half of the tank';
-  flakeMesh.frustumCulled = false;
+  flakeMesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(0.12, 6.1, 1.2), 4.4);
   museum.add(flakeMesh);
   const flakes = Array.from({ length: FLAKES }, () => ({ pos: new THREE.Vector3(), live: false, floor: MUSEUM_TANK.y0 + 0.2 }));
   let fed = -Infinity;
@@ -1548,7 +1539,7 @@ export function buildAquarium(): { museum: THREE.Group; biggs: THREE.Group; pill
     BUBBLES
   );
   bubbleMesh.name = 'bubbles in the one big tank';
-  bubbleMesh.frustumCulled = false;
+  bubbleMesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(0.12, 6.1, 1.2), 4.4);
   bubbleMesh.renderOrder = 5;
   museum.add(bubbleMesh);
   const bubbleHome = (v: TankBounds) => ({
@@ -1689,5 +1680,71 @@ export function buildAquarium(): { museum: THREE.Group; biggs: THREE.Group; pill
   const driver = fish[0].mesh;
   driver.onBeforeRender = (_renderer: THREE.WebGLRenderer, _scene: THREE.Scene, camera: THREE.PerspectiveCamera) => swim(camera);
   swim(new THREE.PerspectiveCamera());
+
+  // Join the hundreds of tiny glow-edge / polished-edge boxes into one
+  // mesh per material per tank group. Same geometry, same materials,
+  // same look — the phone just stops paying ~500 transparent draw
+  // calls (and the per-frame scene-graph walk over them) for trim.
+  // Originals stay tap-only so tap-to-feed raycasts are unchanged.
+  const joinTrim = (group: THREE.Group) => {
+    group.updateWorldMatrix(true, true);
+    const toGroup = new THREE.Matrix4().copy(group.matrixWorld).invert();
+    for (const mat of [glowMat, polishedEdge]) {
+      const pieces: THREE.Mesh[] = [];
+      group.traverse((obj: any) => {
+        if (obj.isMesh && !obj.isInstancedMesh && obj.material === mat && obj.layers.mask === 1) pieces.push(obj);
+      });
+      if (pieces.length < 2) continue;
+      let vertices = 0;
+      let corners = 0;
+      pieces.forEach((mesh: any) => {
+        vertices += mesh.geometry.getAttribute('position').count;
+        corners += mesh.geometry.index ? mesh.geometry.index.count : mesh.geometry.getAttribute('position').count;
+      });
+      const position = new Float32Array(vertices * 3);
+      const normal = new Float32Array(vertices * 3);
+      const uv = new Float32Array(vertices * 2);
+      const index = vertices > 65535 ? new Uint32Array(corners) : new Uint16Array(corners);
+      const m = new THREE.Matrix4();
+      const normalMatrix = new THREE.Matrix3();
+      const v = new THREE.Vector3();
+      let vAt = 0;
+      let iAt = 0;
+      pieces.forEach((mesh: any) => {
+        const g = mesh.geometry;
+        const pos = g.getAttribute('position');
+        const nor = g.getAttribute('normal');
+        const tex = g.getAttribute('uv');
+        m.multiplyMatrices(toGroup, mesh.matrixWorld);
+        normalMatrix.getNormalMatrix(m);
+        for (let i = 0; i < pos.count; i++) {
+          v.fromBufferAttribute(pos, i).applyMatrix4(m).toArray(position, (vAt + i) * 3);
+          v.fromBufferAttribute(nor, i).applyMatrix3(normalMatrix).normalize().toArray(normal, (vAt + i) * 3);
+          uv[(vAt + i) * 2] = tex ? tex.getX(i) : 0;
+          uv[(vAt + i) * 2 + 1] = tex ? tex.getY(i) : 0;
+        }
+        const count = g.index ? g.index.count : pos.count;
+        for (let i = 0; i < count; i++) index[iAt + i] = vAt + (g.index ? g.index.getX(i) : i);
+        vAt += pos.count;
+        iAt += count;
+        mesh.layers.set(TAP_ONLY_LAYER);
+        mesh.matrixAutoUpdate = false;
+      });
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(position, 3));
+      geo.setAttribute('normal', new THREE.BufferAttribute(normal, 3));
+      geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+      geo.setIndex(new THREE.BufferAttribute(index, 1));
+      const joined = new THREE.Mesh(geo, mat);
+      joined.name = mat === glowMat ? 'tank soft blue glow edges, joined frameless trim' : 'tank polished frameless glass edges, joined';
+      joined.renderOrder = pieces[0].renderOrder;
+      joined.matrixAutoUpdate = false;
+      joined.raycast = () => {};
+      group.add(joined);
+    }
+  };
+  joinTrim(museum);
+  joinTrim(biggs);
+  joinTrim(pillar);
   return { museum, biggs, pillar };
 }

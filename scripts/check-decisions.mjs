@@ -68,6 +68,20 @@ present('src/room3d/city/gulch.ts', /buildTheGulch/, 'The Gulch district stays i
 present('src/room3d/city/gulch.ts', /WhatLiftsYou wings mural/, 'Gulch wings mural stays in');
 present('src/room3d/cityNav.ts', /'the-gulch': \[-84, 838\]/, 'Gulch GPS street edge stays Demonbreun/12th');
 
+// Website slow + hard to move (Mike 2026-12-30): the aquarium's eleven
+// point lights were paid by every lit pixel in the house — consolidated
+// to three spill lights, and Biggs moves at real frame time (100ms cap,
+// not 50ms half-speed at low FPS) with a small joystick deadzone.
+{
+  const aquarium = files.find((f) => f.path === 'src/room3d/buildAquarium.ts');
+  const lights = aquarium ? (aquarium.text.match(/new THREE\.PointLight/g) || []).length : 99;
+  check(lights <= 1, `Aquarium point lights stay consolidated (one spill constructor, 3 lights) — found ${lights} constructors`);
+}
+present('src/room3d/createVillaScene.ts', /Math\.min\(clock\.getDelta\(\), 0\.1\)/, 'Biggs moves at real frame time, no 50ms half-speed cap');
+absent(/push < 0\.16/, 'Joystick deadzone stays small (0.08), Biggs moves on a light push');
+present('src/room3d/createVillaScene.ts', /villa\.petBird\.group/, 'Pet bird stays out of static batches so it can fly/roam');
+present('src/room3d/buildAquarium.ts', /boundingSphere = new THREE\.Sphere/, 'Aquarium fish stay frustum-culled by tank sphere, not always drawn');
+
 // iPod + GTA radio stay in, inside the 3D house
 present('src/App.tsx', /ClassicIpodPlayer/, 'Classic iPod stays in');
 present('src/App.tsx', /3D HOUSE ONLY/, 'iPod stays house-only');

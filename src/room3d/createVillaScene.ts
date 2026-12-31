@@ -7299,7 +7299,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     // is ~62m down, the longest reach is 11.5m), so the six house lamps, the
     // two outdoor ones and the parked cars' beams switch off together and the
     // city is lit by the sun, the sky and the driven car's own beam alone:
-    // 11 point lights a pixel at night in the house, 1 down in the city.
+    // (Tank spill consolidated to 3 lights; house night is ~13 point lights a pixel, 1 down in the city.)
     // The count only changes on the trip down or back up, and three.js keeps
     // both shader variants, so it compiles once each way, not per frame.
     const awayFromHouse = cityWalk || cityVisit !== null || (driving !== null && driving.state.y < -10);
@@ -7523,6 +7523,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     villa.closet.rail.group,
     villa.bookingFolder,
     villa.mailbox.group,
+    villa.petBird.group, // it flies/roams — never join it into static batches
     villa.bitcoinBoard.coin,
     ...villa.entryHall.moving,
     ...villa.scheduleWall.moving,
@@ -9808,8 +9809,8 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     // burst (long load gaps don't count toward it), and ~1s of sustained slow frames is proof enough;
     // a wrong step down still climbs back up below, and the saved level only ever moves one step.
     if (gap > 0.25 || (age += gap) < 2.5) return;
-    slowFor = gap > 0.042 ? slowFor + gap : Math.max(0, slowFor - gap * 2);
-    smoothFor = gap < 0.024 ? smoothFor + gap : Math.max(0, smoothFor - gap * 4);
+    slowFor = gap > 0.034 ? slowFor + gap : Math.max(0, slowFor - gap * 2);
+    smoothFor = gap < 0.02 ? smoothFor + gap : Math.max(0, smoothFor - gap * 4);
     if (slowFor > 1.0) {
       if (sharp && stillStep < STILL_STEPS.length - 1) {
         stillStep += 1;
@@ -9867,6 +9868,8 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   // Plain POV standing still does NOT count: idle half-rate looks identical on a
   // still scene and was a steady heat source. Any input/motion restores full rate.
   const isActive = () =>
+    Math.hypot(joystick.x, joystick.y) > 0.05 ||
+    pressedKeys.size > 0 ||
     driving !== null ||
     cityWalk ||
     elevator.phase !== 'idle' ||
@@ -10381,7 +10384,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
         speed = CITY_JOG_TOP;
       } else {
         // Loose in Nashville: free walk on the streets, same stick, chase camera
-        if (push < 0.16) {
+        if (push < 0.08) {
           if (steering) stopSteering();
           return false;
         }
@@ -10393,7 +10396,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
           biggs.root.position.z - fpCamera.position.z
         );
         heading = camYaw - stickAngle;
-        speed = (jogHeld() ? CITY_JOG_TOP : CITY_WALK_TOP) * Math.min(1, push);
+        speed = (jogHeld() ? CITY_JOG_TOP : CITY_WALK_TOP) * THREE.MathUtils.lerp(0.55, 1, THREE.MathUtils.smoothstep(push, 0.08, 0.7));
       }
       steering = parked = true;
       waypoints = [];
@@ -10466,7 +10469,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       if (waypoints.length > 0 || actComing === 'roof') return false;
       steerWaiting = false;
     }
-    if (push < 0.16) {
+    if (push < 0.08) {
       if (steering) stopSteering();
       return false;
     }
@@ -10560,8 +10563,11 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     const { root } = biggs;
     // A light push strolls, a full one is his normal walk — hold JOG (or Shift) and he jogs
     const top = jogHeld() ? JOG_TOP : WALK_TOP;
-    const wanted = top * THREE.MathUtils.lerp(0.35, 1, THREE.MathUtils.smoothstep(push, 0.16, 0.85));
-    walkSpeedCurrent = THREE.MathUtils.damp(walkSpeedCurrent, wanted, jogHeld() ? 6.5 : 9, dt);
+    const wanted = top * THREE.MathUtils.lerp(0.5, 1, THREE.MathUtils.smoothstep(push, 0.08, 0.7));
+    // From rest he steps off at once instead of ramping up through a
+    // slow first half-second; easing still smooths changes after that
+    if (walkSpeedCurrent < wanted * 0.55) walkSpeedCurrent = wanted * 0.72;
+    walkSpeedCurrent = THREE.MathUtils.damp(walkSpeedCurrent, wanted, jogHeld() ? 6.5 : 11, dt);
     steerFrom.copy(root.position);
     // Substepped so jogging never tunnels through furniture or walls
     const chunks = Math.max(1, Math.ceil((walkSpeedCurrent * dt) / 0.09));
@@ -10783,10 +10789,16 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       const headHidden = povMode === 'first-person';
       if (headHidden) biggs.setFirstPersonMode(false);
       biggs.setPlumbobVisible(false);
+      // A mirror pass is a second full scene render: Nashville 62m below
+      // contributes nothing readable in a 512px indoor reflection, so it
+      // sits this pass out (the main view keeps it, unchanged)
+      const skylineWasVisible = skyline?.group.visible ?? false;
+      if (skyline) skyline.group.visible = false;
       return () => {
         if (headHidden) biggs.setFirstPersonMode(true);
         biggs.setPlumbobVisible(!portrait?.ready);
         icons.forEach((o) => (o.visible = true));
+        if (skyline) skyline.group.visible = skylineWasVisible;
       };
     },
   });
@@ -10829,10 +10841,17 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     if (renderer.getContext().isContextLost()) return;
     watchSpeed(performance.now());
     // Nothing going on: half the frames look the same and save battery and heat on a phone
-    skipFrame = isMobile && !isSoftwareGpu && stillFor > 1.2 && !fpDragActive && !isActive() && !skipFrame;
+    skipFrame =
+      isMobile && !isSoftwareGpu && stillFor > 1.2 && !fpDragActive && !isActive() &&
+      Math.hypot(joystick.x, joystick.y) < 0.05 && pressedKeys.size === 0 && !skipFrame;
     if (skipFrame) return;
 
-    const dt = Math.min(clock.getDelta(), 0.05);
+    // Real frame time up to 100ms: the old 50ms cap meant a phone at
+    // 10fps moved Biggs (and every animation) at HALF speed, 5fps at
+    // quarter speed — "hard to get Biggs to move". Movement is
+    // substepped in <=0.09m chunks, so a long frame can't tunnel him
+    // through walls; it just covers the ground the frame really took.
+    const dt = Math.min(clock.getDelta(), 0.1);
     const elapsed = clock.getElapsedTime();
 
     // You arrive outside, then on desktop the camera gently settles in behind him unless you already moved
