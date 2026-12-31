@@ -37,8 +37,8 @@ const UPSTAIRS: Box[] = [
   [-0.82, -0.55, LANDING_DOORWAY.z1, 1.6 + DEEPER],
   [-3.5, -3.4, -3.7, -2.96],
   [5.58, 5.78, 1.66, 5.66], // clean wall behind live calendar and tour map (no tank round them)
-  [0.68, 1.1, 0.9, 3.05], // aquarium east surround + arch tank tunnel east leg + entrance pillar beside roof flight
-  // The one big tank fills the divider wall above; no other tank solids.
+  [0.68, 1.1, 0.9, 4.96], // aquarium east surround + arch tank tunnel east leg + entrance pillar + pillar wall tank expanding south from the pillar beside roof flight
+  // The one big tank fills the divider wall above; pillar wall tank solid is the extended box above.
   [LIBRARY.x - LIBRARY.deep / 2, LIBRARY.x + LIBRARY.deep / 2, LIBRARY.z - LIBRARY.wide / 2, LIBRARY.z + LIBRARY.wide / 2],
   [CLOSET.x0 - 0.22, CLOSET.x0 + 0.22, CLOSET.z0, CLOSET.door.z0], // closet wall beside its doorway
   [CLOSET.x0 - 0.22, CLOSET.x0 + 0.22, CLOSET.door.z1, CLOSET.z1],

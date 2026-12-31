@@ -63,6 +63,16 @@ import { TAP_ONLY_LAYER } from './staticBatch';
  * on the museum side, readable, never inside the coral; the museum
  * tank on that other side is the same connected water.
  *
+ * Mike then said he likes what he has, just add on: he thought he
+ * was getting another wall tank, he has a pillar, "Expand from that
+ * pillar". So the entrance-arch east tank pillar now expands south
+ * into ANOTHER wall tank: a frameless clear-teal rectangle running
+ * south from the pillar along the loft, same connected water, fish
+ * swimming in and out through the pillar. Everything existing stays
+ * — big wall tank, museum tank, arch staircase ceiling, surround.
+ * The west corridor to the museum doorway and the east loft walkway
+ * both stay wide open; steps stay dry and unattached.
+ *
  * Frameless clear teal glass, soft blue glow edge, teal epoxy swirl
  * pour lining inside with NO tiger print inside, NO gold, NO steel.
  * Reef kept low and sparse so the Biggs Art Gallery on the museum's
@@ -93,6 +103,17 @@ export const BIG_TANK: TankBounds = { x0: -0.84, x1: -0.5, z0: -2.5, z1: 3.1, y0
 export const MUSEUM_TANK: TankBounds = { ...BIG_TANK, z0: 0.3 };
 /** North half of the big tank, on Biggs's marked wall (feed/home zone) */
 export const BIGGS_TANK: TankBounds = { ...BIG_TANK, z1: 0.3 };
+/**
+ * The pillar wall tank (Mike: "Expand from that pillar"): another
+ * wall tank expanding south from the entrance-arch east tank pillar
+ * (x 0.7..1.08, z 2.44..3.02) along the loft, loft floor to the big
+ * tank's top line. Its north end overlaps the pillar (z 2.9..3.02)
+ * so the junction is open water with no margin gap — fish swim
+ * straight through the pillar into it. West of it the corridor to
+ * the museum landing doorway (x -0.5..0.7) stays 1.2m clear; east
+ * is open loft; the south end stops short of the bar stools.
+ */
+export const PILLAR_TANK: TankBounds = { x0: 0.7, x1: 1.08, z0: 2.9, z1: 4.94, y0: 3.6, y1: 6.4 };
 /** The bottom run between the halves — open water inside the big tank */
 export const BOTTOM_CHANNEL: TankBounds = { x0: -0.84, x1: -0.5, z0: -0.05, z1: 0.65, y0: 3.75, y1: 4.35 };
 /**
@@ -237,7 +258,12 @@ function insideArch(x: number, y: number, z: number, margin = 0): boolean {
 }
 // One open volume: the whole red-line rectangle. Every outer glass
 // face keeps its margin; the arch/surround join it as before.
-const VOLUMES: [TankBounds, boolean, boolean][] = [[BIG_TANK, true, true]];
+// Pillar tank: no margin at its north (z0) end — that end is open
+// water inside the entrance pillar, so fish cross with no dead gap.
+const VOLUMES: [TankBounds, boolean, boolean][] = [
+  [BIG_TANK, true, true],
+  [PILLAR_TANK, false, true],
+];
 const CX = (MUSEUM_TANK.x0 + MUSEUM_TANK.x1) / 2;
 
 /** Is a point inside the big tank (or arch/surround), at least `margin` from the glass? */
@@ -269,17 +295,23 @@ const SPECIES_LABEL: Record<Species, string> = {
   clown: 'clown fish, orange and white stripes',
 };
 
-export function buildAquarium(): { museum: THREE.Group; biggs: THREE.Group } {
+export function buildAquarium(): { museum: THREE.Group; biggs: THREE.Group; pillar: THREE.Group } {
   const rand = seeded(717);
   const museum = new THREE.Group();
   museum.name = 'one big fishtank filling inside the red line, museum half';
   const biggs = new THREE.Group();
   biggs.name = "one big fishtank filling inside the red line, Biggs half";
+  const pillar = new THREE.Group();
+  pillar.name = 'pillar wall tank expanding south from the stair pillar, another wall tank';
   // The tank sits inside the divider wall, which is already a nav/camera
   // solid; the groups stay nav-passable so merged reef AABBs never seal
   // the doorways either side of them.
   museum.userData.navPassable = true;
   biggs.userData.navPassable = true;
+  // Nav solid for the pillar wall tank is explicit in villaNav /
+  // cameraWalls; the group stays passable so reef AABBs don't seal
+  // the west corridor or the east walkway.
+  pillar.userData.navPassable = true;
 
   const polishedEdge = new THREE.MeshStandardMaterial({
     color: 0xbfe6f2,
@@ -310,7 +342,7 @@ export function buildAquarium(): { museum: THREE.Group; biggs: THREE.Group } {
   const pour = createEpoxyFloorBacking(true);
 
   /** One rectangle volume: surround, lining, reef, water, frameless glass */
-  const shell = (parent: THREE.Group, v: TankBounds, name: string, reefCount: number, opts: { surround?: boolean; lightBar?: boolean } = {}) => {
+  const shell = (parent: THREE.Group, v: TankBounds, name: string, reefCount: number, opts: { surround?: boolean; lightBar?: boolean; openStart?: boolean } = {}) => {
     const cx = (v.x0 + v.x1) / 2;
     const cy = (v.y0 + v.y1) / 2;
     const cz = (v.z0 + v.z1) / 2;
@@ -353,7 +385,9 @@ export function buildAquarium(): { museum: THREE.Group; biggs: THREE.Group } {
     const bed = box(w - 0.03, 0.09, d - 0.03, pour, cx, v.y0 + 0.045, cz);
     bed.name = `${name} bed, teal epoxy swirl, no tiger print`;
     if (reefCount > 0) {
-      [v.z0 + 0.035, v.z1 - 0.035].forEach((z) => {
+      // openStart: the z0 end is open water into the pillar — no
+      // lining there, fish swim straight through the junction
+      (opts.openStart ? [v.z1 - 0.035] : [v.z0 + 0.035, v.z1 - 0.035]).forEach((z) => {
         const end = box(w - 0.03, h - 0.03, 0.04, pour, cx, cy, z);
         end.name = `${name} end lining, teal epoxy swirl, no tiger print`;
         end.castShadow = false;
@@ -496,6 +530,11 @@ export function buildAquarium(): { museum: THREE.Group; biggs: THREE.Group } {
   };
   tapPane(museum, MUSEUM_TANK, 'museum half of the big tank, tap to feed');
   tapPane(biggs, BIGGS_TANK, "Biggs half of the big tank, tap to feed");
+  // Another wall tank expanding south from the stair pillar (Mike:
+  // keep what he has, just add on). Frameless clear teal, reef low
+  // and sparse, north end open into the pillar's water.
+  shell(pillar, PILLAR_TANK, 'pillar wall tank expanding from the stair pillar', 14, { surround: false, openStart: true });
+  tapPane(pillar, PILLAR_TANK, 'pillar wall tank, tap to feed');
   // Slim glow edge on both glass faces where Mike's red line runs
   // down between the tank and the Biggs Art Gallery (the halves'
   // boundary): gallery art stays readable on the museum side of the
@@ -787,11 +826,9 @@ export function buildAquarium(): { museum: THREE.Group; biggs: THREE.Group } {
       pane.renderOrder = 7; pane.raycast = () => {};
       museum.add(pane);
     });
-    const pSouth = new THREE.Mesh(new THREE.PlaneGeometry(P.x1 - P.x0, pillarTop - P.y0), glassMat);
-    pSouth.position.set((P.x0 + P.x1) / 2, (P.y0 + pillarTop) / 2, P.z1 - 0.004);
-    pSouth.name = 'stairway entrance east tank pillar south glass, frameless';
-    pSouth.renderOrder = 7; pSouth.raycast = () => {};
-    museum.add(pSouth);
+    // No south glass on the pillar any more: that face is open water
+    // into the pillar wall tank expanding south from it — the tank's
+    // own south end glass closes the far end instead.
     const entLight = new THREE.PointLight(0x2fa8d8, 1.6, 4.5, 1.8);
     entLight.position.set(0.3, 6.1, 3.35);
     museum.add(entLight);
@@ -930,6 +967,8 @@ export function buildAquarium(): { museum: THREE.Group; biggs: THREE.Group } {
   spill(museum, MUSEUM_TANK, 1, 1.6);
   spill(biggs, BIGGS_TANK, 1, 2.2);
   spill(biggs, BIGGS_TANK, -1, 1.2);
+  spill(pillar, PILLAR_TANK, 1, 1.8);
+  spill(pillar, PILLAR_TANK, -1, 1.2);
 
   // ---------- Biggs's fish: one instanced mesh per species ----------
   // Local +z is the head. Vertex colours carry the markings.
@@ -1153,9 +1192,12 @@ export function buildAquarium(): { museum: THREE.Group; biggs: THREE.Group } {
    * under the stairs from the museum half, and round the east
    * surround beside the flight.
    */
-  type Zone = 'museum' | 'biggs' | 'arch' | 'surround' | 'entrance' | 'tunnel';
+  type Zone = 'museum' | 'biggs' | 'arch' | 'surround' | 'entrance' | 'tunnel' | 'pillar';
   const zoneOf = (pos: THREE.Vector3): Zone =>
-    // In the arch tank tunnel canopy / upper legs over the flight
+    // In the pillar wall tank south of the entrance pillar
+    pos.x > PILLAR_TANK.x0 - 0.02 && pos.z > ENTRANCE_ARCH.z1
+      ? 'pillar'
+      : // In the arch tank tunnel canopy / upper legs over the flight
     pos.z >= ARCH_TUNNEL.z0 - 0.05 && pos.z <= ARCH_TUNNEL.z1 && pos.x > ARCH_TUNNEL.legX0 && pos.y > stairSlopeY(Math.min(3, Math.max(0.95, pos.z))) + 1.55
       ? 'tunnel'
       : pos.z > ENTRANCE_ARCH.z0 - 0.15 && pos.x > ENTRANCE_ARCH.x0 + 0.02 && pos.y > ENTRANCE_ARCH.springY - 0.6
@@ -1183,6 +1225,8 @@ export function buildAquarium(): { museum: THREE.Group; biggs: THREE.Group } {
     entCrest: new THREE.Vector3(0.38, entranceUnderY(0.38) + 0.21, 2.9),
     entEast: new THREE.Vector3(0.89, entranceUnderY(0.89) + 0.18, 2.9),
     pillarDown: new THREE.Vector3(0.89, 4.85, 2.68),
+    // Through the pillar into the pillar wall tank expanding south
+    pillarEntry: new THREE.Vector3(0.89, 4.85, 3.3),
     surroundSouth: new THREE.Vector3(0.89, surroundBottomY(2.3) + 0.85, 2.3),
     // Arch tank tunnel: south end over the entrance arch, east leg
     // down into the surround, centre line up the whole flight
@@ -1209,12 +1253,16 @@ export function buildAquarium(): { museum: THREE.Group; biggs: THREE.Group } {
       if (a === 'tunnel') {
         const exit = b === 'surround'
           ? [...hops(clampZ(from.z), 2.3), new THREE.Vector3(0.7, stairSlopeY(2.3) + 2.12, 2.3), new THREE.Vector3(0.89, stairSlopeY(2.3) + 2.05, 2.3), G.surroundSouth.clone()]
-          : [...hops(clampZ(from.z), 2.9), G.entMid.clone(), ...(b === 'entrance' ? [] : [G.entWest.clone()]), ...(b === 'arch' ? [G.museumArch.clone(), G.archEntry.clone()] : [])];
+          : b === 'pillar'
+            ? [...hops(clampZ(from.z), 2.9), G.entMid.clone(), G.entCrest.clone(), G.entEast.clone(), G.pillarDown.clone(), G.pillarEntry.clone()]
+            : [...hops(clampZ(from.z), 2.9), G.entMid.clone(), ...(b === 'entrance' ? [] : [G.entWest.clone()]), ...(b === 'arch' ? [G.museumArch.clone(), G.archEntry.clone()] : [])];
         return [centre(clampZ(from.z)), ...exit, to.clone()];
       }
       const entry = a === 'surround'
         ? [G.surroundSouth.clone(), new THREE.Vector3(0.89, stairSlopeY(2.3) + 2.05, 2.3), new THREE.Vector3(0.7, stairSlopeY(2.3) + 2.12, 2.3), centre(2.3), ...hops(2.3, clampZ(to.z))]
-        : [...(a === 'arch' ? [G.archEntry.clone(), G.museumArch.clone()] : []), ...(a === 'entrance' ? [] : [G.entWest.clone()]), G.entMid.clone(), centre(2.9), ...hops(2.9, clampZ(to.z))];
+        : a === 'pillar'
+          ? [G.pillarEntry.clone(), G.pillarDown.clone(), G.entEast.clone(), G.entCrest.clone(), G.entMid.clone(), centre(2.9), ...hops(2.9, clampZ(to.z))]
+          : [...(a === 'arch' ? [G.archEntry.clone(), G.museumArch.clone()] : []), ...(a === 'entrance' ? [] : [G.entWest.clone()]), G.entMid.clone(), centre(2.9), ...hops(2.9, clampZ(to.z))];
       return [...entry, to.clone()];
     }
     if (a === b) return [to.clone()];
@@ -1247,6 +1295,17 @@ export function buildAquarium(): { museum: THREE.Group; biggs: THREE.Group } {
       'tunnel>entrance': [G.tunnelSouth, G.entMid],
       'arch>tunnel': [G.archEntry, G.museumArch, G.entWest, G.entMid, G.tunnelSouth],
       'tunnel>arch': [G.tunnelSouth, G.entMid, G.entWest, G.museumArch, G.archEntry],
+      // Pillar wall tank: in and out through the entrance pillar
+      'pillar>surround': [G.pillarEntry, G.pillarDown, G.surroundSouth],
+      'surround>pillar': [G.surroundSouth, G.pillarDown, G.pillarEntry],
+      'pillar>entrance': [G.pillarEntry, G.pillarDown, G.entEast, G.entCrest],
+      'entrance>pillar': [G.entCrest, G.entEast, G.pillarDown, G.pillarEntry],
+      'pillar>museum': [G.pillarEntry, G.pillarDown, G.entEast, G.entCrest, G.entMid, G.entWest],
+      'museum>pillar': [G.entWest, G.entMid, G.entCrest, G.entEast, G.pillarDown, G.pillarEntry],
+      'pillar>biggs': [G.pillarEntry, G.pillarDown, G.entEast, G.entCrest, G.entMid, G.entWest],
+      'biggs>pillar': [G.entWest, G.entMid, G.entCrest, G.entEast, G.pillarDown, G.pillarEntry],
+      'pillar>arch': [G.pillarEntry, G.pillarDown, G.entEast, G.entCrest, G.entMid, G.entWest, G.museumArch, G.archEntry],
+      'arch>pillar': [G.archEntry, G.museumArch, G.entWest, G.entMid, G.entCrest, G.entEast, G.pillarDown, G.pillarEntry],
     };
     return [...(path[`${a}>${b}`] ?? []).map((pt) => pt.clone()), to.clone()];
   };
@@ -1266,6 +1325,9 @@ export function buildAquarium(): { museum: THREE.Group; biggs: THREE.Group } {
     const x = 0.1 + (rand() - 0.5) * 0.36;
     return new THREE.Vector3(x, tunnelUnderY(x, z) + 0.15 + rand() * 0.09, z);
   };
+  /** A spot in the pillar wall tank expanding south from the pillar */
+  const pillarWaypoint = () =>
+    new THREE.Vector3(0.89 + (rand() - 0.5) * 0.14, 4.0 + rand() * 1.9, 3.35 + rand() * 1.35);
   /** A spot in the east surround beside the flight, framing Biggs on the steps */
   const surroundWaypoint = () => {
     const z = STAIR_SURROUND.z0 + 0.25 + rand() * (STAIR_SURROUND.z1 - STAIR_SURROUND.z0 - 0.5);
@@ -1335,8 +1397,10 @@ export function buildAquarium(): { museum: THREE.Group; biggs: THREE.Group } {
   };
   museum.userData.feed = feed(MUSEUM_TANK);
   biggs.userData.feed = feed(BIGGS_TANK);
+  pillar.userData.feed = feed(PILLAR_TANK);
   museum.userData.species = Object.values(SPECIES_LABEL);
   biggs.userData.species = Object.values(SPECIES_LABEL);
+  pillar.userData.species = Object.values(SPECIES_LABEL);
 
   // Bubbles rising through the whole big tank
   const bubbleMesh = new THREE.InstancedMesh(
@@ -1355,7 +1419,7 @@ export function buildAquarium(): { museum: THREE.Group; biggs: THREE.Group } {
     z: v.z0 + 0.16 + rand() * (v.z1 - v.z0 - 0.32),
   });
   const bubbles = Array.from({ length: BUBBLES }, (_, i) => {
-    const home = bubbleHome(i % 5 < 3 ? MUSEUM_TANK : BIGGS_TANK);
+    const home = bubbleHome(i % 7 < 3 ? MUSEUM_TANK : i % 7 < 5 ? BIGGS_TANK : PILLAR_TANK);
     return { ...home, y: home.v.y0 + 0.14 + rand() * (home.v.y1 - home.v.y0 - 0.3), speed: 0.22 + rand() * 0.3, wobble: rand() * Math.PI * 2 };
   });
 
@@ -1413,15 +1477,17 @@ export function buildAquarium(): { museum: THREE.Group; biggs: THREE.Group } {
         const here = zoneOf(f.pos);
         const roll = rand();
         const target =
-          roll < 0.22
+          roll < 0.2
             ? tunnelWaypoint()
-            : roll < 0.44
+            : roll < 0.4
               ? surroundWaypoint()
-              : roll < 0.56
+              : roll < 0.5
                 ? archWaypoint()
-                : roll < 0.66
+                : roll < 0.58
                   ? entranceWaypoint()
-            : roll < 0.78
+                  : roll < 0.7
+                    ? pillarWaypoint()
+            : roll < 0.85
               ? waypoint(here === 'biggs' ? MUSEUM_TANK : here === 'museum' || here === 'arch' ? BIGGS_TANK : rand() < 0.5 ? MUSEUM_TANK : BIGGS_TANK)
               : waypoint(here === 'biggs' ? BIGGS_TANK : MUSEUM_TANK);
         f.queue = route(f.pos, target);
@@ -1483,5 +1549,5 @@ export function buildAquarium(): { museum: THREE.Group; biggs: THREE.Group } {
   const driver = fish[0].mesh;
   driver.onBeforeRender = (_renderer: THREE.WebGLRenderer, _scene: THREE.Scene, camera: THREE.PerspectiveCamera) => swim(camera);
   swim(new THREE.PerspectiveCamera());
-  return { museum, biggs };
+  return { museum, biggs, pillar };
 }

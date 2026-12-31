@@ -1184,6 +1184,7 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   tagInteractable(roofDeck.pond, { action: 'roof', label: 'Roof glass floor' }, interactables); // sheet raycast is off, so it never shields taps below
   tagInteractable(roofDeck.aquariums.museum, { action: 'feed', label: 'Museum fish tank' }, interactables);
   tagInteractable(roofDeck.aquariums.biggs, { action: 'feed', label: "Biggs fish tank" }, interactables);
+  tagInteractable(roofDeck.aquariums.pillar, { action: 'feed', label: 'Pillar fish tank' }, interactables);
   const telescope = buildTelescope();
   tagInteractable(telescope, { action: 'city', label: 'Telescope' }, interactables);
   cutawayRoofGroup.add(telescope);
