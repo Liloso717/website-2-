@@ -91,7 +91,7 @@ export function buildEntryHall({ black, gold, glow, plaster, floor }: HallMateri
   [-0.69, 0.69].forEach((dx) => box(0.05, 0.016, 3.3, FRONT_DOOR.x + dx, 0.069, 4.1, brass, 0));
   // The end of the hall is the ice statue's spot now (buildIceStatue, set
   // into the architecture): THE / W / CLUB / BIGGS facing the front door
-  // down the runner, jewelry casing inside the ice.
+  // down the runner, solid ice stack.
   // One tall plant, in the far corner, clear of the doors and the doorways
   solid.add(place(new THREE.CylinderGeometry(0.2, 0.15, 0.42, 20), HALL.x0 + 0.27, 0.27, HALL.z0 + 0.3), ink);
   const green = new Joiner();

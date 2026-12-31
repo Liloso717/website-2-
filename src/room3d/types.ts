@@ -54,7 +54,6 @@ export type CameraPreset =
   | 'photos'
   | 'art'
   | 'jewelry'
-  | 'ice-statue'
   | 'videos'
   | 'library'
   | 'library-open'

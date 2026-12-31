@@ -71,7 +71,7 @@ import type { IpodColorTheme } from '../utils/ipodColors';
 import { SEAT_HEIGHT, SEATS, type Seat } from './seats';
 import { SHOP_CLOCK } from './buildShopClock';
 import { CAVE_SOFA, DONUT, IRON_MERIDIAN, POOL, STUDIO_ROOM, TREADMILL } from './buildUgcStudio';
-import { BAR, GARAGE, GLOBE, ICE_STATUE, LEDGE, SCOPE, TRUCK, JEWELRY_CASE, LANDING_WAY, SCHEDULE_WALL, STAIRS, STAIRWELL, LIBRARY, LOOKBOOK_SHELF, SHOP_RACK_AT, BOWL, CLOSET, DEEPER, DIVE, FRONT_DOOR, HALL, ROOF, TALL_HALL, TRAP_DOOR } from './houseSize';
+import { BAR, GARAGE, GLOBE, LEDGE, SCOPE, TRUCK, JEWELRY_CASE, LANDING_WAY, SCHEDULE_WALL, STAIRS, STAIRWELL, LIBRARY, LOOKBOOK_SHELF, SHOP_RACK_AT, BOWL, CLOSET, DEEPER, DIVE, FRONT_DOOR, HALL, ROOF, TALL_HALL, TRAP_DOOR } from './houseSize';
 import { VIP_LOUNGE } from './buildVipLounge';
 import { lightAllForGallery, PERSON_IN_GALLERY } from './galleryLight';
 import { JEWELRY_PIECES, MUSEUM_PHOTOS, type VillaExhibitSelection } from './museumCatalog';
@@ -1055,14 +1055,6 @@ const CAMERA_PRESETS: Record<CameraPreset, CameraView> = {
     pos: new THREE.Vector3(JEWELRY_CASE.x, 1.04, JEWELRY_CASE.z + 0.38),
     target: new THREE.Vector3(JEWELRY_CASE.x, 0.94, JEWELRY_CASE.z),
     fit: [1.22, 0.7],
-    inside: true,
-  },
-  // Down the entry hall runner at the ice statue, close on the jewelry
-  // casing inside the ice between BIGGS and CLUB
-  'ice-statue': {
-    pos: new THREE.Vector3(ICE_STATUE.x, 1.25, ICE_STATUE.z + 1.55),
-    target: new THREE.Vector3(ICE_STATUE.x, 1.18, ICE_STATUE.z),
-    fit: [1.9, 2.9],
     inside: true,
   },
   videos: {
@@ -5646,7 +5638,6 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       ['music', 'WCLUB 717 Studio Radio', 'Play the radio', RADIO_SPOT, [3.98, 1.62, -0.44]],
       ['music', 'Studio Classic iPod', 'Play music', new THREE.Vector3(3.77, UPPER_Y, 0.88), [3.87, 4.86, 1.54]],
       ['gem', 'Jewelry Display Case', 'See the jewelry', new THREE.Vector3(JEWELRY_CASE.x, LOWER_Y, JEWELRY_CASE.z - 0.93), [JEWELRY_CASE.x + 0.43, 1.42, JEWELRY_CASE.z]],
-      ['gem', 'Ice statue jewelry', 'See the jewelry in the ice', new THREE.Vector3(ICE_STATUE.x, LOWER_Y, ICE_STATUE.z + 1.0), [ICE_STATUE.x + 0.95, 2.2, ICE_STATUE.z]],
       ['photos', 'Museum', 'Photos & videos', MUSEUM_STOP.pos, [-4.55, 5.9, -3.3]],
       ['magazine', 'Library', 'See the courses', new THREE.Vector3(LIBRARY.x + 0.95, UPPER_Y, LIBRARY.z), [LIBRARY.x + 0.24, UPPER_Y + LIBRARY.high + 0.12, LIBRARY.z]],
       ['person', 'Artist Bio', 'Read my bio', new THREE.Vector3(2.2, UPPER_Y, -2.6), [3.53, 6.02, -3.4]],
@@ -6434,27 +6425,6 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
         // Tap only: a chirp and a hop. It never makes a sound on its own.
         villa.petBird.chirp();
         options.onToast?.("Biggs's pet bird chirps hello");
-        return true;
-      }
-      if (rawAction === 'jewelry' && label === 'Ice statue jewelry') {
-        // He walks down the hall to the statue and the jewelry in the
-        // ice casing opens up close, inside the house.
-        villa.jewelry.load();
-        buildPathTo({
-          floor: 'downstairs',
-          pos: new THREE.Vector3(ICE_STATUE.x, LOWER_Y, ICE_STATUE.z + 1.0),
-          facingY: Math.PI,
-          clip: 'showroom',
-          label: 'Seeing the jewelry in the ice',
-        });
-        if (povMode === 'third-person') triggerCameraPreset('ice-statue');
-        options.onOpenExhibit?.({
-          kind: 'photo',
-          itemId: JEWELRY_PIECES[0].item,
-          title: JEWELRY_PIECES[0].title,
-          from: 'jewelry',
-        });
-        emitStateSnapshot(true);
         return true;
       }
       if (rawAction === 'jewelry') {

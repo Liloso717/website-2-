@@ -29,6 +29,7 @@ export const CITY_PLACES: CityPlace[] = [
   { id: 'batman', name: 'Batman Building', note: '617 feet to the tips of its ears.', from: [-28, 92, 150], to: [33, 98, 409], lens: 46 },
   { id: 'arena', name: 'Bridgestone Arena', note: 'Under the mast at the top of Broadway.', from: [18, 58, 452], to: [-84, 24, 594], lens: 52 },
   { id: 'nashville-yards', name: 'Nashville Yards', note: 'Amazon towers, Grand Hyatt and The Pinnacle over the plaza, west edge of downtown by the rail gulch.', from: [-30, 66, 452], to: [-205, 32, 545], lens: 54 },
+  { id: 'the-gulch', name: 'The Gulch', note: 'Glass towers, restaurants and bars round 12th Ave S and Demonbreun, the WhatLiftsYou wings mural on 11th, tracks through the middle.', from: [60, 72, 640], to: [-110, 26, 838], lens: 56 },
   { id: 'centennial-park', name: 'Centennial Park', note: 'The Parthenon, full scale, with Lake Watauga in front of it. West End Ave at 25th Ave S.', from: [-290, 62, 502], to: [-468, 13, 502], lens: 52 },
   { id: 'church', name: 'Church Street', note: 'The downtown YMCA, with the new towers up behind it.', from: [302, 60, 212], to: [267, 38, 331], lens: 54 },
   { id: 'library', name: 'Downtown library', note: 'The main one, at 615 Church Street.', from: [381, 36, 318], to: [267, 13, 409], lens: 52 },

@@ -151,15 +151,9 @@ function towers(town: Town) {
   town.box(579, 643, 54, 40, 0, 129, { tone: 0xefebe1, kind: RIBS, bay: 3.6, floor: 3.9, glow: 1 }, { roof: 0xd8d4c9 });
   town.box(579, 643, 55.4, 41.4, 129, 138, { tone: 0xefebe1, kind: SOLID, glow: 0.3 }, { roof: 0xd8d4c9 });
 
-  // Further out, up at the Gulch
+  // Further out, round the Gulch (the district itself is city/gulch.ts)
   (
     [
-      [-123, 877, 40, 28, 146, 0x7fa6bd, GLASS],
-      [-45, 955, 34, 34, 112, 0x5c8296, GLASS],
-      [-123, 799, 34, 26, 104, 0xc9cbc8, BANDS],
-      [33, 955, 42, 30, 154, 0x6b9ab5, GLASS],
-      [111, 799, 32, 30, 108, 0xd9d6cc, PUNCHED],
-      [-201, 721, 38, 28, 98, 0xb7bdbf, BANDS],
       [-357, 799, 36, 30, 92, 0x6d8ea3, GLASS],
       [345, 799, 40, 30, 96, 0xcdc3b2, PUNCHED],
       [423, 877, 44, 30, 88, 0x7c97a6, GLASS],

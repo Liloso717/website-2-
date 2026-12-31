@@ -125,7 +125,7 @@ export interface VillaArchitectureHandle {
   audioProps: VillaAudioPropsHandle;
   lockerBays: LockerBayHandle[];
   jewelry: JewelryHandle;
-  /** The ice statue at the end of the entry hall, jewelry casing inside */
+  /** The ice statue at the end of the entry hall, solid ice stack */
   iceStatue: IceStatueHandle;
   /** Biggs's pet bird, roaming the property outside */
   petBird: PetBirdHandle;
@@ -1168,12 +1168,10 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
 
   const entryHall = buildEntryHall({ black: mullionMat, gold: brushedGoldMat, glow: warmGlowMat, plaster: interiorWallMat, floor: marble.checked });
   // The ice statue at the end of the entry hall, facing the front door
-  // down the runner, with the jewelry casing inside the ice. Tapping it
-  // opens the jewelry up close, same as the showroom case.
-  const iceStatue = buildIceStatue(brushedGoldMat);
+  // down the runner. Solid ice stack only — no casing, nothing to tap.
+  const iceStatue = buildIceStatue();
   iceStatue.group.position.set(ICE_STATUE.x, 0.06, ICE_STATUE.z);
   iceStatue.group.scale.setScalar(0.95);
-  tagInteractable(iceStatue.group, { action: 'jewelry', label: 'Ice statue jewelry' }, interactables);
   group.add(iceStatue.group);
   // Biggs's pet bird, out roaming the property. It moves, so it never
   // blocks a path; tapping it gets a chirp.

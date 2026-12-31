@@ -9,6 +9,7 @@ import { CENTENNIAL_PARK, inCentennialPark, inLakeWatauga, parthenonGroundY } fr
 import { inLockerRoom } from './city/lockerRoomData';
 import { civicGroundY, inCivicGrounds } from './city/civicData';
 import { inNashvilleYards, NASHVILLE_YARDS } from './city/nashvilleYardsData';
+import { inTheGulch } from './city/gulchData';
 import {
   HIGHWAY_RAMPS,
   HIGHWAY_ROUTES,
@@ -310,6 +311,9 @@ export function isCityWalkable(x: number, z: number, margin = 0): boolean {
     return !inLakeWatauga(r, o, 0.5 + Math.max(0, margin));
   }
   if (inNashvilleYards(r, o, -margin)) return true;
+  // The Gulch sidewalks, restaurant patios and mural photo spot are for
+  // walking; towers and the rail fences stay solid through colliders
+  if (inTheGulch(r, o, -margin)) return true;
   // The Locker Room lot, walkway and sidewalk are for walking; the
   // building and parked cars stay solid through the collider list
   if (inLockerRoom(r, o, -margin)) return true;

@@ -16,14 +16,13 @@ export interface IceStatueHandle {
 /**
  * The ice statue at the end of the entry hall (Mike's picture, 2026-12-30):
  * stacked translucent ice blocks — THE on top, a giant W, CLUB, BIGGS on a
- * plinth — with a jewelry casing set inside the ice between BIGGS and CLUB:
- * gold chains, a diamond pendant, rings and a watch behind glass, visible
- * through the frost. Frosted/cracked faces, cold glow, sparkle, melt drips.
- * Sits with its floor at y 0 and its middle at x 0, facing +z (the front
- * door, down the hall runner). No transmission material and no new lights,
- * so it stays phone-light; the casing lights itself with emissive strips.
+ * plinth, solid ice all the way through (casing removed at Mike's
+ * word, 2026-12-30). Frosted/cracked faces, cold glow, sparkle, melt
+ * drips. Sits with its floor at y 0 and its middle at x 0, facing +z (the
+ * front door, down the hall runner). No transmission material and no new
+ * lights, so it stays phone-light.
  */
-export function buildIceStatue(gold: THREE.Material): IceStatueHandle {
+export function buildIceStatue(): IceStatueHandle {
   const group = new THREE.Group();
 
   const ice = new THREE.MeshStandardMaterial({
@@ -47,24 +46,6 @@ export function buildIceStatue(gold: THREE.Material): IceStatueHandle {
     depthWrite: false,
   });
   const iceEdge = new THREE.LineBasicMaterial({ color: 0xeaf7fc, transparent: true, opacity: 0.85 });
-  const glass = new THREE.MeshStandardMaterial({
-    color: 0xdff2f8,
-    roughness: 0.05,
-    metalness: 0.05,
-    transparent: true,
-    opacity: 0.14,
-    depthWrite: false,
-  });
-  const velvet = new THREE.MeshStandardMaterial({ color: 0x0c2b33, roughness: 0.96 });
-  const diamond = new THREE.MeshStandardMaterial({
-    color: 0xffffff,
-    roughness: 0.08,
-    metalness: 0.35,
-    emissive: 0xbfe6f5,
-    emissiveIntensity: 0.85,
-  });
-  const glowStrip = new THREE.MeshBasicMaterial({ color: 0xbfe9f7, toneMapped: false });
-
   const add = (geo: THREE.BufferGeometry, mat: THREE.Material, x: number, y: number, z: number, to: THREE.Object3D = group) => {
     const mesh = new THREE.Mesh(geo, mat);
     mesh.position.set(x, y, z);
@@ -175,96 +156,9 @@ export function buildIceStatue(gold: THREE.Material): IceStatueHandle {
 
   block('BIGGS', 1.6, 0.5, 0.44, 0.42, 717); // 0.17..0.67
 
-  // ---------- the jewelry casing, set inside the ice ----------
-  const caseY = 0.9; // casing band 0.67..1.13, between BIGGS and CLUB
-  // Ice cheeks either side of the glass, so the case reads as inside the statue
-  [-0.72, 0.72].forEach((x) => {
-    const cheek = add(softBox(0.16, 0.46, 0.44, 0.025, 2), ice, x, caseY, 0);
-    cheek.renderOrder = 3;
-  });
-  const caseBack = add(new THREE.BoxGeometry(1.3, 0.44, 0.03), velvet, 0, caseY, -0.17);
-  caseBack.castShadow = false;
-  // Gold trim round the glass, and a cold light strip over the pieces
-  add(new THREE.BoxGeometry(1.34, 0.025, 0.4), gold, 0, caseY + 0.225, 0);
-  add(new THREE.BoxGeometry(1.34, 0.025, 0.4), gold, 0, caseY - 0.225, 0);
-  const strip = add(new THREE.BoxGeometry(1.2, 0.014, 0.05), glowStrip, 0, caseY + 0.2, 0.1);
-  strip.castShadow = false;
-  const caseGlass = add(new THREE.BoxGeometry(1.28, 0.42, 0.02), glass, 0, caseY, 0.2);
-  caseGlass.castShadow = false;
-  caseGlass.renderOrder = 6;
-
-  const jewel = new THREE.Group();
-  jewel.position.set(0, caseY, 0.02);
-  group.add(jewel);
-  const jAdd = (geo: THREE.BufferGeometry, mat: THREE.Material, x: number, y: number, z: number) => add(geo, mat, x, y, z, jewel);
-
-  // Two gold chains hanging in a curve, the big one carrying a diamond pendant
-  const chain = (x: number, r: number, drop: number) => {
-    const links = 22;
-    for (let i = 0; i <= links; i++) {
-      const t = i / links;
-      const a = Math.PI * (0.08 + t * 0.84);
-      const link = jAdd(new THREE.TorusGeometry(0.016, 0.0055, 6, 12), gold, x + Math.cos(a) * r, 0.16 - Math.sin(a) * drop, 0.05);
-      link.rotation.set(0.4, t * Math.PI, 0);
-      link.castShadow = false;
-    }
-  };
-  chain(-0.34, 0.17, 0.3);
-  chain(0.02, 0.13, 0.24);
-  // Diamond pendant at the bottom of the big chain: a faceted drop on a gold bail
-  const pendant = jAdd(new THREE.OctahedronGeometry(0.045, 0), diamond, -0.34, -0.19, 0.06);
-  pendant.scale.set(0.8, 1.35, 0.8);
-  pendant.castShadow = false;
-  jAdd(new THREE.TorusGeometry(0.02, 0.007, 6, 14), gold, -0.34, -0.12, 0.06).castShadow = false;
-  const smallPendant = jAdd(new THREE.OctahedronGeometry(0.03, 0), diamond, 0.02, -0.11, 0.06);
-  smallPendant.scale.set(0.8, 1.3, 0.8);
-  smallPendant.castShadow = false;
-
-  // Rings standing on little velvet cushions
-  [-0.02, 0.16].forEach((x) => {
-    const cushion = jAdd(softBox(0.11, 0.045, 0.11, 0.02, 2), velvet, x + 0.24, -0.185, 0.03);
-    cushion.castShadow = false;
-    const ring = jAdd(new THREE.TorusGeometry(0.042, 0.011, 8, 24), gold, x + 0.24, -0.115, 0.03);
-    ring.rotation.x = 0.25;
-    ring.castShadow = false;
-    const stone = jAdd(new THREE.OctahedronGeometry(0.02, 0), diamond, x + 0.24, -0.068, 0.045);
-    stone.castShadow = false;
-  });
-
-  // A gold watch: round face, diamond bezel, strap curving away top and bottom
-  const watch = new THREE.Group();
-  watch.position.set(0.5, -0.02, 0.04);
-  jewel.add(watch);
-  const faceMesh = add(new THREE.CylinderGeometry(0.075, 0.075, 0.028, 28).rotateX(Math.PI / 2), gold, 0, 0, 0, watch);
-  faceMesh.castShadow = false;
-  const dial = add(
-    new THREE.CircleGeometry(0.062, 28),
-    new THREE.MeshStandardMaterial({ color: 0x0e2a33, roughness: 0.25, emissive: 0x1d4b5e, emissiveIntensity: 0.5 }),
-    0,
-    0,
-    0.016,
-    watch
-  );
-  dial.castShadow = false;
-  for (let i = 0; i < 12; i++) {
-    const a = (i / 12) * Math.PI * 2;
-    const stone = add(new THREE.OctahedronGeometry(0.008, 0), diamond, Math.cos(a) * 0.07, Math.sin(a) * 0.07, 0.016, watch);
-    stone.castShadow = false;
-  }
-  [-1, 1].forEach((side) => {
-    for (let i = 0; i < 4; i++) {
-      const seg = add(
-        softBox(0.085 - i * 0.008, 0.045, 0.016, 0.006, 1),
-        gold,
-        0,
-        side * (0.095 + i * 0.042),
-        -0.012 - i * 0.014,
-        watch
-      );
-      seg.rotation.x = side * (0.25 + i * 0.22);
-      seg.castShadow = false;
-    }
-  });
+  // Solid ice band where the casing used to sit (removed 2026-12-30):
+  // plain frosted block, no text, keeping the stack's full height.
+  block('', 1.6, 0.46, 0.44, 0.9, 555); // 0.67..1.13, between BIGGS and CLUB
 
   block('CLUB', 1.38, 0.44, 0.42, 1.35, 331); // 1.13..1.57
 
