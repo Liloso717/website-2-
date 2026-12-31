@@ -162,7 +162,7 @@ export function buildCentennialPark(town: Town) {
   slab(town, cr, park.o0 + 7, park.r1 - park.r0 - 10, 5, 0.12, PATH);
   slab(town, park.r0 + 7, co, 5, park.o1 - park.o0 - 10, 0.12, PATH);
   slab(town, park.r1 - 7, co, 5, park.o1 - park.o0 - 10, 0.12, PATH);
-  // The apron in front of the east steps, where teleporting lands you
+  // The apron in front of the east steps
   slab(town, -420, PARTHENON.o, 14, 30, 0.14, PATH);
 
   parthenon(town);
