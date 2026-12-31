@@ -5665,6 +5665,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       ['telescope', 'Telescope', 'See the city', new THREE.Vector3(SCOPE_SIDE.x, ROOF.y, SCOPE_SIDE.z), [SCOPE.x, SCOPE.y + 1.78, SCOPE.z]],
       ['waves', 'Museum fish tank', 'Feed the fish', new THREE.Vector3(-1.45, UPPER_Y, 1.55), [-0.84, 5.2, 1.55]],
       ['waves', 'Biggs fish tank', 'Feed Biggs fish', new THREE.Vector3(1.45, UPPER_Y, -1.2), [-0.5, 5.2, -1.2]],
+      ['waves', 'Pillar fish tank', 'Feed the pillar fish', new THREE.Vector3(1.7, UPPER_Y, 4.0), [1.08, 5.2, 4.0]],
       ['cup', 'Hydration bar', 'See the menu', new THREE.Vector3(BAR_SPOT.x, ROOF.y, BAR_SPOT.z), [BAR.x - 0.2, ROOF.y + 1.98, BAR.menuZ]],
       ['slide', 'Trap door slide', 'Trap door slide', new THREE.Vector3(TRAP_DOOR.stand.x, ROOF.y, TRAP_DOOR.stand.z), [TRAP_DOOR.x, ROOF.y + 1.5, TRAP_DOOR.z]],
       ['calendar', 'Live Calendar', 'Live Calendar', SCHEDULE_STOPS.calendar.pos, [SCHEDULE_WALL.x - 0.12, 5.95, SCHEDULE_WALL.calendarZ]],
@@ -6425,13 +6426,18 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
         // the one open volume.
         // No sound. He stands facing the glass he tapped.
         const biggsTank = label === 'Biggs fish tank';
+        const pillarTank = label === 'Pillar fish tank';
         prop(label)?.userData.feed?.();
         buildPathTo({
           floor: 'upstairs',
-          pos: biggsTank ? new THREE.Vector3(1.45, UPPER_Y, -1.2) : new THREE.Vector3(-1.45, UPPER_Y, 1.55),
-          facingY: biggsTank ? -Math.PI / 2 : Math.PI / 2,
+          pos: pillarTank
+            ? new THREE.Vector3(1.7, UPPER_Y, 4.0)
+            : biggsTank
+              ? new THREE.Vector3(1.45, UPPER_Y, -1.2)
+              : new THREE.Vector3(-1.45, UPPER_Y, 1.55),
+          facingY: biggsTank || pillarTank ? -Math.PI / 2 : Math.PI / 2,
           clip: 'window',
-          label: biggsTank ? "Feeding Biggs's fish" : 'Feeding the museum fish',
+          label: pillarTank ? 'Feeding the pillar fish' : biggsTank ? "Feeding Biggs's fish" : 'Feeding the museum fish',
         });
         return true;
       }
