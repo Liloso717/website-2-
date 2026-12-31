@@ -5,24 +5,17 @@
 
 import React, { Suspense, useEffect, useState } from 'react';
 import {
-  Bell,
-  Camera,
   Cloud,
   Maximize2,
-  MessageCircle,
   Minimize2,
   Monitor,
-  Music2,
-  Settings,
-  Shirt,
   Smartphone,
-  Sparkles,
-  User,
   Wifi,
   X,
 } from 'lucide-react';
 import { playIpodSound } from '../../utils/ipodSounds';
 import { BiggsPcScreenBoot, BiggsPhoneScreenBoot } from './BiggsPhoneBootLoader';
+import { BiggsVipPhone, type VipPhoneApp, type VipPhoneData } from './BiggsVipPhone';
 
 export type VillaSocialDevice = 'phone' | 'pc';
 
@@ -33,11 +26,13 @@ interface BiggsSocialDeviceOverlayProps {
   onClose: () => void;
   onSwitchDevice?: (next: VillaSocialDevice) => void;
   onTriggerHaptic?: (ms?: number) => void;
+  /** Biggs's VIP phone: home screen, apps, weather/stats widgets, sponsor slot */
+  vipPhone?: VipPhoneData;
   children: React.ReactNode;
 }
 
 function formatClock(now: Date): string {
-  return now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }).toLowerCase();
+  return now.toLocaleTimeString('en-US', { timeZone: 'America/Chicago', hour: 'numeric', minute: '2-digit' });
 }
 
 /**
@@ -53,10 +48,11 @@ export const BiggsSocialDeviceOverlay: React.FC<BiggsSocialDeviceOverlayProps> =
   onClose,
   onSwitchDevice,
   onTriggerHaptic,
+  vipPhone,
   children,
 }) => {
   const [compactPc, setCompactPc] = useState(false);
-  const [phoneScreenMode, setPhoneScreenMode] = useState<'social' | 'home'>('social');
+  const [phoneApp, setPhoneApp] = useState<VipPhoneApp>('home');
   const [clockText, setClockText] = useState(() => formatClock(new Date()));
 
   useEffect(() => {
@@ -66,7 +62,7 @@ export const BiggsSocialDeviceOverlay: React.FC<BiggsSocialDeviceOverlayProps> =
 
   useEffect(() => {
     if (device === 'phone') {
-      setPhoneScreenMode('social');
+      setPhoneApp('home');
     }
   }, [device]);
 
@@ -242,97 +238,6 @@ export const BiggsSocialDeviceOverlay: React.FC<BiggsSocialDeviceOverlayProps> =
   // =========================================================================
   // FULL-VIEW PHONE IN HAND — Styled Directly After Reference Composition
   // =========================================================================
-  const homeApps: {
-    id: string;
-    label: string;
-    bg: string;
-    icon: React.ReactNode;
-    badge?: boolean;
-    onTap: () => void;
-  }[] = [
-    {
-      id: 'wclub',
-      label: 'WClub VIP',
-      bg: 'from-[#20A4D8] to-[#146B8F]',
-      icon: <MessageCircle className="w-6 h-6 text-white" />,
-      badge: true,
-      onTap: () => {
-        onTriggerHaptic?.(8);
-        playIpodSound('select', { enabled: true });
-        setPhoneScreenMode('social');
-      },
-    },
-    {
-      id: 'fits',
-      label: 'Fits',
-      bg: 'from-[#18C2AD] to-[#0E7A6D]',
-      icon: <Shirt className="w-6 h-6 text-white" />,
-      onTap: () => {
-        onTriggerHaptic?.(8);
-        setPhoneScreenMode('social');
-      },
-    },
-    {
-      id: 'music',
-      label: 'Music',
-      bg: 'from-[#6366F1] to-[#3B1E8C]',
-      icon: <Music2 className="w-6 h-6 text-white" />,
-      onTap: () => {
-        onTriggerHaptic?.(8);
-        setPhoneScreenMode('social');
-      },
-    },
-    {
-      id: 'pc',
-      label: 'Studio PC',
-      bg: 'from-[#22C55E] to-[#15803D]',
-      icon: <Monitor className="w-6 h-6 text-white" />,
-      onTap: () => {
-        onTriggerHaptic?.(8);
-        playIpodSound('select', { enabled: true });
-        onSwitchDevice?.('pc');
-      },
-    },
-    {
-      id: 'camera',
-      label: 'Camera',
-      bg: 'from-[#2C313A] to-[#15181E]',
-      icon: <Camera className="w-6 h-6 text-white" />,
-      onTap: () => {
-        onTriggerHaptic?.(8);
-        setPhoneScreenMode('social');
-      },
-    },
-    {
-      id: 'profile',
-      label: 'Profile',
-      bg: 'from-[#F59E0B] to-[#D9463E]',
-      icon: <User className="w-6 h-6 text-white" />,
-      badge: true,
-      onTap: () => {
-        onTriggerHaptic?.(8);
-        setPhoneScreenMode('social');
-      },
-    },
-    {
-      id: 'drops',
-      label: 'VIP Drops',
-      bg: 'from-[#EC4899] to-[#7E22CE]',
-      icon: <Sparkles className="w-6 h-6 text-white" />,
-      onTap: () => {
-        onTriggerHaptic?.(8);
-        setPhoneScreenMode('social');
-      },
-    },
-    {
-      id: 'pocket',
-      label: 'Pocket',
-      bg: 'from-[#64748B] to-[#334155]',
-      icon: <Settings className="w-6 h-6 text-white" />,
-      onTap: onClose,
-    },
-  ];
-
   return (
     <div
       data-villa-panel="true"
@@ -450,7 +355,7 @@ export const BiggsSocialDeviceOverlay: React.FC<BiggsSocialDeviceOverlayProps> =
         <section
           role="dialog"
           aria-modal="true"
-          aria-label="WClubBiggs VIP Social on Biggs Phone"
+          aria-label="Biggs VIP Phone"
           className="relative z-20 w-full h-[74dvh] max-h-[660px] min-h-[470px] flex flex-col overflow-hidden rounded-[34px] bg-gradient-to-b from-[#ECEAE5] via-[#E5E3DD] to-[#D8D6CF] border-[2px] border-[#C9CCD1] ring-1 ring-[#6E757E]/65 shadow-[6px_0_0_#7F8690,10px_22px_42px_rgba(0,0,0,0.52)] select-text"
         >
           {/* Brushed Metallic Side Power Button peeking on right metallic edge */}
@@ -481,10 +386,14 @@ export const BiggsSocialDeviceOverlay: React.FC<BiggsSocialDeviceOverlayProps> =
                 <span className="text-[11px] font-bold tracking-tight text-white/95 shrink-0">
                   {clockText}
                 </span>
-                <span className="hidden xs:inline-flex items-center gap-0.5 text-[10px] font-semibold text-[#F4D482]">
-                  <Cloud className="w-3 h-3" />
-                  83°
-                </span>
+                {vipPhone?.skyLabel && (
+                  <span className="inline-flex items-center gap-0.5 text-[10px] font-semibold text-[#F4D482]">
+                    <Cloud className="w-3 h-3" />
+                    {vipPhone.skyLabel.split('·').map((x) => x.trim()).slice(1).join(' ')}
+                  </span>
+                )}
+                <Wifi className="w-3 h-3 text-white/70" aria-hidden="true" />
+                <span aria-hidden="true" className="inline-block h-[9px] w-[18px] rounded-[3px] border border-white/60 p-[1.5px]"><span className="block h-full w-2/3 rounded-[1px] bg-[#F4D482]" /></span>
               </div>
 
               <div className="flex items-center gap-1 shrink-0">
@@ -493,13 +402,13 @@ export const BiggsSocialDeviceOverlay: React.FC<BiggsSocialDeviceOverlayProps> =
                   onClick={() => {
                     onTriggerHaptic?.(6);
                     playIpodSound('select', { enabled: true });
-                    setPhoneScreenMode((prev) => (prev === 'social' ? 'home' : 'social'));
+                    setPhoneApp((prev) => (prev === 'home' ? 'social' : 'home'));
                   }}
-                  title={phoneScreenMode === 'social' ? 'Phone Home Screen' : 'Open WClubBiggs VIP'}
+                  title={phoneApp === 'home' ? 'Open Club Social' : 'Phone Home Screen'}
                   className="min-h-[36px] sm:min-h-[32px] px-2.5 rounded-full bg-white/12 hover:bg-white/20 active:scale-95 text-[10.5px] font-bold text-white flex items-center gap-1 cursor-pointer whitespace-nowrap"
                 >
                   <Smartphone className="w-3 h-3 text-[#F4D482]" />
-                  <span>{phoneScreenMode === 'social' ? 'Home' : 'WClub'}</span>
+                  <span>{phoneApp === 'home' ? 'WClub' : 'Home'}</span>
                 </button>
                 {onSwitchDevice && (
                   <button
@@ -529,7 +438,7 @@ export const BiggsSocialDeviceOverlay: React.FC<BiggsSocialDeviceOverlayProps> =
             </div>
 
             {/* SCREEN CONTENT: Live Interactive WClubBiggs VIP Social OR Reference Starry Home Screen */}
-            {phoneScreenMode === 'social' ? (
+            {phoneApp === 'social' || !vipPhone ? (
               <div
                 className="villa-phone-screen relative flex-1 min-h-0 w-full overflow-hidden bg-[#F4EEE0] text-[#1B1815]"
                 style={{ fontFamily: 'var(--font-body)' }}
@@ -560,79 +469,13 @@ export const BiggsSocialDeviceOverlay: React.FC<BiggsSocialDeviceOverlayProps> =
                 )}
               </div>
             ) : (
-              /* Reference-inspired starry-night circular-icon smartphone Home Screen */
-              <div
-                className="relative flex-1 min-h-0 overflow-y-auto px-4 py-4 flex flex-col justify-between text-white"
-                style={{
-                  background:
-                    'radial-gradient(circle at 70% 15%, rgba(64,95,120,0.45) 0%, rgba(16,22,28,0.96) 52%, #1E241E 100%)',
-                }}
-              >
-                <div>
-                  {/* Reminders / VIP Notification Header matching reference */}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onTriggerHaptic?.(8);
-                      setPhoneScreenMode('social');
-                    }}
-                    className="w-full text-left mb-5 p-2 rounded-xl hover:bg-white/8 transition-colors cursor-pointer"
-                  >
-                    <div className="flex items-center gap-2">
-                      <span className="w-6 h-6 rounded-full bg-gradient-to-tr from-[#EC4899] via-[#A855F7] to-[#38BDF8] flex items-center justify-center shrink-0">
-                        <Bell className="w-3.5 h-3.5 text-white" />
-                      </span>
-                      <span className="text-base font-extrabold tracking-tight text-white">
-                        WClubBiggs VIP
-                      </span>
-                    </div>
-                    <p className="text-xs text-white/75 mt-1 pl-8 font-medium">
-                      Live Feed · VIP Lounge Active
-                    </p>
-                  </button>
-
-                  {/* Circular App Icon Grid matching reference */}
-                  <div className="grid grid-cols-4 gap-x-3 gap-y-4">
-                    {homeApps.map((app) => (
-                      <button
-                        key={app.id}
-                        type="button"
-                        onClick={app.onTap}
-                        className="group flex flex-col items-center gap-1 active:scale-95 transition-transform cursor-pointer"
-                      >
-                        <span
-                          className={`relative w-12 h-12 rounded-full bg-gradient-to-br ${app.bg} shadow-[0_6px_14px_rgba(0,0,0,0.4)] flex items-center justify-center ring-1 ring-white/20 group-hover:brightness-110`}
-                        >
-                          {app.icon}
-                          {app.badge && (
-                            <span
-                              aria-hidden="true"
-                              className="absolute -top-0.5 -left-0.5 w-3 h-3 rounded-full bg-[#EF4444] ring-2 ring-[#12171D]"
-                            />
-                          )}
-                        </span>
-                        <span className="text-[10px] font-semibold text-white/85 truncate max-w-full">
-                          {app.label}
-                        </span>
-                      </button>
-                    ))}
+              <div className="relative flex-1 min-h-0">
+                <BiggsVipPhone app={phoneApp} data={vipPhone} onOpenApp={setPhoneApp} />
+                {booting && (
+                  <div className="absolute inset-0 z-20">
+                    <BiggsPhoneScreenBoot title="VIP Phone" subtitle="Opening Biggs VIP Phone" />
                   </div>
-                </div>
-
-                {/* Bottom "WhatUp" pill button matching reference */}
-                <div className="pt-4 pb-1 flex justify-center">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onTriggerHaptic?.(8);
-                      playIpodSound('select', { enabled: true });
-                      setPhoneScreenMode('social');
-                    }}
-                    className="min-h-[38px] px-5 rounded-full bg-white/16 hover:bg-white/24 active:scale-95 border border-white/15 text-xs font-bold text-white tracking-wide shadow cursor-pointer"
-                  >
-                    Open WClub Social
-                  </button>
-                </div>
+                )}
               </div>
             )}
           </div>
@@ -644,10 +487,10 @@ export const BiggsSocialDeviceOverlay: React.FC<BiggsSocialDeviceOverlayProps> =
               onClick={() => {
                 onTriggerHaptic?.(8);
                 playIpodSound('click', { enabled: true });
-                setPhoneScreenMode((prev) => (prev === 'social' ? 'home' : 'social'));
+                setPhoneApp('home');
               }}
-              aria-label={phoneScreenMode === 'social' ? 'Go to phone home screen' : 'Open WClub Social'}
-              title={phoneScreenMode === 'social' ? 'Tap for Phone Home Screen' : 'Tap to return to WClub Social'}
+              aria-label="Go to phone home screen"
+              title="Tap for Phone Home Screen"
               className="min-h-[36px] min-w-[64px] flex items-center justify-center active:scale-95 transition-transform cursor-pointer"
             >
               <span className="w-7 h-[5px] rounded-full bg-[#1C1E21] shadow-inner" />

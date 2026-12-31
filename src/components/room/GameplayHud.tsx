@@ -4,7 +4,7 @@
  */
 
 import React from 'react';
-import { Cloud, Moon, Music2, Pause, Play, SkipForward, Sun } from 'lucide-react';
+import { Cloud, Moon, Music2, Pause, Play, SkipForward, Smartphone, Sun } from 'lucide-react';
 import portraitUrl from '../../assets/images/villa_bio_portrait_460.webp';
 
 interface GameplayHudProps {
@@ -26,6 +26,8 @@ interface GameplayHudProps {
   onTogglePlay: () => void;
   onNextTrack: () => void;
   onOpenPlayer: () => void;
+  /** Biggs's VIP phone button, under the Nashville clock */
+  onOpenPhone?: () => void;
 }
 
 /**
@@ -51,6 +53,7 @@ export const GameplayHud = React.memo(function GameplayHud({
   onTogglePlay,
   onNextTrack,
   onOpenPlayer,
+  onOpenPhone,
 }: GameplayHudProps) {
   const hp = maxEnergy > 0 ? Math.round((energy / maxEnergy) * 100) : 100;
   const time = skyLabel?.match(/(\d{1,2}:\d{2}\s*[AP]M)/i)?.[1] ?? '';
@@ -110,6 +113,17 @@ export const GameplayHud = React.memo(function GameplayHud({
             <div className="mt-0.5 text-right text-[9.5px] font-bold text-white/85 drop-shadow-[0_1px_3px_rgba(0,0,0,0.9)]">
               Nashville · {weatherText}
             </div>
+          )}
+          {onOpenPhone && (
+            <button
+              type="button"
+              onClick={onOpenPhone}
+              aria-label="Open Biggs VIP phone"
+              className="pointer-events-auto ml-auto mt-1.5 flex min-h-[44px] items-center gap-1.5 rounded-full border border-[#D8B15A]/70 bg-gradient-to-r from-[#5E0716]/95 to-[#1A0509]/95 px-3 text-[11px] font-black text-[#F4D482] shadow-[0_6px_18px_rgba(0,0,0,0.45)] active:scale-95 cursor-pointer"
+            >
+              <Smartphone className="h-4 w-4" />
+              VIP Phone
+            </button>
           )}
         </div>
       )}

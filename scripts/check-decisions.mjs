@@ -198,6 +198,21 @@ present('src/components/LiveCalendarModal.tsx', /WorldBookingMap/, 'Tour map sta
   present('src/room3d/createVillaScene.ts', /yardCat\.update/, 'Yard cat roams');
 }
 
+// Biggs VIP phone (Mike 2026-12-30): not only Club Social — Spotify,
+// YouTube, SoundCloud, all 314 songs, Nashville weather/time, level &
+// energy & wins on the home screen, sponsors advertise on the phone.
+{
+  present('src/components/room/BiggsVipPhone.tsx', /Biggs Songs/, 'VIP phone Biggs Songs app stays');
+  present('src/components/room/BiggsVipPhone.tsx', /badge: '314'/, 'VIP phone 314 songs badge stays');
+  present('src/components/room/BiggsVipPhone.tsx', /CLUB_STATIONS/, 'VIP phone Spotify stations stay');
+  present('src/components/room/BiggsVipPhone.tsx', /youtube-nocookie/, 'VIP phone YouTube in-house stays');
+  present('src/components/room/BiggsVipPhone.tsx', /Advertise Here — on Biggs/, 'VIP phone sponsor standby stays');
+  present('src/components/room/BiggsVipPhone.tsx', /wins\.toLocaleString\(\) \} wins|wins\.toLocaleString\(\)/, 'VIP phone wins widget stays');
+  present('src/room3d/adSpaces.ts', /'vip-phone'/, 'VIP phone sponsor space stays');
+  present('src/components/BiggsRoom3DModal.tsx', /spaceId === 'vip-phone'/, 'VIP phone sponsor ad wiring stays');
+  present('src/components/room/GameplayHud.tsx', /VIP Phone/, 'VIP phone HUD button stays');
+}
+
 // VIP rename stays
 present('src/App.tsx', /WClub VIP/, 'WClub VIP rename stays');
 

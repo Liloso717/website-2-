@@ -4,7 +4,7 @@
  */
 
 /** The places in and around the villa that brands can rent */
-export type VillaAdSpaceId = 'billboard' | 'street-sign' | 'studio-banner' | 'shop-tv';
+export type VillaAdSpaceId = 'billboard' | 'street-sign' | 'studio-banner' | 'shop-tv' | 'vip-phone';
 
 export interface VillaAdSpace {
   id: VillaAdSpaceId;
@@ -41,6 +41,14 @@ export const VILLA_AD_SPACES: VillaAdSpace[] = [
     where: 'On TheWclubbiggs VIP wall, above the pool.',
     width: 1280,
     height: 480,
+  },
+  {
+    id: 'vip-phone',
+    label: 'Biggs VIP Phone',
+    placement: 'Biggs VIP Phone',
+    where: "On Biggs's VIP phone home screen, every time he pulls it out in the house.",
+    width: 960,
+    height: 540,
   },
   {
     id: 'shop-tv',

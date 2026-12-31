@@ -958,6 +958,7 @@ export default function App() {
       activeModal === 'games' ||
       activeModal === 'profile' ||
       siteSearchOpen ||
+      villaSocialOpen ||
       isPlaying ||
       ipodExpandSeq > 0 ||
       ipodBringUpSeq > 0 ||
@@ -965,7 +966,7 @@ export default function App() {
     ) {
       ensureFullCatalogLoaded();
     }
-  }, [activeModal, siteSearchOpen, isPlaying, ipodExpandSeq, ipodBringUpSeq, ensureFullCatalogLoaded]);
+  }, [activeModal, siteSearchOpen, villaSocialOpen, isPlaying, ipodExpandSeq, ipodBringUpSeq, ensureFullCatalogLoaded]);
 
   // The Classic iPod full player only loads on demand when explicitly opened
   // from Biggs's in-house iPod/Radio — no persistent floating mini-widget bar

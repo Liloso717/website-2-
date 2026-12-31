@@ -1506,7 +1506,7 @@ export function BiggsRoom3DModal({
         setCareerTab(null);
         setLookbookOpen(false);
         setActiveAudioDevice(null);
-        setCameraPreset(spaceId);
+        if (spaceId !== 'vip-phone') setCameraPreset(spaceId);
         setAdSpace(spaceId);
       },
       onOpenBitcoin: () => {
@@ -2208,7 +2208,7 @@ export function BiggsRoom3DModal({
 
   const biggsChoices: BiggsMenuChoice[] = [
     ...(onOpenSocialApp
-      ? [{ id: 'phone', label: 'iPhone VIP', icon: Smartphone, onPick: onOpenSocialApp }]
+      ? [{ id: 'phone', label: 'VIP Phone', icon: Smartphone, onPick: onOpenSocialApp }]
       : []),
     ...(onOpenStudioPc
       ? [{ id: 'pc', label: 'Studio PC', icon: Monitor, onPick: onOpenStudioPc }]
@@ -2457,6 +2457,7 @@ export function BiggsRoom3DModal({
             if (station) stepStation(1, 'house');
             else audio?.onNextTrack();
           }}
+          onOpenPhone={onOpenSocialApp}
           onOpenPlayer={() => {
             onTriggerHaptic?.(8);
             if (onOpenIpodWidget) onOpenIpodWidget('ipod');
@@ -3483,7 +3484,7 @@ export function BiggsRoom3DModal({
           onSelect={(spaceId) => {
             onTriggerHaptic?.(6);
             setAdSpace(spaceId);
-            handleCameraPreset(spaceId);
+            if (spaceId !== 'vip-phone') handleCameraPreset(spaceId);
           }}
           onVisit={(href) => {
             onTriggerHaptic?.(10);
@@ -3674,6 +3675,49 @@ export function BiggsRoom3DModal({
             }
           }}
           onTriggerHaptic={onTriggerHaptic}
+          vipPhone={{
+            skyLabel: snapshot.skyLabel,
+            isDarkSky,
+            level: careerProgress.level,
+            tierId: careerTier.id,
+            xpPct: careerXpPct,
+            energy: careerLive.energy,
+            maxEnergy: careerMaxEnergy,
+            wins: profileWinsCount,
+            fans: careerLive.fans,
+            jobsDone: careerLive.jobsDone,
+            location: snapshot.statusText,
+            driving: Boolean(snapshot.driving),
+            audio,
+            wallVideos,
+            sponsorAd: villaAds.find((a) => a.spaceId === 'vip-phone') ?? null,
+            onBookSponsor: renderBooking
+              ? () => {
+                  closeSocial();
+                  pullOutQuickBooking({
+                    service: { label: 'Biggs VIP Phone ad', value: 'Biggs VIP Phone', detail: "On Biggs's VIP phone home screen, every time he pulls it out in the house.", group: 'sponsorships' },
+                    city: 'Nashville, TN',
+                    venue: 'Biggs house',
+                  });
+                }
+              : undefined,
+            onVisitSponsor: (href) => {
+              let url: URL;
+              try {
+                url = new URL(href);
+              } catch {
+                pushToast("That sponsor's website link isn't right.");
+                return;
+              }
+              if (url.protocol !== 'https:' && url.protocol !== 'http:') {
+                pushToast("That sponsor's website link isn't right.");
+                return;
+              }
+              onTriggerHaptic?.(10);
+              window.open(url.href, '_blank', 'noopener,noreferrer');
+            },
+            onTriggerHaptic,
+          }}
         >
           {renderSocialApp()}
         </BiggsSocialDeviceOverlay>

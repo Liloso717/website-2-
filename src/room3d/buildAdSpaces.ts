@@ -166,7 +166,7 @@ export function buildAdSpaces({ metal, gold, concrete, glow }: AdSpaceMaterials)
   const front = (z: number) => new THREE.Matrix4().makeTranslation(0, 0, z);
   const back = (z: number) => new THREE.Matrix4().makeRotationY(Math.PI).multiply(front(z));
 
-  const boards = VILLA_AD_SPACES.map((space) => ({
+  const boards = VILLA_AD_SPACES.filter((space) => space.id !== 'vip-phone').map((space) => ({
     space,
     surface: drawnSurface(space.width, space.height),
     ad: null as VillaAd | null,
