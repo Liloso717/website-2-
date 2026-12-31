@@ -621,7 +621,7 @@ export function buildUgcStudio(mats: StudioMaterials, _reel: VideoReelHandle): U
     panes.push({
       width: 0.8,
       height: 2.2,
-      at: new THREE.Matrix4().makeTranslation(x, 1.5, BACK_Z + 0.067),
+      at: new THREE.Matrix4().makeTranslation(x, 1.5, BACK_Z + 0.078),
     });
   });
   const mirrorMesh = quads(mirrorMat, panes);
@@ -1127,7 +1127,7 @@ export function buildUgcStudio(mats: StudioMaterials, _reel: VideoReelHandle): U
       }
     },
     float,
-    mirror: { mesh: mirrorMesh, x0: MIRRORS.x0, x1: MIRRORS.x1, y0: MIRRORS.y0, y1: MIRRORS.y1, z: BACK_Z + 0.067 },
+    mirror: { mesh: mirrorMesh, x0: MIRRORS.x0, x1: MIRRORS.x1, y0: MIRRORS.y0, y1: MIRRORS.y1, z: BACK_Z + 0.078 },
     splash: (x, z) => {
       bitsLoose = true;
       bits.forEach((b) => {
