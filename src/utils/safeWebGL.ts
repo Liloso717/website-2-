@@ -77,7 +77,7 @@ export function createSafeWebGLRenderer(options: SafeWebGLOptions = {}): THREE.W
 
   let acquired = tryAcquire(wantAA, wantPower);
   if (!acquired.gl && !acquired.blocked && (wantAA || wantPower !== 'default')) {
-    acquired = tryAcquire(false, 'default');
+    acquired = tryAcquire(wantAA, 'default');
   }
 
   if (!acquired.gl || !acquired.canvas) return null;

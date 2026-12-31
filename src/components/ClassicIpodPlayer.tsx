@@ -2767,7 +2767,7 @@ export const ClassicIpodPlayer = React.memo(function ClassicIpodPlayer({
       <div
         role="tablist"
         aria-label="Choose player widget style"
-        className={`mb-2 ${deckWidthClass} p-[3px] rounded-full bg-black/95 border border-white/18 shadow-[0_8px_22px_rgba(0,0,0,0.48)] grid grid-cols-2 gap-1 transition-all duration-300`}
+        className={`mb-2 ${deckWidthClass} p-[3px] rounded-full bg-black/90 md:backdrop-blur-md border border-white/18 shadow-[0_8px_22px_rgba(0,0,0,0.48)] grid grid-cols-2 gap-1 transition-all duration-300`}
       >
         <button
           type="button"
@@ -2851,7 +2851,7 @@ export const ClassicIpodPlayer = React.memo(function ClassicIpodPlayer({
 
       {/* COMPACT QUICK ACTIONS + FINISH SWATCHES TRAY */}
       <div
-        className={`mt-1.5 ${deckWidthClass} rounded-2xl bg-black/95 border border-white/18 ${
+        className={`mt-1.5 ${deckWidthClass} rounded-2xl bg-black/90 md:backdrop-blur-md border border-white/18 ${
           isMobileOverlay ? 'px-3 py-2.5' : 'px-2.5 py-2'
         } shadow-[0_12px_28px_rgba(0,0,0,0.62)] transition-all duration-300`}
       >

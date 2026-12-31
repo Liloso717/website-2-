@@ -124,9 +124,9 @@ export function loadBiggsBody(
   options?: LoadBiggsBodyOptions
 ): Promise<BiggsBody | null> {
   const isMobile = isMobileOrLowMemDevice();
-  const maxColorSize = options?.maxTextureSize ?? (isMobile ? 512 : 2048);
-  const maxDataSize = Math.min(maxColorSize, isMobile ? 256 : 1024);
-  const anisotropy = isMobile ? 2 : 8;
+  const maxColorSize = options?.maxTextureSize ?? (isMobile ? 1024 : 2048);
+  const maxDataSize = Math.min(maxColorSize, isMobile ? 512 : 1024);
+  const anisotropy = isMobile ? 4 : 8;
 
   return new Promise((resolve) => {
     createGltfLoader().load(

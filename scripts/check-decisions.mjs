@@ -107,7 +107,7 @@ present('src/app/soundcloud.ts', /autoPlay = false/, 'SoundCloud autoplay stays 
 }
 
 // Exactly Mike's two house mirrors (walk-in closet, bed ceiling —
-// showroom mirror became the logistics doorway 2026-12-31), and
+// showroom mirror became the blank room doorway 2026-12-31), and
 // they must actually show: full-quality
 // HalfFloat/MSAA/mipmap target with a framebuffer-completeness fallback ladder
 // (some GPUs give an incomplete target for that combo = black mirror), bright
@@ -129,22 +129,29 @@ present('src/app/soundcloud.ts', /autoPlay = false/, 'SoundCloud autoplay stays 
   );
 }
 
-// Cheese crackers + logistics behind the showroom stay: finished box
-// branding, doorway where the mirror was, racks/packing/delivery room
-present('src/room3d/buildLogistics.ts', /CHEESE/, 'Cheese crackers box branding stays');
-present('src/room3d/buildLogistics.ts', /buildCheeseCrackerBox/, 'Cheese crackers box builder stays');
-present('src/room3d/buildLogistics.ts', /LOGISTICS_DOOR/, 'Logistics doorway stays');
-present('src/room3d/buildLogistics.ts', /OUT FOR DELIVERY/, 'Logistics delivery staging stays');
-present('src/room3d/buildLogistics.ts', /PRINTFUL • SHOPIFY MERCH/, 'Logistics is Printful Shopify merch fulfillment');
-present('src/room3d/buildLogistics.ts', /Premium Basketball Jersey/, 'Logistics racks stock exact Printful store items by name');
-present('src/room3d/buildLogistics.ts', /W Club Tiger Knit Quarter Zip/, 'Logistics racks stock exact Printful store items by name');
-present('src/room3d/buildLogistics.ts', /PRINTED • PACKED • SHIPPED/, 'Print-on-demand packing flow stays');
-present('src/room3d/buildLogistics.ts', /PRINTFUL ORDER/, 'Packing table packs Printful orders with slips/labels');
+// Cheese crackers display stays in the showroom; behind it, through
+// the doorway where the mirror was, is an EMPTY BLANK ROOM (Mike
+// cancelled the logistics part 2026-12-31) — no racks/packing/delivery
+present('src/room3d/buildBlankRoom.ts', /CHEESE/, 'Cheese crackers box branding stays');
+present('src/room3d/buildBlankRoom.ts', /buildCheeseCrackerBox/, 'Cheese crackers box builder stays');
+present('src/room3d/buildBlankRoom.ts', /BLANK_ROOM_DOOR/, 'Blank room doorway stays');
+present('src/room3d/buildBlankRoom.ts', /buildBlankRoom/, 'Empty blank room builder stays');
 present('src/room3d/buildArchitecture.ts', /buildCrackerDisplay/, 'Showroom cheese crackers display stays');
-present('src/room3d/createVillaScene.ts', /goToLogistics/, 'Logistics walk-in stays');
-absent(/Backlit Showroom Mirror/, 'Showroom mirror stays removed (logistics doorway instead)');
-present('src/room3d/createVillaScene.ts', /inLogistics/, 'Logistics room classification stays');
-present('src/room3d/buildBackyard.ts', /LOGISTICS_DOOR\.x0/, 'Logistics doorway stays open in back wall');
+present('src/room3d/createVillaScene.ts', /goToBlankRoom/, 'Blank room walk-in stays');
+absent(/Backlit Showroom Mirror/, 'Showroom mirror stays removed (blank room doorway instead)');
+present('src/room3d/createVillaScene.ts', /inBlankRoom/, 'Blank room classification stays');
+present('src/room3d/buildBackyard.ts', /BLANK_ROOM_DOOR\.x0/, 'Blank room doorway stays open in back wall');
+{
+  const room = files.find((f) => f.path === 'src/room3d/buildBlankRoom.ts');
+  check(!!room && !/logistics|printful|shopify|conveyor|packing|OUT FOR DELIVERY/i.test(room.text), 'Blank room stays empty — no logistics/Printful/packing inside');
+}
+absent(/buildLogistics|goToLogistics|inLogistics/, 'Logistics room stays removed (empty blank room instead)');
+// No graphics downgrades for performance (Mike): full-res body/museum
+// artwork, phone pixel-ratio steps and shadow map stay at full quality
+present('src/room3d/biggsBody.ts', /isMobile \? 1024 : 2048/, 'Body texture stays full-res on phones');
+present('src/room3d/buildMuseum.ts', /maxDim = 4096/, 'Museum artwork stays full-res');
+present('src/room3d/createVillaScene.ts', /\[1\.2, 1\.05, 0\.9, 0\.75\]/, 'Phone pixel-ratio steps stay full quality');
+present('src/room3d/createVillaScene.ts', /isMobile \? 1024 : 2048/, 'Phone shadow map stays 1024');
 absent(/\battic\b|flip couch/i, 'Secret attic/flip couch stays cancelled');
 
 // Calendar + tour map placement stays

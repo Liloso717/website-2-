@@ -33,7 +33,7 @@ import { buildAdSpaces, type AdSpacesHandle } from './buildAdSpaces';
 import { buildMailbox, type MailboxHandle } from './buildMailbox';
 import { buildJewelry, type JewelryHandle } from './buildJewelry';
 import { buildIceStatue, type IceStatueHandle } from './buildIceStatue';
-import { buildCrackerDisplay, buildLogistics, LOGISTICS_DOOR, type LogisticsHandle } from './buildLogistics';
+import { buildCrackerDisplay, buildBlankRoom, BLANK_ROOM_DOOR, type BlankRoomHandle } from './buildBlankRoom';
 import { buildPetBird, type PetBirdHandle } from './buildPetBird';
 import type { MirrorSpec } from './mirrors';
 import { createEpoxyFloorBacking, createEpoxyTigerFloor, createEpoxyTigerWall, createMarbleFloors, createSolidTigerEpoxyFloor } from './marble';
@@ -50,7 +50,7 @@ export interface InteractiveZoneHit {
     | 'vip'
     | 'sleep'
     | 'showroom'
-    | 'logistics'
+    | 'blankRoom'
     | 'crackers'
     | 'lookbook'
     | 'radio'
@@ -139,8 +139,8 @@ export interface VillaArchitectureHandle {
   vipLounge: VipLoungeHandle;
   bitcoinBoard: BitcoinBoardHandle;
   mailbox: MailboxHandle;
-  /** Mike's two house mirrors: walk-in closet, bed ceiling (showroom mirror became the logistics doorway) */
-  logistics: LogisticsHandle;
+  /** Mike's two house mirrors: walk-in closet, bed ceiling (showroom mirror became the blank room doorway) */
+  blankRoom: BlankRoomHandle;
   mirrors: MirrorSpec[];
   stairwayConfig: {
     xCenter: number;
@@ -611,20 +611,20 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   neonSign.position.set(2.55, 2.72, -3.54);
   group.add(neonSign);
 
-  // Logistics doorway where the showroom mirror was (Mike, 2026-12-31):
-  // gold-framed opening in the back wall to the rack / packing /
-  // delivery room behind the showroom. Neon sign stays above it.
+  // Blank Room doorway where the showroom mirror was (Mike, 2026-12-31):
+  // gold-framed opening in the back wall to the empty blank room
+  // behind the showroom. Neon sign stays above it.
   const doorwayGroup = new THREE.Group();
-  const doorCx = (LOGISTICS_DOOR.x0 + LOGISTICS_DOOR.x1) / 2;
-  const doorW = LOGISTICS_DOOR.x1 - LOGISTICS_DOOR.x0;
+  const doorCx = (BLANK_ROOM_DOOR.x0 + BLANK_ROOM_DOOR.x1) / 2;
+  const doorW = BLANK_ROOM_DOOR.x1 - BLANK_ROOM_DOOR.x0;
   doorwayGroup.add(
-    shadowBox(0.09, LOGISTICS_DOOR.top, 0.3, brushedGoldMat, LOGISTICS_DOOR.x0 + 0.045, LOGISTICS_DOOR.top / 2, -3.76),
-    shadowBox(0.09, LOGISTICS_DOOR.top, 0.3, brushedGoldMat, LOGISTICS_DOOR.x1 - 0.045, LOGISTICS_DOOR.top / 2, -3.76),
-    shadowBox(doorW + 0.1, 0.09, 0.3, brushedGoldMat, doorCx, LOGISTICS_DOOR.top + 0.045, -3.76),
+    shadowBox(0.09, BLANK_ROOM_DOOR.top, 0.3, brushedGoldMat, BLANK_ROOM_DOOR.x0 + 0.045, BLANK_ROOM_DOOR.top / 2, -3.76),
+    shadowBox(0.09, BLANK_ROOM_DOOR.top, 0.3, brushedGoldMat, BLANK_ROOM_DOOR.x1 - 0.045, BLANK_ROOM_DOOR.top / 2, -3.76),
+    shadowBox(doorW + 0.1, 0.09, 0.3, brushedGoldMat, doorCx, BLANK_ROOM_DOOR.top + 0.045, -3.76),
     shadowBox(doorW, 0.03, 0.34, brushedGoldMat, doorCx, 0.075, -3.76)
   );
   doorwayGroup.userData.navPassable = true;
-  tagInteractable(doorwayGroup, { action: 'logistics', label: 'Logistics doorway' }, interactables);
+  tagInteractable(doorwayGroup, { action: 'blankRoom', label: 'Blank Room doorway' }, interactables);
   group.add(doorwayGroup);
 
   // =========================================================
@@ -1288,12 +1288,12 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   );
   tagInteractable(cornerTv.outside, { action: 'patio', label: 'Riverside TV', to: 'tv' }, interactables);
   group.add(backyard.group, cornerTv.outside);
-  // Logistics behind the showroom, through the old mirror doorway, and
+  // Blank Room behind the showroom, through the old mirror doorway, and
   // the finished cheese crackers display on the showroom east wall
-  const logistics = buildLogistics();
-  logistics.group.userData.navPassable = true;
-  tagInteractable(logistics.group, { action: 'logistics', label: 'Logistics — racks, packing & delivery' }, interactables);
-  group.add(logistics.group);
+  const blankRoom = buildBlankRoom();
+  blankRoom.group.userData.navPassable = true;
+  tagInteractable(blankRoom.group, { action: 'blankRoom', label: 'Blank Room' }, interactables);
+  group.add(blankRoom.group);
   const crackerDisplay = buildCrackerDisplay();
   crackerDisplay.position.set(5.3, 0.06, -0.9);
   crackerDisplay.rotation.y = -Math.PI / 2;
@@ -1513,7 +1513,7 @@ around({ x0: -0.39, x1: 5.8, z0: -3.76, z1: 1.8 + DEEPER }, STAIRWELL)
   // Twitch accolade plaque on the bio wall (plaque x 2.97..3.43) —
   // accolade fully visible now. It was the figure's only placement.
 
-  // The bed ceiling mirror: one of Mike's three house mirrors, real reflection
+  // The bed ceiling mirror: one of Mike's two house mirrors, real reflection
   // looking down at the bed. It goes with the roof in cutaway view.
   const bedMirrorGroup = new THREE.Group();
   bedMirrorGroup.position.set(4.52, 6.575, -2.62);
@@ -1783,7 +1783,7 @@ around({ x0: -0.39, x1: 5.8, z0: -3.76, z1: 1.8 + DEEPER }, STAIRWELL)
     entryHall,
     bitcoinBoard,
     mailbox,
-    logistics,
+    blankRoom,
     mirrors: [
       closet.mirrorGlass,
       { mesh: bedMirrorGlass, x0: -0.79, x1: 0.79, y0: -0.89, y1: 0.89, z: 0 },

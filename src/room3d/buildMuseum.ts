@@ -619,9 +619,7 @@ export function buildMuseum(mats: MuseumMaterials, covers: VideoCoversHandle, re
                 finish();
                 return;
               }
-              // Cap mobile wall-frame DataTextures (512 single frame, 1024 packed 25-tile atlas)
-              // to prevent >150MB RGBA OOM crashes on phones while keeping framed artwork sharp.
-              const maxDim = item.isAtlas ? 1024 : 512;
+              const maxDim = 4096; // full-res artwork (Mike: no graphics downgrades)
               const nw = img.naturalWidth || img.width || 1;
               const nh = img.naturalHeight || img.height || 1;
               const scale = Math.min(1, maxDim / Math.max(nw, nh));

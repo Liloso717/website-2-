@@ -10,7 +10,7 @@ export type LightingZone =
   | 'museum'
   | 'mancave'
   | 'showroom'
-  | 'logistics'
+  | 'blankRoom'
   | 'garage'
   | 'rooftop'
   | 'poolPatio'
@@ -25,7 +25,7 @@ export const LIGHTING_ZONES: { id: LightingZone; label: string }[] = [
   { id: 'museum', label: 'Museum' },
   { id: 'mancave', label: 'Man cave' },
   { id: 'showroom', label: 'Showroom' },
-  { id: 'logistics', label: 'Logistics' },
+  { id: 'blankRoom', label: 'Blank Room' },
   { id: 'garage', label: 'Garage' },
   { id: 'rooftop', label: 'Rooftop' },
   { id: 'poolPatio', label: 'Pool / patio' },
