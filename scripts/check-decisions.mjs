@@ -135,6 +135,33 @@ present('src/components/LiveCalendarModal.tsx', /WorldBookingMap/, 'Tour map sta
   );
 }
 
+// Ice statue with jewelry casing inside (Mike 2026-12-30, his picture):
+// stacked THE / giant W / CLUB / BIGGS at the end of the entry hall,
+// casing with chains/pendant/rings/watch inside the ice, tap opens the
+// jewelry up close in-house.
+{
+  const statue = files.find((f) => f.path === 'src/room3d/buildIceStatue.ts');
+  check(
+    !!statue && /'THE'/.test(statue.text) && /'CLUB'/.test(statue.text) && /'BIGGS'/.test(statue.text) &&
+      /jewelry casing/i.test(statue.text) && /pendant/i.test(statue.text) && /watch/i.test(statue.text),
+    'Ice statue THE/W/CLUB/BIGGS with jewelry casing inside present'
+  );
+  present('src/room3d/createVillaScene.ts', /Ice statue jewelry/, 'Ice statue tap opens jewelry in-house');
+}
+
+// Biggs's pet bird (Mike 2026-12-30, his picture): green/orange/gold/
+// black, crest + fan tail, flies and roams the property outside, perches
+// rooftop/patio/fence, follows Biggs outside sometimes, chirp on tap only.
+{
+  const bird = files.find((f) => f.path === 'src/room3d/buildPetBird.ts');
+  check(
+    !!bird && /crest/i.test(bird.text) && /fan tail/i.test(bird.text) && /follow/i.test(bird.text) &&
+      /crossesHouse/.test(bird.text) && /chirp/i.test(bird.text),
+    "Pet bird present: crest, fan tail, property flight, follow, tap chirp"
+  );
+  present('src/room3d/createVillaScene.ts', /petBird\.chirp/, 'Pet bird chirp is tap-only');
+}
+
 // VIP rename stays
 present('src/App.tsx', /WClub VIP/, 'WClub VIP rename stays');
 
