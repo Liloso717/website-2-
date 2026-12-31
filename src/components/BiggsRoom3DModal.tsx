@@ -73,6 +73,7 @@ import {
 } from '../services/shopifyShop';
 import { VillaPanel } from './room/VillaPanel';
 import { VillaTopHud } from './room/VillaTopHud';
+import { GameplayHud } from './room/GameplayHud';
 import { VillaJoystick } from './room/VillaJoystick';
 import { VillaHudDock } from './room/VillaHudDock';
 import { LightingRemote } from './room/LightingRemote';
@@ -172,7 +173,7 @@ import { IPOD_GLASS, VillaIpod } from './room/VillaIpod';
 import { StationList } from './music/StationList';
 import { StationSlot } from './music/StationPlayer';
 import { useIpodColor } from '../utils/ipodColors';
-import { CLUB_STATIONS, pauseStation, playStation, stationNow, stepStation, useStation } from '../services/stationPlayer';
+import { CLUB_STATIONS, pauseStation, playStation, stationNow, stepStation, toggleStation, useStation } from '../services/stationPlayer';
 import type { DriveHudState } from '../room3d/types';
 import { fetchBiggsPosts } from '../services/biggsPosts';
 import type { HouseMenuId } from '../room3d/houseMenu';
@@ -2403,7 +2404,7 @@ export function BiggsRoom3DModal({
         </div>
       )}
 
-      {(snapshot.driving || snapshot.cityWalk) && !hudHidden && !isPanelOpen && (
+      {!hudHidden && !isPanelOpen && !quickBooking && !bagDrawerOpen && !lookbookOpen && !careerTab && !closet && !showtime && (
         <>
           <Suspense fallback={null}>
             <CityMiniMap
@@ -2415,7 +2416,7 @@ export function BiggsRoom3DModal({
               onTriggerHaptic={onTriggerHaptic}
             />
           </Suspense>
-          {!gpsOpen && (
+          {(snapshot.driving || snapshot.cityWalk) && !gpsOpen && (
             <button
               type="button"
               aria-label="Recenter camera behind you"
@@ -2429,6 +2430,42 @@ export function BiggsRoom3DModal({
             </button>
           )}
         </>
+      )}
+
+      {/* GAMEPLAY HUD — portrait/HP top-left, Nashville clock top-right, MP3 bottom-right */}
+      {!hudHidden && !isPanelOpen && !quickBooking && !bagDrawerOpen && !lookbookOpen && !careerTab && !closet && !showtime && (
+        <GameplayHud
+          level={careerProgress.level}
+          tierId={careerTier.id}
+          xpPct={careerXpPct}
+          energy={careerLive.energy}
+          maxEnergy={careerMaxEnergy}
+          location={snapshot.statusText}
+          skyLabel={snapshot.skyLabel}
+          isDarkSky={isDarkSky}
+          showMp3={!snapshot.driving && !activeAudioDevice && Boolean(audio)}
+          trackTitle={station?.name || audio?.trackTitle || 'MP3 Player'}
+          trackSub={station ? 'Radio station · tap for iPod' : audio?.trackArtist || 'Tap for iPod'}
+          isPlaying={station ? stationPlaying : Boolean(audio?.isPlaying)}
+          onTogglePlay={() => {
+            onTriggerHaptic?.(8);
+            if (station) toggleStation('house');
+            else audio?.onTogglePlay();
+          }}
+          onNextTrack={() => {
+            onTriggerHaptic?.(6);
+            if (station) stepStation(1, 'house');
+            else audio?.onNextTrack();
+          }}
+          onOpenPlayer={() => {
+            onTriggerHaptic?.(8);
+            if (onOpenIpodWidget) onOpenIpodWidget('ipod');
+            else {
+              setActiveAudioDevice('ipod');
+              controllerRef.current?.setAudioInteraction?.('ipod');
+            }
+          }}
+        />
       )}
 
       {/* WHAT HE CAN DO WHERE HE'S STANDING — sits right on the thing itself */}
@@ -2627,7 +2664,7 @@ export function BiggsRoom3DModal({
           onLostPointerCapture={() => holdJog(false)}
           onContextMenu={(e) => e.preventDefault()}
           style={{ touchAction: 'none', WebkitTouchCallout: 'none' }}
-          className={`pointer-events-auto fixed right-2.5 sm:right-4 bottom-[calc(env(safe-area-inset-bottom,0px)+110px)] md:bottom-5 z-20 h-[64px] w-[64px] sm:h-[72px] sm:w-[72px] rounded-full border-2 flex flex-col items-center justify-center select-none cursor-pointer transition-all duration-150 ${
+          className={`pointer-events-auto fixed right-2.5 sm:right-4 bottom-[calc(env(safe-area-inset-bottom,0px)+186px)] md:bottom-[calc(env(safe-area-inset-bottom,0px)+186px)] z-20 h-[64px] w-[64px] sm:h-[72px] sm:w-[72px] rounded-full border-2 flex flex-col items-center justify-center select-none cursor-pointer transition-all duration-150 ${
             jogging
               ? 'bg-[#D8B15A] border-white text-[#0C3A3D] scale-95 opacity-100'
               : isDarkSky
@@ -2644,7 +2681,7 @@ export function BiggsRoom3DModal({
       <div
         className={`pointer-events-none fixed ${
           activeAudioDevice && !isIpodWidgetExpanded ? 'bottom-3 md:bottom-5' : 'bottom-3 md:bottom-4'
-        } left-0 right-0 z-20 ${closet || showtime ? 'hidden' : 'flex'} flex-col items-center gap-1.5 px-2 sm:px-4 pb-[env(safe-area-inset-bottom,0px)]`}
+        } left-0 right-0 z-20 ${closet || showtime ? 'hidden' : 'flex'} flex-col items-center gap-1.5 pl-[112px] pr-2 sm:pl-[138px] sm:pr-4 pb-[env(safe-area-inset-bottom,0px)]`}
       >
         {activeAudioDevice === 'radio' && !isIpodWidgetExpanded && (
           <div className="pointer-events-auto w-full max-w-md rounded-2xl bg-[#0C3A3D] py-2 shadow-[0_8px_24px_rgba(0,0,0,0.28)]">
@@ -3061,7 +3098,7 @@ export function BiggsRoom3DModal({
                 return null;
               }
               return (
-                <div className="pointer-events-auto flex items-center justify-center gap-1.5 flex-wrap max-w-[94vw]">
+                <div className="pointer-events-auto self-start flex items-center justify-start gap-1.5 flex-wrap max-w-full">
                   {showYardGame && (
                     <button
                       type="button"

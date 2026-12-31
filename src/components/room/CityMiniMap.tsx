@@ -411,7 +411,7 @@ export const CityMiniMap = React.memo(function CityMiniMap({
           onTriggerHaptic?.(6);
           setCollapsed(false);
         }}
-        className="pointer-events-auto fixed right-3 top-[calc(env(safe-area-inset-top,0px)+76px)] z-20 min-h-[44px] min-w-[44px] rounded-full bg-[#0C3A3D]/92 border border-[#D8B15A]/50 text-[#F4D482] text-[11px] font-extrabold shadow-[0_8px_24px_rgba(0,0,0,0.35)] cursor-pointer active:scale-95"
+        className="pointer-events-auto fixed left-2.5 bottom-[calc(env(safe-area-inset-bottom,0px)+12px)] z-20 min-h-[44px] min-w-[44px] rounded-full bg-[#0C3A3D]/92 border border-[#D8B15A]/50 text-[#F4D482] text-[11px] font-extrabold shadow-[0_8px_24px_rgba(0,0,0,0.35)] cursor-pointer active:scale-95"
       >
         MAP
       </button>
@@ -423,7 +423,7 @@ export const CityMiniMap = React.memo(function CityMiniMap({
 
   return (
     <>
-      <div className="pointer-events-auto fixed right-2.5 sm:right-3 top-[calc(env(safe-area-inset-top,0px)+58px)] sm:top-[calc(env(safe-area-inset-top,0px)+68px)] z-20 flex flex-col items-end gap-1.5">
+      <div className="pointer-events-auto fixed left-2.5 sm:left-3.5 bottom-[calc(env(safe-area-inset-bottom,0px)+12px)] z-20 flex flex-col items-start gap-1.5">
         <div className="relative">
           <button
             type="button"
@@ -432,7 +432,7 @@ export const CityMiniMap = React.memo(function CityMiniMap({
               onTriggerHaptic?.(6);
               onExpandedChange(true);
             }}
-            className="block w-[104px] h-[104px] sm:w-[128px] sm:h-[128px] rounded-[18px] sm:rounded-[22px] overflow-hidden border-2 border-[#D8B15A]/60 shadow-[0_10px_28px_rgba(0,0,0,0.4)] cursor-pointer active:scale-[0.98] transition-transform"
+            className="block w-[96px] h-[96px] sm:w-[118px] sm:h-[118px] rounded-full overflow-hidden border-2 border-white/60 shadow-[0_10px_28px_rgba(0,0,0,0.4)] cursor-pointer active:scale-[0.98] transition-transform"
           >
             <canvas
               ref={canvasRef}
@@ -448,27 +448,16 @@ export const CityMiniMap = React.memo(function CityMiniMap({
               onTriggerHaptic?.(6);
               setCollapsed(true);
             }}
-            className="absolute -left-[40px] top-0 min-h-[36px] min-w-[36px] rounded-full bg-[#0C3A3D]/92 border border-white/25 text-white text-sm font-bold shadow cursor-pointer active:scale-95"
+            className="absolute -right-[34px] top-0 min-h-[36px] min-w-[36px] rounded-full bg-[#0C3A3D]/92 border border-white/25 text-white text-sm font-bold shadow cursor-pointer active:scale-95"
           >
             ×
           </button>
         </div>
-        {instruction && !expanded ? (
-          <div className="max-w-[156px] rounded-xl bg-[#0C3A3D]/94 border border-[#D8B15A]/45 px-2.5 py-1 text-right shadow-[0_8px_20px_rgba(0,0,0,0.35)]">
+        {instruction && !expanded && (
+          <div className="absolute left-full ml-2 bottom-1 w-max max-w-[150px] rounded-xl bg-[#0C3A3D]/94 border border-[#D8B15A]/45 px-2.5 py-1 text-left shadow-[0_8px_20px_rgba(0,0,0,0.35)]">
             <div className="text-[11px] font-extrabold text-white leading-tight">{instruction}</div>
           </div>
-        ) : !expanded ? (
-          <button
-            type="button"
-            onClick={() => {
-              onTriggerHaptic?.(6);
-              onExpandedChange(true);
-            }}
-            className="min-h-[32px] rounded-full bg-[#0C3A3D]/94 border border-[#D8B15A]/50 px-3 text-[11px] font-extrabold text-[#F4D482] shadow-[0_6px_16px_rgba(0,0,0,0.35)] cursor-pointer active:scale-95"
-          >
-            Landmarks
-          </button>
-        ) : null}
+        )}
       </div>
 
       {expanded && (

@@ -186,6 +186,18 @@ present('src/components/LiveCalendarModal.tsx', /WorldBookingMap/, 'Tour map sta
   present('src/room3d/createVillaScene.ts', /petBird\.chirp/, 'Pet bird chirp is tap-only');
 }
 
+// Gameplay HUD (Mike 2026-12-30, his video): portrait + HP/XP top-left,
+// Nashville clock top-right, round minimap bottom-left always (house +
+// city), MP3 PLAYER bottom-right, yard cat roaming outside.
+{
+  present('src/components/room/GameplayHud.tsx', /MP3 PLAYER/, 'Gameplay MP3 card stays');
+  present('src/components/room/GameplayHud.tsx', /HP \{hp\}\/100/, 'Gameplay HP bar stays');
+  present('src/components/BiggsRoom3DModal.tsx', /<GameplayHud/, 'Gameplay HUD mounted');
+  present('src/components/room/CityMiniMap.tsx', /rounded-full overflow-hidden/, 'Round minimap stays');
+  present('src/room3d/buildYardCat.ts', /yard cat/i, 'Yard cat stays');
+  present('src/room3d/createVillaScene.ts', /yardCat\.update/, 'Yard cat roams');
+}
+
 // VIP rename stays
 present('src/App.tsx', /WClub VIP/, 'WClub VIP rename stays');
 
