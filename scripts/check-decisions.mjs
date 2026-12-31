@@ -98,6 +98,18 @@ present('src/components/LiveCalendarModal.tsx', /WorldBookingMap/, 'Tour map sta
   );
 }
 
+// Night lighting: Biggs never a silhouette after dark with the room's
+// lights on — rooftop first, then house-wide (Mike 2026-12-30). Warm
+// key light follows him, rim becomes camera-side fill, per-room remote
+// off stays dark.
+{
+  const scene = files.find((f) => f.path === 'src/room3d/createVillaScene.ts');
+  check(
+    !!scene && /biggsNightLight/.test(scene.text) && /nightFill/.test(scene.text) && /zoneLightsOn/.test(scene.text),
+    'Night key/fill lighting present (Biggs visible after dark, room lights on, house-wide + rooftop)'
+  );
+}
+
 // VIP rename stays
 present('src/App.tsx', /WClub VIP/, 'WClub VIP rename stays');
 
