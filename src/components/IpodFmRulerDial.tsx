@@ -575,8 +575,6 @@ export interface FmRadioWidgetBodyProps {
   onToggleMute: () => void;
   onOpenFullPlayer: () => void;
   onTriggerHaptic: (pattern?: number | number[]) => void;
-  /** The Spotify station that's on, which the readout shows instead of where the needle is */
-  onAir?: { name: string; dial?: string } | null;
   onStationChange?: (info: {
     band: RadioBand;
     freq: number;
@@ -611,7 +609,6 @@ export const FmRadioWidgetBody = forwardRef<IpodFmRulerDialHandle, FmRadioWidget
       onOpenFullPlayer,
       onTriggerHaptic,
       onStationChange,
-      onAir,
     },
     ref
   ) {
@@ -1128,8 +1125,7 @@ export const FmRadioWidgetBody = forwardRef<IpodFmRulerDialHandle, FmRadioWidget
 
         const activeBand = bandRef.current;
         const bandEntries = getBandTrackEntries(activeBand, tracksRef.current);
-        // With a station on, it's on to the next station
-        if (onAir || bandEntries.length === 0) {
+        if (bandEntries.length === 0) {
           if (dir === 1) onNextTrack();
           else onPrevTrack();
           return;
@@ -1150,7 +1146,7 @@ export const FmRadioWidgetBody = forwardRef<IpodFmRulerDialHandle, FmRadioWidget
           onPrevTrack();
         }
       },
-      [onAir, onNextTrack, onPrevTrack, onTriggerHaptic]
+      [onNextTrack, onPrevTrack, onTriggerHaptic]
     );
 
     useImperativeHandle(
@@ -2485,9 +2481,7 @@ export const FmRadioWidgetBody = forwardRef<IpodFmRulerDialHandle, FmRadioWidget
                           : 'text-[#34D399]'
                       }`}
                     >
-                      {onAir && !isTuning
-                        ? 'ON AIR'
-                        : isTuning
+                      {isTuning
                         ? 'TUNING'
                         : activeFavorite
                         ? 'SAVED FAV'
@@ -2497,7 +2491,7 @@ export const FmRadioWidgetBody = forwardRef<IpodFmRulerDialHandle, FmRadioWidget
                         ? 'TheWclubbiggs AM'
                         : 'TheWclubbiggs FM'}
                     </span>
-                    <span className={`text-[8.5px] font-mono text-white/35 truncate ${onAir ? 'hidden' : ''}`}>
+                    <span className="text-[8.5px] font-mono text-white/35 truncate">
                       · {bandTrackCount} {band === 'am' ? 'SC' : 'AM'}
                     </span>
                   </div>
@@ -2516,9 +2510,7 @@ export const FmRadioWidgetBody = forwardRef<IpodFmRulerDialHandle, FmRadioWidget
                         : 'text-[#CBD5E1]'
                     }`}
                   >
-                    {onAir && !isTuning
-                      ? onAir.name
-                      : activeStationName
+                    {activeStationName
                       ? activeStationName
                       : isTuning
                       ? 'FLING TAPE TO TUNE…'
@@ -2580,12 +2572,7 @@ export const FmRadioWidgetBody = forwardRef<IpodFmRulerDialHandle, FmRadioWidget
                       : 'border-[#E8431E]/80 shadow-[0_2px_6px_rgba(0,0,0,0.5)]'
                   }`}
                 >
-                  {onAir && !isTuning ? (
-                    <span className="font-mono font-black text-[15px] leading-[22px] tabular-nums text-[#FF5733]">
-                      {onAir.dial ?? 'FM'}
-                      {onAir.dial && <span className="ml-1 text-[9px] font-extrabold">MHz</span>}
-                    </span>
-                  ) : band === 'am' ? (
+                  {band === 'am' ? (
                     <>
                       <span className="inline-flex items-center text-[#FB923C]">
                         <RollingDigit digit={amThousands} hidden={amThousands === 0} />
@@ -2903,7 +2890,7 @@ export const FmRadioWidgetBody = forwardRef<IpodFmRulerDialHandle, FmRadioWidget
                 }}
               >
                 {trackArtist || 'TheWclubbiggs'} ·{' '}
-                {onAir ? 'Spotify' : currentTrackObj?.source === 'apple_music' ? 'FM Apple Music' : 'AM SoundCloud'}
+                {currentTrackObj?.source === 'apple_music' ? 'FM Apple Music' : 'AM SoundCloud'}
               </div>
             </div>
           </div>
@@ -2919,7 +2906,7 @@ export const FmRadioWidgetBody = forwardRef<IpodFmRulerDialHandle, FmRadioWidget
               e.stopPropagation();
               onSeekBarClick(e);
             }}
-            className={`cursor-pointer w-full flex items-center ${onAir ? 'invisible' : ''} ${
+            className={`cursor-pointer w-full flex items-center ${
               isMobileLayout ? 'mt-1.5 py-2 -my-1' : 'mt-1.5 py-0.5'
             }`}
           >
@@ -2941,7 +2928,7 @@ export const FmRadioWidgetBody = forwardRef<IpodFmRulerDialHandle, FmRadioWidget
             </div>
           </div>
           <div
-            className={`flex items-center justify-between font-mono font-bold tabular-nums mt-0.5 ${onAir ? 'invisible' : ''} ${
+            className={`flex items-center justify-between font-mono font-bold tabular-nums mt-0.5 ${
               isMobileLayout ? 'text-[10.5px]' : 'text-[9px]'
             }`}
             style={{ color: isDarkShell ? 'rgba(226,232,240,0.72)' : 'rgba(30,41,59,0.72)' }}
@@ -2986,8 +2973,8 @@ export const FmRadioWidgetBody = forwardRef<IpodFmRulerDialHandle, FmRadioWidget
           <button
             type="button"
             onClick={() => handleBandSkip(-1)}
-            aria-label={onAir ? 'Station before' : `Previous ${band === 'am' ? 'SoundCloud' : 'Apple Music'} song`}
-            title={onAir ? 'Station before' : `Previous ${band === 'am' ? 'AM SoundCloud' : 'FM Apple Music'} song`}
+            aria-label={`Previous ${band === 'am' ? 'SoundCloud' : 'Apple Music'} song`}
+            title={`Previous ${band === 'am' ? 'AM SoundCloud' : 'FM Apple Music'} song`}
             className={`flex-1 rounded-[11px] flex items-center justify-center cursor-pointer active:scale-95 transition-transform border ${
               isMobileLayout ? 'h-[44px]' : 'h-[34px]'
             }`}
@@ -3061,8 +3048,8 @@ export const FmRadioWidgetBody = forwardRef<IpodFmRulerDialHandle, FmRadioWidget
           <button
             type="button"
             onClick={() => handleBandSkip(1)}
-            aria-label={onAir ? 'Next station' : `Next ${band === 'am' ? 'SoundCloud' : 'Apple Music'} song`}
-            title={onAir ? 'Next station' : `Next ${band === 'am' ? 'AM SoundCloud' : 'FM Apple Music'} song`}
+            aria-label={`Next ${band === 'am' ? 'SoundCloud' : 'Apple Music'} song`}
+            title={`Next ${band === 'am' ? 'AM SoundCloud' : 'FM Apple Music'} song`}
             className={`flex-1 rounded-[11px] flex items-center justify-center cursor-pointer active:scale-95 transition-transform border ${
               isMobileLayout ? 'h-[44px]' : 'h-[34px]'
             }`}

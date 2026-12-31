@@ -112,9 +112,7 @@ import {
 import { resolveVisibleRadioAdSlots, resolveVisibleSiteSponsors } from './config/advertise';
 import { watchVillaAds } from './services/villaAds';
 import type { VillaAd } from './room3d/adSpaces';
-import { stopStation, useStation } from './services/stationPlayer';
 import { videoJustStarted } from './services/videoTurns';
-import { StationPlayer } from './components/music/StationPlayer';
 import {
   normalizeProfileSlug,
   parseProfileSlugFromLocation,
@@ -3413,21 +3411,6 @@ export default function App() {
     setIsPlaying(false);
   }, [clearScPlaybackWatchdog]);
 
-  // The music or a radio station, whichever was turned on last
-  const { station: radioStation } = useStation();
-  useEffect(() => {
-    if (radioStation && isPlayingRef.current) pauseMusic();
-  }, [radioStation, pauseMusic]);
-  useEffect(() => {
-    if (isPlaying) stopStation();
-  }, [isPlaying]);
-  // The radio lives in the 3D house only (Mike: no radio widget on the
-  // home screen), so leaving the house turns the station off — nothing
-  // keeps playing invisibly, and it never autoplays on the way back in
-  useEffect(() => {
-    if (activeModal !== 'room' && radioStation) stopStation();
-  }, [activeModal, radioStation]);
-
   const togglePlayMusic = useCallback(
     (e?: React.MouseEvent | React.TouchEvent) => {
       if (e && 'stopPropagation' in e) {
@@ -5839,8 +5822,6 @@ export default function App() {
         </Suspense>
       )}
 
-      {/* RADIO — 3D HOUSE ONLY, never on the home screen */}
-      {activeModal === 'room' && <StationPlayer inHouse covered={roomPanelOpen} />}
       {/* CLASSIC IPOD — 3D HOUSE ONLY, never on the home screen */}
       {ipodDeferredReady && (
         <React.Suspense fallback={null}>

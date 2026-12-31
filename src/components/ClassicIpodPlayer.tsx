@@ -49,9 +49,6 @@ import {
 import type { IpodFmRulerDialHandle, RadioBand } from './IpodFmRulerDial';
 import { lazyWithRetry } from '../utils/lazyWithRetry';
 
-import { StationList } from './music/StationList';
-import { StationSlot } from './music/StationPlayer';
-import { stationArt, stepStation, toggleStation, useStation } from '../services/stationPlayer';
 import { IPOD_COLOR_THEMES, pickIpodColor, useIpodColor } from '../utils/ipodColors';
 
 const FmRadioWidgetBody = lazyWithRetry(() =>
@@ -288,18 +285,16 @@ export const ClassicIpodPlayer = React.memo(function ClassicIpodPlayer({
   onWheelDiscover,
   dockInFooter = false,
 }: ClassicIpodPlayerProps) {
-  // With a radio station on, the iPod and the radio show that instead of a song, and their buttons work it
-  const { station, playing: stationPlaying, starting: stationStarting, needsTap, failed: stationFailed } = useStation();
-  const trackTitle = station ? station.name : songTitle;
-  const trackArtist = station ? station.note : songArtist;
-  const trackArtwork = station ? stationArt(station) : songArtwork;
-  const isPlaying = station ? stationPlaying : songPlaying;
-  const playbackPercent = station ? 0 : songPercent;
-  const currentMs = station ? 0 : songMs;
-  const durationMs = station ? 0 : songLength;
-  const onPrevTrack = station ? () => stepStation(-1) : onPrevSong;
-  const onNextTrack = station ? () => stepStation(1) : onNextSong;
-  const onTogglePlay = station ? () => toggleStation() : onToggleSong;
+  const trackTitle = songTitle;
+  const trackArtist = songArtist;
+  const trackArtwork = songArtwork;
+  const isPlaying = songPlaying;
+  const playbackPercent = songPercent;
+  const currentMs = songMs;
+  const durationMs = songLength;
+  const onPrevTrack = onPrevSong;
+  const onNextTrack = onNextSong;
+  const onTogglePlay = onToggleSong;
   const [footerExpanded, setFooterExpanded] = useState<boolean>(false);
   const [isDesktopViewport, setIsDesktopViewport] = useState<boolean>(() =>
     typeof window !== 'undefined' ? window.innerWidth >= 768 : true
@@ -1795,7 +1790,7 @@ export const ClassicIpodPlayer = React.memo(function ClassicIpodPlayer({
                   <div className="text-[10.5px] font-medium text-[#475569] truncate mt-0.5">
                     {trackArtist || 'Thewclubbiggs'}
                   </div>
-                  <div className={`flex items-center gap-1 mt-1 flex-wrap ${station ? 'hidden' : ''}`}>
+                  <div className="flex items-center gap-1 mt-1 flex-wrap">
                     {currentTrackObj && renderPlatformBadge(currentTrackObj, false, true)}
                     {currentTrackObj && currentTrackObj.plays > 0 && (
                       <span className="text-[9.5px] font-mono font-bold tabular-nums text-[#334155]">
@@ -1828,10 +1823,6 @@ export const ClassicIpodPlayer = React.memo(function ClassicIpodPlayer({
                     </span>
                   </div>
                 </div>
-              ) : station ? (
-                <p className="text-[11px] font-semibold leading-snug text-[#334155]">
-                  {stationFailed ? "Spotify didn't load." : stationPlaying ? 'Playing on Spotify.' : needsTap ? 'Tap play on Spotify below.' : stationStarting ? 'Starting…' : 'Paused.'} Playlist by {station.by}.
-                </p>
               ) : (
                 <div>
                   <div
@@ -2852,18 +2843,11 @@ export const ClassicIpodPlayer = React.memo(function ClassicIpodPlayer({
             }}
             onTriggerHaptic={onTriggerHaptic}
             onStationChange={setTunedFmInfo}
-            onAir={station}
           />
         </Suspense>
       ) : (
         renderIpodNanoBody(isMobileOverlay)
       )}
-
-      {/* The stations, for either one */}
-      <div className={`mt-1.5 ${deckWidthClass} rounded-2xl bg-[#0C3A3D] py-1.5`}>
-        <StationSlot className="pb-1.5" />
-        <StationList onPick={() => onTriggerHaptic?.(8)} className="px-1.5" />
-      </div>
 
       {/* COMPACT QUICK ACTIONS + FINISH SWATCHES TRAY */}
       <div
