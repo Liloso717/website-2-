@@ -240,7 +240,8 @@ present('src/components/LiveCalendarModal.tsx', /WorldBookingMap/, 'Tour map sta
 // House modal speed (Mike 2026-12-31): no 1s full-modal re-renders while
 // playing, forced snapshot emits stay key-gated, first mirror deferred.
 {
-  present('src/components/BiggsRoom3DModal.tsx', /careerTab \? 1000 : 30000/, 'Career tick stays throttled while playing');
+  absent(/careerNow|setCareerNow|msToBolt|msToNextBolt/, 'Energy timer/countdown stays removed (Mike 2026-12-31)');
+  absent(/\+1 in \$\{formatCountdown/, 'Energy countdown UI stays removed');
   present('src/App.tsx', /activeModalRef\.current === 'room' \? 4000 : 1000/, 'Playback progress stays throttled in house');
   present('src/room3d/createVillaScene.ts', /force means "check now"/, 'Snapshot force stays key-gated');
   present('src/room3d/mirrors.ts', /age: -1\.5/, 'First mirror pass stays deferred past boot');
