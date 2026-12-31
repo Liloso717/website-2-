@@ -39,7 +39,7 @@ const SOLID: Record<NavFloor, [number, number, number, number][]> = {
     // Wall between the shop, and the studio and entry hall, with a doorway at the back and one further on
     [-0.80, -0.52, BACK_WAY.z1 + 0.04, HALL_DOORWAY.z0],
     [-0.80, -0.52, HALL_DOORWAY.z1, 1.85 + DEEPER],
-    [-3.3, -0.7, HALL.z0 - 0.14, HALL.z0 + 0.42], // back of the entry hall, and its table
+    [-3.3, -0.7, HALL.z0 - 0.14, HALL.z0 + 0.42], // back of the entry hall, and the ice statue at its end (doorways either side stay clear)
     [-3.31, -3.17, HALL.z0 - 0.1, HALL_DOORWAY.z0],
     [-3.31, -3.17, HALL_DOORWAY.z1, 1.3 + DEEPER],
     [-3.2, -2.68, HALL.z0, HALL.z0 + 0.6], // the hall's plant

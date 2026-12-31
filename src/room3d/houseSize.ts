@@ -132,6 +132,8 @@ export const BAR = { x: 4.62, z: 3.7, long: 2.5, top: 1.08, back: 5.5, stoolX: 3
 
 /** The glass case with his jewelry in it, out in the middle of the shop */
 export const JEWELRY_CASE = { x: 2.3, z: 3.0 };
+/** The ice statue at the end of the entry hall, facing the front door down the runner. Its middle. */
+export const ICE_STATUE = { x: -2.0, z: 2.38 };
 /** The Lookbook's shelf, flat against the wall by the front window, clear of the stairs. It faces into the shop */
 export const LOOKBOOK_SHELF = { x: -0.34, z: 5.95, turn: Math.PI / 2 };
 /** The clothes rack in the shop: its middle, and how far it reaches either side */

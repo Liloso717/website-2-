@@ -26,12 +26,14 @@ import { buildScheduleWall, type ScheduleWallHandle } from './buildScheduleWall'
 import { buildStorefrontSign } from './buildStorefrontSign';
 import { buildUgcStudio, type UgcStudioHandle } from './buildUgcStudio';
 import { buildVillaAudioProps, type VillaAudioPropsHandle } from './buildAudioProps';
-import { JEWELRY_CASE, LOOKBOOK_SHELF, SHOP_RACK_AT, around, BACK_WAY, BACK_WINDOWS, DEEPER, FRONT_DOOR, FRONT_POTS, GARAGE, HALL_DOORWAY, TRAP_DOOR, LANDING_DOORWAY, LANDING_WAY, ROOF, SCHEDULE_WALL, STAIRS, STAIRWELL, TALL_HALL, wallPieces } from './houseSize';
+import { ICE_STATUE, JEWELRY_CASE, LOOKBOOK_SHELF, SHOP_RACK_AT, around, BACK_WAY, BACK_WINDOWS, DEEPER, FRONT_DOOR, FRONT_POTS, GARAGE, HALL_DOORWAY, TRAP_DOOR, LANDING_DOORWAY, LANDING_WAY, ROOF, SCHEDULE_WALL, STAIRS, STAIRWELL, TALL_HALL, wallPieces } from './houseSize';
 import type { Rect } from './houseSize';
 import { standIn } from './detailedRooms';
 import { buildAdSpaces, type AdSpacesHandle } from './buildAdSpaces';
 import { buildMailbox, type MailboxHandle } from './buildMailbox';
 import { buildJewelry, type JewelryHandle } from './buildJewelry';
+import { buildIceStatue, type IceStatueHandle } from './buildIceStatue';
+import { buildPetBird, type PetBirdHandle } from './buildPetBird';
 import type { MirrorSpec } from './mirrors';
 import { createEpoxyFloorBacking, createEpoxyTigerFloor, createEpoxyTigerWall, createMarbleFloors, createSolidTigerEpoxyFloor } from './marble';
 import { buildWallpaper } from './wallpaper';
@@ -63,6 +65,7 @@ export interface InteractiveZoneHit {
     | 'city'
     | 'clock'
     | 'jewelry'
+    | 'bird'
     | 'ad'
     | 'mailbox'
     | 'bitcoin'
@@ -122,6 +125,10 @@ export interface VillaArchitectureHandle {
   audioProps: VillaAudioPropsHandle;
   lockerBays: LockerBayHandle[];
   jewelry: JewelryHandle;
+  /** The ice statue at the end of the entry hall, jewelry casing inside */
+  iceStatue: IceStatueHandle;
+  /** Biggs's pet bird, roaming the property outside */
+  petBird: PetBirdHandle;
   /** Billboards and signs for sponsors */
   adSpaces: AdSpacesHandle;
   entryHall: EntryHallHandle;
@@ -1160,6 +1167,20 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   group.add(mailbox.group);
 
   const entryHall = buildEntryHall({ black: mullionMat, gold: brushedGoldMat, glow: warmGlowMat, plaster: interiorWallMat, floor: marble.checked });
+  // The ice statue at the end of the entry hall, facing the front door
+  // down the runner, with the jewelry casing inside the ice. Tapping it
+  // opens the jewelry up close, same as the showroom case.
+  const iceStatue = buildIceStatue(brushedGoldMat);
+  iceStatue.group.position.set(ICE_STATUE.x, 0.06, ICE_STATUE.z);
+  iceStatue.group.scale.setScalar(0.95);
+  tagInteractable(iceStatue.group, { action: 'jewelry', label: 'Ice statue jewelry' }, interactables);
+  group.add(iceStatue.group);
+  // Biggs's pet bird, out roaming the property. It moves, so it never
+  // blocks a path; tapping it gets a chirp.
+  const petBird = buildPetBird();
+  petBird.group.userData.navPassable = true;
+  tagInteractable(petBird.group, { action: 'bird', label: "Biggs's pet bird" }, interactables);
+  group.add(petBird.group);
   const wallpaper = buildWallpaper();
   cutawayWallsGroup.add(wallpaper.shell);
   group.add(wallpaper.hall); // its wall stays up in the cut-away, so the paper does too
@@ -1749,6 +1770,8 @@ around({ x0: -0.39, x1: 5.8, z0: -3.76, z1: 1.8 + DEEPER }, STAIRWELL)
     audioProps,
     lockerBays,
     jewelry,
+    iceStatue,
+    petBird,
     adSpaces,
     closet,
     vipLounge,
