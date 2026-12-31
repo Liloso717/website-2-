@@ -36,7 +36,6 @@ import type { MirrorSpec } from './mirrors';
 import { createEpoxyFloorBacking, createEpoxyTigerFloor, createEpoxyTigerWall, createMarbleFloors, createSolidTigerEpoxyFloor } from './marble';
 import { buildWallpaper } from './wallpaper';
 import { buildVipLounge, type VipLoungeHandle } from './buildVipLounge';
-import { buildAttic, type AtticHandle } from './buildAttic';
 import { createVideoCovers } from './videoCovers';
 import { createVideoReel, type VideoReelHandle } from './videoReel';
 
@@ -46,7 +45,6 @@ export interface InteractiveZoneHit {
     | 'window'
     | 'lounge'
     | 'vip'
-    | 'attic'
     | 'sleep'
     | 'showroom'
     | 'lookbook'
@@ -129,7 +127,6 @@ export interface VillaArchitectureHandle {
   entryHall: EntryHallHandle;
   closet: ClosetHandle;
   vipLounge: VipLoungeHandle;
-  attic: AtticHandle;
   bitcoinBoard: BitcoinBoardHandle;
   mailbox: MailboxHandle;
   /** Mike's three house mirrors: showroom, walk-in closet, bed ceiling (giant VIP wall mirror removed) */
@@ -1455,14 +1452,6 @@ around({ x0: -0.39, x1: 5.8, z0: -3.76, z1: 1.8 + DEEPER }, STAIRWELL)
   });
   emissiveWarmMaterials.push(...vipLounge.glowMaterials);
   tagInteractable(vipLounge.interactable, { action: 'vip', label: 'WClub VIP Members Lounge' }, interactables);
-  tagInteractable(vipLounge.flipCouch, { action: 'attic', label: 'VIP flip couch', to: 'couch' }, interactables);
-  const attic = buildAttic();
-  emissiveWarmMaterials.push(...attic.glowMaterials);
-  tagInteractable(attic.entrance, { action: 'attic', label: 'Secret attic entrance', to: 'entrance' }, interactables);
-  tagInteractable(attic.passage, { action: 'attic', label: 'Attic secret passage', to: 'passage' }, interactables);
-  tagInteractable(attic.seat, { action: 'attic', label: 'Secret attic', to: 'seat' }, interactables);
-  group.add(attic.group);
-  cutawayRoofGroup.add(attic.overhead);
   cutawayRoofGroup.add(vipLounge.group); // VIP lounge lives on the rooftop deck now
   cutawayRoofGroup.add(vipLounge.overhead);
 
@@ -1763,7 +1752,6 @@ around({ x0: -0.39, x1: 5.8, z0: -3.76, z1: 1.8 + DEEPER }, STAIRWELL)
     adSpaces,
     closet,
     vipLounge,
-    attic,
     entryHall,
     bitcoinBoard,
     mailbox,

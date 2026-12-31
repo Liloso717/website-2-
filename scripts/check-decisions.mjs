@@ -135,16 +135,6 @@ present('src/components/LiveCalendarModal.tsx', /WorldBookingMap/, 'Tour map sta
   );
 }
 
-// Secret attic + VIP flip couch stay: panel/ladder in Biggs's room,
-// attic, passage under the deck, flip couch on the rooftop, code pad,
-// code revealed to active VIP members only (never plain in UI text).
-present('src/room3d/buildArchitecture.ts', /buildAttic\(\)/, 'Secret attic stays built');
-present('src/room3d/buildVipLounge.ts', /flipCouch/, 'VIP flip couch stays');
-present('src/room3d/createVillaScene.ts', /enterAttic/, 'Attic route Biggs room <-> attic <-> flip couch stays');
-present('src/components/room/AtticCodePad.tsx', /verifyAtticCode/, 'Attic code pad stays');
-present('src/components/MemberHubModal.tsx', /isMember \? \(\s*<div className="shrink-0 text-center">/, 'Attic code revealed to active VIP members only');
-present('src/room3d/lightingRemote.ts', /'attic'/, 'Attic lighting-remote zone stays');
-
 // VIP rename stays
 present('src/App.tsx', /WClub VIP/, 'WClub VIP rename stays');
 

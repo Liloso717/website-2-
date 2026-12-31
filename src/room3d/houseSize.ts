@@ -40,30 +40,6 @@ export interface Rect {
 /** Biggs's walk-in closet, in the front corner of the loft. You go in on the left, through `door`, and the mirror's at the other end */
 export const CLOSET = { x0: 3.3, x1: 5.62, z0: 5.32, z1: 7.64, floor: 3.6, height: 2.44, door: { z0: 5.72, z1: 7.4, top: 2.2 }, mirrorZ: 6.56 };
 
-/**
- * The secret attic over the walk-in closet, between Biggs's room and the
- * rooftop: pitched shell, floor just over the closet ceiling. The secret
- * entrance panel is in the closet's front-west corner (reached from
- * Biggs's room through the closet doorway); a ladder climbs through the
- * attic floor there. The exit ladder at the north end climbs through a
- * hatch in the south edge of the rooftop deck. VIP members get the code.
- */
-export const ATTIC = {
-  x0: 3.25,
-  x1: 5.62,
-  z0: 5.32,
-  z1: 7.64,
-  floor: 6.12,
-  eave: 7.02,
-  apex: 8.58,
-  /** Secret panel + ladder foot in the closet corner, and where he stands to use it */
-  entrance: { x: 3.48, z: 7.28, standX: 4.08, standZ: 7.28 },
-  /** Secret passage under the deck from the attic's north door to the VIP flip couch */
-  passage: { x: 3.5, floor: 5.75, z0: -2.99, z1: 5.32 },
-  /** The VIP flip couch on the rooftop (centre seat of the banquette) */
-  couch: { x: 3.44, z: -2.99, seatY: 7.63, standX: 3.44, standZ: -2.3 },
-};
-
 /** The tall hall at the front of the studio, open from its floor to the roof */
 export const TALL_HALL: Rect = { x0: -6.6, x1: -3.45, z0: 1.15, z1: 1.2 + DEEPER };
 /** The garage end of the studio, as tall as the hall it opens into. The truck's parked in it, nose to the door */

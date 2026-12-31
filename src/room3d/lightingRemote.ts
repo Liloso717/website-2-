@@ -17,7 +17,6 @@ export type LightingZone =
   | 'closet'
   | 'vip'
   | 'tank'
-  | 'attic'
   | 'outside';
 
 export const LIGHTING_ZONES: { id: LightingZone; label: string }[] = [
@@ -32,7 +31,6 @@ export const LIGHTING_ZONES: { id: LightingZone; label: string }[] = [
   { id: 'closet', label: 'Closet' },
   { id: 'vip', label: 'VIP' },
   { id: 'tank', label: 'Tank' },
-  { id: 'attic', label: 'Attic' },
   { id: 'outside', label: 'Outside' },
 ];
 
