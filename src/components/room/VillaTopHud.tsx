@@ -26,9 +26,7 @@ interface VillaTopHudProps {
   bagCount: number;
   bagDrawerOpen: boolean;
   hudHidden: boolean;
-  careerLevel: number;
   careerTierId: string;
-  careerXpPct: number;
   careerEnergy: number;
   careerMaxEnergy: number;
   careerEnergyRatio: number;
@@ -87,9 +85,7 @@ export const VillaTopHud = React.memo(function VillaTopHud({
   bagCount,
   bagDrawerOpen,
   hudHidden,
-  careerLevel,
   careerTierId,
-  careerXpPct,
   careerEnergy,
   careerMaxEnergy,
   careerEnergyRatio,
@@ -162,11 +158,11 @@ export const VillaTopHud = React.memo(function VillaTopHud({
 
         <span className={`hidden md:block w-px h-3.5 shrink-0 ${dividerCls}`} />
 
-        {/* Level + Energy unified tap target */}
+        {/* Energy tap target — level lives only in the portrait gameplay HUD */}
         <button
           type="button"
           onClick={() => onOpenCareer('ladder')}
-          title={`${careerTierId}-List · Level ${careerLevel} (${careerXpPct}% XP) · ${energyTooltip}`}
+          title={`${careerTierId}-List · ${energyTooltip}`}
           className={`relative h-8 flex items-center gap-1.5 px-2 sm:px-2.5 rounded-full transition-colors cursor-pointer shrink-0 ${pillIdle}`}
         >
           <span
@@ -179,9 +175,6 @@ export const VillaTopHud = React.memo(function VillaTopHud({
                 : 'bg-orange-500'
             }`}
           />
-          <span className="text-[11px] font-extrabold whitespace-nowrap tabular-nums">
-            Lv{careerLevel}
-          </span>
           <span className={`${bagCount > 0 ? 'hidden sm:inline-flex' : 'inline-flex'} items-center gap-0.5 text-[11px] font-bold whitespace-nowrap tabular-nums`}>
             <Zap
               className={`w-3 h-3 fill-current shrink-0 ${

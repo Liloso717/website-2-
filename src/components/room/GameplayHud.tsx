@@ -4,7 +4,7 @@
  */
 
 import React from 'react';
-import { Cloud, Moon, Music2, Pause, Play, SkipForward, Smartphone, Sun } from 'lucide-react';
+import { Cloud, Moon, Smartphone, Sun } from 'lucide-react';
 import portraitUrl from '../../assets/images/villa_bio_portrait_460.webp';
 
 interface GameplayHudProps {
@@ -18,23 +18,14 @@ interface GameplayHudProps {
   /** "Nashville 5:42 PM · Rain · 58°" — real Nashville time + weather */
   skyLabel?: string;
   isDarkSky: boolean;
-  /** MP3 card (bottom-right). Hidden in the car — the car radio deck owns audio there. */
-  showMp3: boolean;
-  trackTitle: string;
-  trackSub: string;
-  isPlaying: boolean;
-  onTogglePlay: () => void;
-  onNextTrack: () => void;
-  onOpenPlayer: () => void;
   /** Biggs's VIP phone button, under the Nashville clock */
   onOpenPhone?: () => void;
 }
 
 /**
  * Gameplay HUD like Mike's reference video: Biggs's portrait with HP/XP bars
- * top-left, the Nashville clock top-right, and a compact MP3 PLAYER card
- * bottom-right. The round minimap (CityMiniMap) sits bottom-left and the
- * joystick above it. Everything sits below/above the existing top bar and
+ * top-left and the Nashville clock top-right. The round minimap
+ * (CityMiniMap) sits bottom-left and the joystick above it. Everything sits below/above the existing top bar and
  * camera dock so nothing covers the stick or buttons at 390px.
  */
 export const GameplayHud = React.memo(function GameplayHud({
@@ -46,13 +37,6 @@ export const GameplayHud = React.memo(function GameplayHud({
   location,
   skyLabel,
   isDarkSky,
-  showMp3,
-  trackTitle,
-  trackSub,
-  isPlaying,
-  onTogglePlay,
-  onNextTrack,
-  onOpenPlayer,
   onOpenPhone,
 }: GameplayHudProps) {
   const hp = maxEnergy > 0 ? Math.round((energy / maxEnergy) * 100) : 100;
@@ -128,48 +112,6 @@ export const GameplayHud = React.memo(function GameplayHud({
         </div>
       )}
 
-      {/* BOTTOM-RIGHT — MP3 PLAYER card, above the camera dock, JOG above it */}
-      {showMp3 && (
-        <div className="pointer-events-auto fixed right-2.5 sm:right-3.5 bottom-[calc(env(safe-area-inset-bottom,0px)+78px)] z-20 w-[150px] rounded-lg border border-white/45 bg-black/60 backdrop-blur-[2px] shadow-[0_8px_22px_rgba(0,0,0,0.45)] text-white select-none">
-          <button
-            type="button"
-            onClick={onOpenPlayer}
-            aria-label="Open the iPod player"
-            className="w-full flex items-center gap-2 px-2 pt-1.5 pb-0.5 text-left cursor-pointer"
-          >
-            <span className="w-7 h-9 rounded-[4px] bg-gradient-to-b from-white to-slate-300 border border-black/30 flex flex-col items-center pt-1 shrink-0">
-              <span className="w-4 h-2.5 rounded-[2px] bg-[#0C3A3D]" />
-              <span className="mt-1 w-3.5 h-3.5 rounded-full border-2 border-slate-400" />
-            </span>
-            <span className="min-w-0">
-              <span className="block text-[10px] font-black tracking-[0.12em] leading-none">MP3 PLAYER</span>
-              <span className="mt-1 block text-[10px] font-bold leading-tight truncate">{trackTitle}</span>
-              <span className="block text-[9px] font-semibold text-white/70 leading-tight truncate">{trackSub}</span>
-            </span>
-          </button>
-          <div className="flex items-center gap-1 px-1.5 pb-1.5">
-            <button
-              type="button"
-              onClick={onTogglePlay}
-              aria-label={isPlaying ? 'Pause music' : 'Play music'}
-              className="min-h-[36px] flex-1 rounded-md bg-white/12 hover:bg-white/20 active:scale-95 flex items-center justify-center gap-1 text-[10px] font-extrabold cursor-pointer transition-transform"
-            >
-              {isPlaying ? <Pause className="w-3.5 h-3.5 fill-current" /> : <Play className="w-3.5 h-3.5 fill-current" />}
-              {isPlaying ? 'Pause' : 'Play'}
-            </button>
-            <button
-              type="button"
-              onClick={onNextTrack}
-              aria-label="Change track"
-              className="min-h-[36px] flex-1 rounded-md bg-white/12 hover:bg-white/20 active:scale-95 flex items-center justify-center gap-1 text-[10px] font-extrabold cursor-pointer transition-transform"
-            >
-              <SkipForward className="w-3.5 h-3.5 fill-current" />
-              Change Track
-            </button>
-            <Music2 className="w-3.5 h-3.5 text-[#F4D482] shrink-0" aria-hidden="true" />
-          </div>
-        </div>
-      )}
     </>
   );
 });
