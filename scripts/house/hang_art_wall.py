@@ -42,7 +42,7 @@ ROWS = [
         ('art-car-lift', 'carLiftUrl', ART + 'car-lift', 'Lifting the Whip', G),
         ('art-rock-on', 'rockOnUrl', ART + 'rock-on', 'Rock On in Houndstooth', G),
         ('art-diamond-smile', 'diamondSmileUrl', ART + 'diamond-smile', 'Diamond Biggs Logo, Smiling', G),
-        ('studio-photo-5', 'markUrl', PIC + 'villa_photo_mark', 'Thewclubbiggs Signature Mark', 'Official Artwork'),
+        ('studio-photo-5', 'markUrl', 'public/assets/aistudio/HUyqsQnXwAEdS4F_a06d8460', 'Thewclubbiggs Signature Mark', 'Official Artwork'),
     ],
 ]
 WIDE, GAP, DOWN = 3.4, 0.08, 0.082  # metres

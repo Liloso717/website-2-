@@ -227,7 +227,6 @@ export default defineConfig(() => {
         'react/jsx-runtime',
         'react/jsx-dev-runtime',
         'motion/react',
-        'tailwind-merge',
         'firebase/app',
         'firebase/auth',
         'firebase/firestore',
