@@ -188,7 +188,7 @@ present('src/components/LiveCalendarModal.tsx', /WorldBookingMap/, 'Tour map sta
 
 // Gameplay HUD (Mike 2026-12-30, his video): portrait + HP/XP top-left,
 // Nashville clock top-right, round minimap bottom-left always (house +
-// city), yard cat roaming outside. Mike then removed the iPod/MP3
+// city). Mike then removed the iPod/MP3
 // widget and duplicate level displays — portrait HUD Lv is the only one.
 {
   check(!/MP3 PLAYER|showMp3/.test(files.find((f) => f.path === 'src/components/room/GameplayHud.tsx')?.text ?? ''), 'iPod/MP3 widget stays removed from gameplay HUD');
@@ -198,8 +198,8 @@ present('src/components/LiveCalendarModal.tsx', /WorldBookingMap/, 'Tour map sta
   present('src/components/room/GameplayHud.tsx', /HP \{hp\}\/100/, 'Gameplay HP bar stays');
   present('src/components/BiggsRoom3DModal.tsx', /<GameplayHud/, 'Gameplay HUD mounted');
   present('src/components/room/CityMiniMap.tsx', /rounded-full overflow-hidden/, 'Round minimap stays');
-  present('src/room3d/buildYardCat.ts', /yard cat/i, 'Yard cat stays');
-  present('src/room3d/createVillaScene.ts', /yardCat\.update/, 'Yard cat roams');
+  absent(/yardCat|buildYardCat/, 'Yard cat stays removed (Mike 2026-12-30)');
+  present('src/room3d/buildPetBird.ts', /pet bird/i, 'Pet bird stays');
 }
 
 // Biggs VIP phone (Mike 2026-12-30): not only Club Social — Spotify,
