@@ -306,8 +306,8 @@ export function createMirrors(specs: MirrorSpec[], { renderer, scene, isMobile, 
           : !lively
           ? 0.3
           : size > 0.35
-          ? 0.055
-          : 0.11;
+          ? 0.09
+          : 0.14;
         const late = mirror.age / every;
         if (late >= 1 && (!due || late > due.late)) due = { mirror, box, late };
       }
