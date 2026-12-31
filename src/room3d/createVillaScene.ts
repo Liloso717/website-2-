@@ -1641,7 +1641,25 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
 
   const rimLight = new THREE.DirectionalLight(0xdbeaff, 0.48);
   rimLight.position.set(14, 10, -12);
-  scene.add(rimLight);
+  scene.add(rimLight, rimLight.target);
+
+  // Night key/fill so Biggs never reads as a silhouette after dark when
+  // the room he's in has its lights on (Mike: rooftop first, then
+  // "lighting in general too" — house-wide). One capped warm point light
+  // that follows him (rooftop, indoors, outside the house), plus the
+  // existing rim light re-aimed as a camera-side fill and a small
+  // hemisphere/exposure lift in updateEnvironment. It only exists at
+  // dusk/night (visible=false by day and down in Nashville), so phones
+  // pay for exactly one extra point light, only after dark.
+  const biggsNightLight = new THREE.PointLight(0xffd9a3, 0, 8.5, 1.55);
+  biggsNightLight.visible = false;
+  biggsNightLight.name = 'Biggs night key light';
+  scene.add(biggsNightLight);
+  const nightCamDir = new THREE.Vector3(0, 0, 1);
+  const nightLightPos = new THREE.Vector3();
+  const rimDesiredPos = new THREE.Vector3();
+  const rimDesiredTarget = new THREE.Vector3();
+  const warmFillColor = new THREE.Color(0xffd9a3);
 
   // Night Starfield
   const starCount = 240;
@@ -7140,6 +7158,20 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
 
     const lerpRate = skySnapped ? Math.min(1, dt * 3.5) : 1;
     skySnapped = true;
+    // How much night fill Biggs gets: ramps in through sunset, full at
+    // night, back out at sunrise — and only while the room/area he's in
+    // has its lights on in the lighting remote (off stays dark). On the
+    // roof the deck/VIP/bar toggles all count as "rooftop lights on".
+    const nightAmt = THREE.MathUtils.clamp((0.62 - sun.daylight) / 0.62, 0, 1);
+    const biggsZone = zoneOf(
+      biggs.root.position.x,
+      biggs.root.position.y + 0.4,
+      biggs.root.position.z,
+    );
+    const zoneLightsOn = onRoof()
+      ? Math.max(lightingLevel.rooftop, lightingLevel[biggsZone])
+      : lightingLevel[biggsZone];
+    const nightFill = nightAmt * zoneLightsOn;
     // Crisp reflections for chrome, gold, car paint, glass, and polished stone while walls keep architectural contrast
     const reflect = 0.14 + sun.daylight * 0.2;
     const prevEnvIntensity = scene.environmentIntensity;
@@ -7206,7 +7238,9 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     targetHemiGround.copy(pal.hemiGround);
     hemiLight.color.lerp(targetHemiSky, lerpRate);
     hemiLight.groundColor.lerp(targetHemiGround, lerpRate);
-    hemiLight.intensity = THREE.MathUtils.lerp(hemiLight.intensity, pal.hemiIntensity * 0.76 * (1 - skyBlend.cloud * 0.18) + lightningFlash * 0.9, lerpRate);
+    // Ambient lift after dark while his room's lights are on, so walls
+    // and Biggs both read instead of falling to black around the lamps.
+    hemiLight.intensity = THREE.MathUtils.lerp(hemiLight.intensity, pal.hemiIntensity * 0.76 * (1 - skyBlend.cloud * 0.18) + lightningFlash * 0.9 + nightFill * 0.24, lerpRate);
 
     targetSunColor.copy(pal.sunColor);
     sunLight.color.lerp(targetSunColor, lerpRate);
@@ -7222,10 +7256,45 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     sunLight.position.lerp(targetSunPos, lerpRate);
 
     targetRimColor.copy(pal.rimColor);
+    // After dark the rim becomes a warm camera-side fill aimed at Biggs:
+    // whichever way the camera looks at him, his front is lit — no more
+    // silhouette against the night sky or a dark room. By day (or with
+    // the room's lights off) it eases back to the palette rim.
+    targetRimColor.lerp(warmFillColor, nightFill * 0.75);
     rimLight.color.lerp(targetRimColor, lerpRate);
-    rimLight.intensity = THREE.MathUtils.lerp(rimLight.intensity, pal.rimIntensity * (1 - skyBlend.cloud * 0.3), lerpRate);
+    rimLight.intensity = THREE.MathUtils.lerp(
+      rimLight.intensity,
+      pal.rimIntensity * (1 - skyBlend.cloud * 0.3) + nightFill * 0.6,
+      lerpRate,
+    );
+    const activeCam = isPerspectivePov() ? fpCamera : camera;
+    nightCamDir.set(
+      activeCam.position.x - biggs.root.position.x,
+      0,
+      activeCam.position.z - biggs.root.position.z,
+    );
+    if (nightCamDir.lengthSq() < 0.01) nightCamDir.set(0, 0, 1);
+    nightCamDir.normalize();
+    rimDesiredPos
+      .set(14, 10, -12)
+      .lerp(
+        nightLightPos
+          .copy(biggs.root.position)
+          .addScaledVector(nightCamDir, 13)
+          .add(rimDesiredTarget.set(0, 8.5, 0)),
+        nightFill,
+      );
+    rimLight.position.lerp(rimDesiredPos, Math.min(1, dt * 4));
+    rimDesiredTarget.set(0, 0, 0).lerp(biggs.root.position, nightFill);
+    rimLight.target.position.lerp(rimDesiredTarget, Math.min(1, dt * 4));
 
-    renderer.toneMappingExposure = THREE.MathUtils.lerp(renderer.toneMappingExposure, pal.exposure, lerpRate);
+    // Small exposure lift in his lit zone after dark (strongest on the
+    // rooftop, where there's no ceiling bounce at all).
+    renderer.toneMappingExposure = THREE.MathUtils.lerp(
+      renderer.toneMappingExposure,
+      pal.exposure + nightFill * (onRoof() ? 0.15 : 0.09),
+      lerpRate,
+    );
 
     const sleepingDim = activePose === 'sleep' && waypoints.length === 0 ? 0.42 : 1.0;
     const interiorBase = [5.5, 2.8, 6.2, 3.6];
@@ -7251,11 +7320,19 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     // Per-room glow materials + fixture strips fade with their room;
     // fixtures read stronger at sunset/sunrise/night than at noon.
     const fixtureBoost = 0.45 + (1 - sun.daylight) * 1.15;
+    // Deck/VIP/bar glow and fixtures burn stronger after dark so the
+    // rooftop reads as lit (not just Biggs), other rooms a gentler lift.
+    const roofZone = (z: LightingZone) => z === 'rooftop' || z === 'vip' || z === 'kitchenBar';
     for (const g of zoneGlow) {
-      g.mat.emissiveIntensity = g.base * lightingLevel[g.zone] * (0.7 + pal.interiorBoost * 0.3);
+      g.mat.emissiveIntensity =
+        g.base *
+        lightingLevel[g.zone] *
+        (0.7 + pal.interiorBoost * 0.3) *
+        (1 + nightAmt * (roofZone(g.zone) ? 0.9 : 0.35));
     }
     for (const f of zoneFixtures) {
-      f.mat.emissiveIntensity = 1.6 * fixtureBoost * lightingLevel[f.zone];
+      f.mat.emissiveIntensity =
+        1.6 * fixtureBoost * lightingLevel[f.zone] * (1 + nightAmt * (roofZone(f.zone) ? 0.85 : 0.25));
     }
 
     const monitorPulse =
@@ -7296,6 +7373,32 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       const driven = driving !== null && l.parent?.userData.carName === driving.name;
       l.visible = (pal.carLightsOn || flashPulse > 1) && (!awayFromHouse || driven);
     });
+
+    // Warm key light hovering camera-side above Biggs after dark, while
+    // his room's lights are on: strongest on the rooftop (open sky, no
+    // bounce — he was a silhouette up there), gentler indoors/outside,
+    // dimmed while he sleeps, gone by day, with the room off, or down in
+    // Nashville. One capped light, eased in/out — no hard cuts.
+    const nightKeyTarget = awayFromHouse
+      ? 0
+      : nightFill * (onRoof() ? 7.2 : 5.2) * (sleepingDim < 1 ? 0.35 : 1);
+    biggsNightLight.intensity = THREE.MathUtils.lerp(
+      biggsNightLight.intensity,
+      nightKeyTarget,
+      Math.min(1, dt * 4),
+    );
+    biggsNightLight.visible = biggsNightLight.intensity > 0.03;
+    if (biggsNightLight.visible) {
+      nightLightPos
+        .copy(biggs.root.position)
+        .addScaledVector(nightCamDir, 1.35);
+      nightLightPos.y = biggs.root.position.y + 2.35;
+      if (biggsNightLight.position.lengthSq() === 0) {
+        biggsNightLight.position.copy(nightLightPos);
+      } else {
+        biggsNightLight.position.lerp(nightLightPos, Math.min(1, dt * 5));
+      }
+    }
 
     villa.cobblestoneMat.roughness = THREE.MathUtils.lerp(
       villa.cobblestoneMat.roughness,
