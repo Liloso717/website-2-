@@ -106,8 +106,8 @@ present('src/app/soundcloud.ts', /autoPlay = false/, 'SoundCloud autoplay stays 
   check(Boolean(tv) && !/allow="[^"]*autoplay/.test(tv.text), 'Iron Meridian iframe gets no autoplay permission');
 }
 
-// Exactly Mike's three house mirrors (showroom, walk-in closet, bed
-// ceiling — giant VIP wall mirror removed, bed ceiling kept), and
+// Exactly Mike's two house mirrors (walk-in closet, bed ceiling —
+// showroom mirror became the logistics doorway 2026-12-31), and
 // they must actually show: full-quality
 // HalfFloat/MSAA/mipmap target with a framebuffer-completeness fallback ladder
 // (some GPUs give an incomplete target for that combo = black mirror), bright
@@ -117,7 +117,7 @@ present('src/app/soundcloud.ts', /autoPlay = false/, 'SoundCloud autoplay stays 
   const arch = files.find((f) => f.path === 'src/room3d/buildArchitecture.ts');
   const block = arch?.text.match(/mirrors: \[([\s\S]*?)\n {4}\],/);
   const entries = block ? block[1].split('\n').filter((l) => l.trim().endsWith(',')).length : -1;
-  check(entries === 3, `House keeps exactly 3 mirrors (showroom, closet, bed ceiling) — found ${entries}`);
+  check(entries === 2, `House keeps exactly 2 mirrors (closet, bed ceiling) — found ${entries}`);
   const mirrors = files.find((f) => f.path === 'src/room3d/mirrors.ts');
   check(
     !!mirrors &&
@@ -128,6 +128,19 @@ present('src/app/soundcloud.ts', /autoPlay = false/, 'SoundCloud autoplay stays 
     'Mirrors keep 512/640 reflection + completeness fallback ladder + low size gate'
   );
 }
+
+// Cheese crackers + logistics behind the showroom stay: finished box
+// branding, doorway where the mirror was, racks/packing/delivery room
+present('src/room3d/buildLogistics.ts', /CHEESE/, 'Cheese crackers box branding stays');
+present('src/room3d/buildLogistics.ts', /buildCheeseCrackerBox/, 'Cheese crackers box builder stays');
+present('src/room3d/buildLogistics.ts', /LOGISTICS_DOOR/, 'Logistics doorway stays');
+present('src/room3d/buildLogistics.ts', /OUT FOR DELIVERY/, 'Logistics delivery staging stays');
+present('src/room3d/buildArchitecture.ts', /buildCrackerDisplay/, 'Showroom cheese crackers display stays');
+present('src/room3d/createVillaScene.ts', /goToLogistics/, 'Logistics walk-in stays');
+absent(/Backlit Showroom Mirror/, 'Showroom mirror stays removed (logistics doorway instead)');
+present('src/room3d/createVillaScene.ts', /inLogistics/, 'Logistics room classification stays');
+present('src/room3d/buildBackyard.ts', /LOGISTICS_DOOR\.x0/, 'Logistics doorway stays open in back wall');
+absent(/\battic\b|flip couch/i, 'Secret attic/flip couch stays cancelled');
 
 // Calendar + tour map placement stays
 present('src/room3d/createVillaScene.ts', /calendar: scheduleStop\(/, '3D calendar stop stays');

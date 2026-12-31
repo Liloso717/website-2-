@@ -5,6 +5,7 @@
 
 import * as THREE from 'three';
 import { YARD_EDGE_Z, YARD_SOLID } from './buildBackyard';
+import { LOGISTICS_SOLID } from './buildLogistics';
 import { BACK_WAY, BOWL, TRAP_DOOR, CLOSET, DEEPER, DIVE, FRONT_DOOR, FRONT_POTS, GARAGE, HALL, HALL_DOORWAY, LANDING_DOORWAY, LANDING_WAY, ROOF, BAR, BILLBOARD, STAIRS, STAIRWELL, TALL_HALL, TRUCK } from './houseSize';
 
 /**
@@ -70,7 +71,9 @@ const SOLID: Record<NavFloor, [number, number, number, number][]> = {
     [2.3, 2.7, 5.35 + DEEPER, 5.75 + DEEPER],
     [4.85, 6.1, 3.0 + DEEPER, 3.65 + DEEPER],
     [4.9, 7, 5.3 + DEEPER, 6.5 + DEEPER],
-    ...YARD_SOLID, // back wall, and the cover in the yard
+    ...YARD_SOLID, // back wall (logistics doorway open), and the cover in the yard
+    ...LOGISTICS_SOLID, // logistics walls, racks, packing table, conveyor, staging
+    [5.02, 5.58, -1.46, -0.34], // cheese crackers display, showroom east wall
     // Beyond the grounds is void, and the garage's west wall
     [-12.5, -11.72, -40, 7.38],
     [7.02, 7.4, -40, 11.7],

@@ -606,8 +606,9 @@ export function buildUgcStudio(mats: StudioMaterials, _reel: VideoReelHandle): U
 
   // =========================================================
   // GYM: clean wall design, a treadmill and a dumbbell bigger than he is wide
-  // (Mike: only 3 mirrors in the house — showroom, closet, bed
-  // ceiling — so the giant VIP wall mirror came out; framed
+  // (Mike: only 2 mirrors in the house — closet, bed ceiling;
+  // the showroom mirror became the logistics doorway, and the
+  // giant VIP wall mirror came out; framed
   // see-through teal epoxy tiger panels stand where it was)
   // =========================================================
   [-3.75, -2.75, -1.75].forEach((x) => {

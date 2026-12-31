@@ -127,7 +127,7 @@ export const SEATS: Seat[] = [
   },
   own('cave', 'downstairs', 'Sit on the sofa', -1.94, 0.49, 0.5),
   // Out back
-  ...[3.25, 4.15, 5.05].map((x) => stool('downstairs', x, -6.52, 0.755, 0, 'At the poolside bar', [1, 1])),
+  ...[3.25, 4.15, 5.05].map((x) => stool('downstairs', x, -8.32, 0.755, 0, 'At the poolside bar', [1, 1])),
   // Between them and the daybed
   lounger(-6.58, -5.65, 1),
   lounger(-2.28, -5.65, -1),
