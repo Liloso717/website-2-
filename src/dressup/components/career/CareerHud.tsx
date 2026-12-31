@@ -7,7 +7,6 @@ import React from 'react';
 import {
   countReadyDrops,
   energyCap,
-  formatCountdown,
   formatFans,
   formatMoney,
   levelFromXp,
@@ -18,7 +17,6 @@ import {
 interface CareerHudProps {
   career: CareerState;
   availableWs: number;
-  msToBolt: number;
   onOpen: (tab: 'jobs' | 'shop' | 'ladder' | 'top100') => void;
 }
 
@@ -26,12 +24,11 @@ interface CareerHudProps {
  * Career bar: four plain-English stats in fixed columns, then the fame ladder
  * and the way into a job. Each number pops when it changes.
  */
-export const CareerHud: React.FC<CareerHudProps> = ({ career, availableWs, msToBolt, onOpen }) => {
+export const CareerHud: React.FC<CareerHudProps> = ({ career, availableWs, onOpen }) => {
   const { level, intoLevel, needed } = levelFromXp(career.xp);
   const tier = tierForLevel(level);
   const xpPct = Math.min(100, Math.round((intoLevel / needed) * 100));
   const maxEnergy = energyCap(career);
-  const isEnergyFull = career.energy >= maxEnergy;
   const readyDrops = countReadyDrops(career);
 
   const formattedWs =
@@ -59,12 +56,10 @@ export const CareerHud: React.FC<CareerHudProps> = ({ career, availableWs, msToB
       aria: `${career.fans.toLocaleString()} followers. Open Top 100`,
     },
     {
-      label: isEnergyFull ? 'Energy' : `+1 in ${formatCountdown(msToBolt)}`,
+      label: 'Energy',
       value: `${career.energy}/${maxEnergy}`,
       tab: 'jobs' as const,
-      aria: `Energy ${career.energy} of ${maxEnergy}${
-        isEnergyFull ? ', full' : `, next in ${formatCountdown(msToBolt)}`
-      }. Open jobs`,
+      aria: `Energy ${career.energy} of ${maxEnergy}. Open jobs`,
     },
   ];
 

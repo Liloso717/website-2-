@@ -364,13 +364,6 @@ export function regenEnergy(state: CareerState, now = Date.now()): CareerState {
   return { ...state, energy, energyAt };
 }
 
-/** Milliseconds until the next bolt, or 0 when full. */
-export function msToNextBolt(state: CareerState, now = Date.now()): number {
-  const cap = energyCap(state);
-  if (state.energy >= cap) return 0;
-  return Math.max(0, ENERGY_REGEN_MS - (now - state.energyAt));
-}
-
 /* ---------------- jobs ---------------- */
 
 export interface JobPayout {
@@ -511,13 +504,6 @@ export function formatFans(n: number): string {
   if (v >= 10_000) return `${Math.round(v / 1000)}K`;
   if (v >= 1000) return `${(v / 1000).toFixed(1).replace(/\.0$/, '')}K`;
   return v.toLocaleString();
-}
-
-export function formatCountdown(ms: number): string {
-  const total = Math.ceil(ms / 1000);
-  const m = Math.floor(total / 60);
-  const s = total % 60;
-  return `${m}:${String(s).padStart(2, '0')}`;
 }
 
 /* ---------------- quests ---------------- */

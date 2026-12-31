@@ -114,7 +114,6 @@ import {
   formatMoney,
   levelFromXp,
   loadCareer,
-  msToNextBolt,
   refillEnergy,
   regenEnergy,
   rollDay,
@@ -664,23 +663,13 @@ export function DressUpStudio({
   /** The job waiting on an outfit */
   const [jobToDress, setJobToDress] = useState<CareerJob | null>(null);
   const [careerNotice, setCareerNotice] = useState<string | null>(null);
-  const [careerNow, setCareerNow] = useState(() => Date.now());
   useEffect(() => {
     const sync = () => setCareer(loadCareer());
     window.addEventListener(CAREER_UPDATED_EVENT, sync);
     return () => window.removeEventListener(CAREER_UPDATED_EVENT, sync);
   }, []);
-  const careerLive = useMemo(
-    () => rollDay(regenEnergy(career, careerNow), careerNow),
-    [career, careerNow]
-  );
-  const careerEnergyCap = energyCap(careerLive);
-  // Tick once a second only while the refill countdown matters
-  useEffect(() => {
-    if (careerLive.energy >= careerEnergyCap && !careerTab) return;
-    const id = window.setInterval(() => setCareerNow(Date.now()), 1000);
-    return () => window.clearInterval(id);
-  }, [careerLive.energy, careerEnergyCap, careerTab]);
+  // Energy display is static — no ticking timer/countdown (Mike 2026-12-31).
+  const careerLive = useMemo(() => rollDay(regenEnergy(career)), [career]);
 
   const [virtualWallet, setVirtualWallet] = useState<VirtualWalletState>(() =>
     loadVirtualWallet()
@@ -1617,7 +1606,6 @@ export function DressUpStudio({
   );
   const commitCareer = useCallback((next: CareerState) => {
     setCareer(next);
-    setCareerNow(Date.now());
     saveCareer(next);
   }, []);
   const handleCareerJob = useCallback(
@@ -1973,7 +1961,6 @@ export function DressUpStudio({
             onClose={() => setCareerTab(null)}
             career={careerLive}
             availableWs={availableWs}
-            msToBolt={msToNextBolt(careerLive, careerNow)}
             fitScore={liveFitReport.totalScore}
             fitGrade={liveFitReport.grade}
             wearingOfficialMerch={wearingOfficialMerch}
@@ -2348,7 +2335,6 @@ export function DressUpStudio({
           <CareerHud
             career={careerLive}
             availableWs={availableWs}
-            msToBolt={msToNextBolt(careerLive, careerNow)}
             onOpen={(tab) => {
               haptics.triggerTap();
               setLookbookDrawerTab(null);

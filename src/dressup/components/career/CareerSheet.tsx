@@ -21,7 +21,6 @@ import {
   countReadyDrops,
   dropStatus,
   energyCap,
-  formatCountdown,
   formatFans,
   formatMoney,
   isFreshFit,
@@ -44,7 +43,6 @@ interface CareerSheetProps {
   onClose: () => void;
   career: CareerState;
   availableWs: number;
-  msToBolt: number;
   fitScore: number;
   fitGrade: string;
   wearingOfficialMerch: boolean;
@@ -91,7 +89,6 @@ export const CareerSheet: React.FC<CareerSheetProps> = ({
   onClose,
   career,
   availableWs,
-  msToBolt,
   fitScore,
   fitGrade,
   wearingOfficialMerch,
@@ -197,9 +194,9 @@ export const CareerSheet: React.FC<CareerSheetProps> = ({
                   <Zap className="w-4 h-4 text-[#185FA5]" />
                   Energy {career.energy}/{maxEnergy}
                 </div>
-                <span className="text-[12px] font-semibold text-[#3B4E86]">
-                  {full ? 'Full' : `+1 in ${formatCountdown(msToBolt)}`}
-                </span>
+                {full && (
+                  <span className="text-[12px] font-semibold text-[#3B4E86]">Full</span>
+                )}
               </div>
               {!full && (
                 <button

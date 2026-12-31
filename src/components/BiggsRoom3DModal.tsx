@@ -121,12 +121,10 @@ import {
   doJob,
   drinkForEnergy,
   energyCap,
-  formatCountdown,
   formatFans,
   formatMoney,
   levelFromXp,
   loadCareer,
-  msToNextBolt,
   refillEnergy,
   regenEnergy,
   saveCareer,
@@ -870,7 +868,6 @@ export function BiggsRoom3DModal({
 
   // Shared Career HUD + Sidequests + Top 100 state (synced live with Dress-Up)
   const [career, setCareer] = useState<CareerState>(() => loadCareer());
-  const [careerNow, setCareerNow] = useState(() => Date.now());
   const [careerTab, setCareerTab] = useState<CareerTab | null>(null);
   const [careerNotice, setCareerNotice] = useState<string | null>(null);
   const [virtualWallet, setVirtualWallet] = useState<VirtualWalletState>(() => loadVirtualWallet());
@@ -923,7 +920,9 @@ export function BiggsRoom3DModal({
   }, [inYard]);
 
   // Live Career computed values
-  const careerLive = useMemo(() => regenEnergy(career, careerNow), [career, careerNow]);
+  // Energy display is static — no ticking timer/countdown (Mike 2026-12-31).
+  // Regen is only brought up to date when career state changes/loads.
+  const careerLive = useMemo(() => regenEnergy(career), [career]);
   const availableWs = useMemo(
     () => computeAvailableWs(virtualWallet, profileWinsCount),
     [virtualWallet, profileWinsCount]
@@ -955,27 +954,6 @@ export function BiggsRoom3DModal({
       unsubWallet();
     };
   }, []);
-
-  // Only tick the 1s energy countdown while energy is regenerating or the Career sheet is open
-  const needsCareerTick = careerLive.energy < careerMaxEnergy || Boolean(careerTab);
-  useEffect(() => {
-    if (!needsCareerTick) return;
-    const tick = () => {
-      if (!document.hidden) setCareerNow(Date.now());
-    };
-    // Energy regen is one bolt per 5 minutes: a 1s tick re-rendered the
-    // whole 3,900-line modal every second for a tooltip countdown.
-    // 30s while playing, 1s only while the Career sheet is open.
-    const timer = window.setInterval(tick, careerTab ? 1000 : 30000);
-    const onVisibility = () => {
-      if (!document.hidden) setCareerNow(Date.now());
-    };
-    document.addEventListener('visibilitychange', onVisibility);
-    return () => {
-      window.clearInterval(timer);
-      document.removeEventListener('visibilitychange', onVisibility);
-    };
-  }, [needsCareerTick, careerTab]);
 
   // Sync career energy ratio into Biggs's 3D hovering emerald crystal (Plumbob)
   useEffect(() => {
@@ -1059,7 +1037,6 @@ export function BiggsRoom3DModal({
 
   const commitCareer = useCallback((next: CareerState) => {
     setCareer(next);
-    setCareerNow(Date.now());
     saveCareer(next);
   }, []);
 
@@ -1342,7 +1319,7 @@ export function BiggsRoom3DModal({
           onTriggerHaptic?.(12);
           pushToast(`+${res.gained} energy from that Some Smooth`);
         } else if (asked) {
-          pushToast(res.waitMs > 0 ? `Refreshed. Next energy boost in ${formatCountdown(res.waitMs)}` : 'Energy already full');
+          pushToast(res.waitMs > 0 ? 'Refreshed.' : 'Energy already full');
         }
       },
       onOpenShowroomShop: (_spotLabel, lockerBayIndex, merchItemId) => {
@@ -2525,8 +2502,6 @@ export function BiggsRoom3DModal({
       {/* TOP BAR — DECLUTTERED MOBILE-FIRST HUD WITH ZEN MODE */}
       {(() => {
         const readyDrops = countReadyDrops(careerLive);
-        const isEnergyFull = careerLive.energy >= careerMaxEnergy;
-        const boltMs = msToNextBolt(careerLive, careerNow);
         const formattedWs =
           availableWs >= 10000
             ? `${(availableWs / 1000).toFixed(1).replace(/\.0$/, '')}K`
@@ -2551,11 +2526,7 @@ export function BiggsRoom3DModal({
             careerMoneyText={formatMoney(careerLive.money, true).replace(/^\$/, '')}
             formattedWs={formattedWs}
             readyDrops={readyDrops}
-            energyTooltip={
-              isEnergyFull
-                ? `Energy ${careerLive.energy}/${careerMaxEnergy}`
-                : `Energy ${careerLive.energy}/${careerMaxEnergy} · +1 in ${formatCountdown(boltMs)}`
-            }
+            energyTooltip={`Energy ${careerLive.energy}/${careerMaxEnergy}`}
             onOpenCareer={openCareerTab}
             onToggleCutaway={handleToggleCutaway}
             onOpenBag={openBagFromTopHud}
@@ -3680,7 +3651,6 @@ export function BiggsRoom3DModal({
               onClose={() => setCareerTab(null)}
               career={careerLive}
               availableWs={availableWs}
-              msToBolt={msToNextBolt(careerLive, careerNow)}
               fitScore={fitNow.score}
               fitGrade={fitNow.grade}
               wearingOfficialMerch={fitNow.merch}
