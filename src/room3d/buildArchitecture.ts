@@ -34,6 +34,7 @@ import { buildMailbox, type MailboxHandle } from './buildMailbox';
 import { buildJewelry, type JewelryHandle } from './buildJewelry';
 import { buildIceStatue, type IceStatueHandle } from './buildIceStatue';
 import { buildPetBird, type PetBirdHandle } from './buildPetBird';
+import { buildYardCat, type YardCatHandle } from './buildYardCat';
 import type { MirrorSpec } from './mirrors';
 import { createEpoxyFloorBacking, createEpoxyTigerFloor, createEpoxyTigerWall, createMarbleFloors, createSolidTigerEpoxyFloor } from './marble';
 import { buildWallpaper } from './wallpaper';
@@ -129,6 +130,8 @@ export interface VillaArchitectureHandle {
   iceStatue: IceStatueHandle;
   /** Biggs's pet bird, roaming the property outside */
   petBird: PetBirdHandle;
+  /** The black yard cat roaming the property outside */
+  yardCat: YardCatHandle;
   /** Billboards and signs for sponsors */
   adSpaces: AdSpacesHandle;
   entryHall: EntryHallHandle;
@@ -1179,6 +1182,10 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   petBird.group.userData.navPassable = true;
   tagInteractable(petBird.group, { action: 'bird', label: "Biggs's pet bird" }, interactables);
   group.add(petBird.group);
+  // The black yard cat, roaming outside like the gameplay video
+  const yardCat = buildYardCat();
+  yardCat.group.userData.navPassable = true;
+  group.add(yardCat.group);
   const wallpaper = buildWallpaper();
   cutawayWallsGroup.add(wallpaper.shell);
   group.add(wallpaper.hall); // its wall stays up in the cut-away, so the paper does too
@@ -1770,6 +1777,7 @@ around({ x0: -0.39, x1: 5.8, z0: -3.76, z1: 1.8 + DEEPER }, STAIRWELL)
     jewelry,
     iceStatue,
     petBird,
+    yardCat,
     adSpaces,
     closet,
     vipLounge,

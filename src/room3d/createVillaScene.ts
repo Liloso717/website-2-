@@ -7524,6 +7524,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     villa.bookingFolder,
     villa.mailbox.group,
     villa.petBird.group, // it flies/roams — never join it into static batches
+    villa.yardCat.group, // it roams — never join it into static batches
     villa.bitcoinBoard.coin,
     ...villa.entryHall.moving,
     ...villa.scheduleWall.moving,
@@ -9208,10 +9209,8 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     driveHudAge += dt;
     if (!force && driveHudAge < 0.15) return;
     driveHudAge = 0;
-    if (!driving && !cityWalk) {
-      options.onDriveHud(null);
-      return;
-    }
+    // Always on (gameplay minimap, house + city): on foot at home it
+    // reports Biggs so the house/grounds map tracks him too.
     const timeSlot = liveSkySlot();
     const at = driving
       ? driving.state
@@ -11205,6 +11204,18 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
         biggs.root.position.z < 13.5 &&
         (biggs.root.position.z < -3.8 || biggs.root.position.z > 7.7 || biggs.root.position.y > 6.4)
     );
+    villa.yardCat.update(
+      dt,
+      elapsed,
+      biggs.root.position,
+      !driving &&
+        biggs.root.position.x > -13 &&
+        biggs.root.position.x < 10.5 &&
+        biggs.root.position.z > -32 &&
+        biggs.root.position.z < 13.5 &&
+        (biggs.root.position.z < -3.8 || biggs.root.position.z > 7.7)
+    );
+    emitDriveHud(dt); // gameplay minimap tracks him in the house too
     villa.entryHall.update(dt, biggs.root.position.y < 1.85 ? Math.hypot(biggs.root.position.x - FRONT_DOOR.x, biggs.root.position.z - FRONT_DOOR.z) : 99);
     if (mailboxOpens !== null) {
       mailboxOpens -= dt;
