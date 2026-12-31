@@ -24,7 +24,6 @@ import { createVillaTextures } from './textures';
 import { BODY, HEADING, siteFonts } from './wallPictures';
 import type { VillaAd, VillaAdSpaceId } from './adSpaces';
 import { buildVillaArchitecture } from './buildArchitecture';
-import { createRedMarkerSystem, type MarkerThickness } from './redMarkerDraw';
 import { buildDrivewayCars } from './buildCars';
 import type { CarInteriorHandle } from './buildCarInterior';
 import { pauseCarStation, stationNow } from '../services/stationPlayer';
@@ -168,12 +167,6 @@ export interface VillaSceneController {
   setCutaway: (enabled: boolean) => void;
   /** House lighting remote: lights on/off per room; on follows real Nashville sunset/sunrise */
   setLightingRemote: (state: LightingRemoteState) => void;
-  /** Opens/closes Biggs's red marker & toggles Draw vs Move camera mode */
-  setMarkerState: (state: { open: boolean; tool: 'draw' | 'move'; thickness?: MarkerThickness }) => void;
-  undoMarkerStroke: () => number;
-  clearMarkerStrokes: () => number;
-  /** Frames the divider-wall fish tanks & staircase and walks Biggs beside them */
-  goToFishTank: () => void;
   setCameraPreset: (preset: CameraPreset) => void;
   /** One of the four fixed cameras */
   setView: (view: VillaView) => void;
@@ -420,8 +413,6 @@ export interface VillaSceneOptions {
   onPcReady?: () => void;
   /** Biggs was tapped, with his place on screen */
   onBiggsTapped?: (at: { x: number; y: number }) => void;
-  /** Fired whenever red marker strokes are added, undone, or cleared */
-  onMarkerCountChange?: (count: number) => void;
   /** What he can do where he's standing, or null. Called every frame. */
   onPromptUpdate?: (
     prompt: {
@@ -3695,31 +3686,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     askedUntil = performance.now() + seconds * 1000;
   };
   let remoteOut = false;
-  const redMarker = createRedMarkerSystem();
-  scene.add(redMarker.group);
-  biggs.root.userData.ignoreMarkerRaycast = true;
-  let markerOpen = false;
-  let markerTool: 'draw' | 'move' = 'draw';
-  let markerPointerId: number | null = null;
-  const markerAnchorVec = new THREE.Vector3();
-  const markerFwdVec = new THREE.Vector3();
-  const getMarkerFallbackAnchor = (): THREE.Vector3 => {
-    if (isPerspectivePov()) {
-      fpCamera.getWorldDirection(markerFwdVec);
-      return markerAnchorVec.copy(fpCamera.position).addScaledVector(markerFwdVec, 2.4);
-    }
-    return markerAnchorVec.copy(controls.target);
-  };
-  const finishMarkerStroke = () => {
-    const wasDrawing = redMarker.isDrawing();
-    if (wasDrawing) redMarker.endStroke();
-    markerPointerId = null;
-    biggs.setMarkerAim({ x: 0, y: 0, drawing: false });
-    controls.enabled = !isPerspectivePov();
-    if (wasDrawing) options.onMarkerCountChange?.(redMarker.getStrokeCount());
-  };
   const inHand = (): HandItem | null => {
-    if (markerOpen && !driving && !slideRide && !usingPhone) return 'marker';
     if (remoteOut && !driving && !slideRide && !usingPhone) return 'remote';
     if (cardTrip) return 'card';
     if (act && !roofWalk) return act.step >= STUDIO_SETS[act.set].moves.length ? STUDIO_SETS[act.set].holds ?? null : null;
@@ -5940,22 +5907,6 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     if (activePointers.size >= 2) {
       multiTouchUsed = true;
       pinchMoved = true;
-      if (redMarker.isDrawing()) finishMarkerStroke();
-    }
-    if (markerOpen && markerTool === 'draw' && !driving && !cityWalk) {
-      if (activePointers.size === 1 && (ev.pointerType !== 'mouse' || ev.button === 0)) {
-        const rect = renderer.domElement.getBoundingClientRect();
-        ndc.x = ((ev.clientX - rect.left) / rect.width) * 2 - 1;
-        ndc.y = -((ev.clientY - rect.top) / rect.height) * 2 + 1;
-        markerPointerId = ev.pointerId;
-        controls.enabled = false;
-        fpDragActive = false;
-        fpPanDragActive = false;
-        redMarker.beginStroke(ndc, isPerspectivePov() ? fpCamera : camera, [villa.group], getMarkerFallbackAnchor());
-        biggs.setMarkerAim({ x: ndc.x, y: ndc.y, drawing: true });
-        options.onMarkerCountChange?.(redMarker.getStrokeCount());
-        return;
-      }
     }
     if ((driving && !driverPov) || cityWalk) {
       // Street-level free orbit: drag swings round the car/Biggs
@@ -6009,18 +5960,6 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       activePointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
       const travel = Math.hypot(ev.clientX - pointerDownPos.x, ev.clientY - pointerDownPos.y);
       if (travel > pointerMaxTravel) pointerMaxTravel = travel;
-    }
-    if (redMarker.isDrawing() && markerPointerId === ev.pointerId) {
-      if (activePointers.size >= 2) {
-        finishMarkerStroke();
-      } else {
-        const rect = renderer.domElement.getBoundingClientRect();
-        ndc.x = ((ev.clientX - rect.left) / rect.width) * 2 - 1;
-        ndc.y = -((ev.clientY - rect.top) / rect.height) * 2 + 1;
-        redMarker.extendStroke(ndc, isPerspectivePov() ? fpCamera : camera, [villa.group]);
-        biggs.setMarkerAim({ x: ndc.x, y: ndc.y, drawing: true });
-        return;
-      }
     }
     if ((driving && !driverPov) || cityWalk) {
       if (activePointers.size >= 2 && pinchPrevDist > 0) {
@@ -6728,7 +6667,6 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   };
 
   const onPointerUp = (ev: PointerEvent) => {
-    const wasMarkerStroke = markerPointerId === ev.pointerId;
     activePointers.delete(ev.pointerId);
     if (activePointers.size < 2) pinchPrevDist = 0;
     const wasMultiTouch = pinchMoved || multiTouchUsed;
@@ -6742,10 +6680,6 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       multiTouchUsed = false;
       controlsMovedDuringPress = false;
       pointerMaxTravel = 0;
-    }
-    if (wasMarkerStroke) {
-      finishMarkerStroke();
-      return;
     }
     if (
       wasMultiTouch ||
@@ -6866,7 +6800,6 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   };
 
   const onPointerCancel = (ev: PointerEvent) => {
-    if (markerPointerId === ev.pointerId) finishMarkerStroke();
     activePointers.delete(ev.pointerId);
     if (activePointers.size < 2) pinchPrevDist = 0;
     if (activePointers.size === 0) {
@@ -12467,51 +12400,6 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       if (povMode === 'third-person') triggerCameraPreset('photos');
       emitStateSnapshot(true);
     },
-    setMarkerState: ({ open, tool, thickness }) => {
-      if (thickness) redMarker.setThickness(thickness);
-      const closingOrMoving = !open || tool !== 'draw';
-      if (closingOrMoving && redMarker.isDrawing()) finishMarkerStroke();
-      markerOpen = open;
-      markerTool = tool;
-      controls.enableRotate = !(open && tool === 'draw');
-      if (!open) biggs.setMarkerAim(null);
-      renderer.domElement.style.cursor = open && tool === 'draw' ? 'crosshair' : '';
-    },
-    undoMarkerStroke: () => {
-      const count = redMarker.undo();
-      options.onMarkerCountChange?.(count);
-      return count;
-    },
-    clearMarkerStrokes: () => {
-      const count = redMarker.clear();
-      options.onMarkerCountChange?.(count);
-      return count;
-    },
-    goToFishTank: () => {
-      activityMode = 'window';
-      targetPose = 'window';
-      activePose = 'window';
-      buildPathTo({
-        floor: 'upstairs',
-        pos: new THREE.Vector3(1.42, UPPER_Y, 0.55),
-        facingY: Math.atan2(-0.6 - 1.42, 0.55 - 0.55),
-        clip: 'window',
-        label: 'At the fish tank',
-      });
-      if (povMode === 'third-person') {
-        followWalk = houseTurned = false;
-        camTransition = {
-          startPos: camera.position.clone(),
-          endPos: new THREE.Vector3(6.8, 7.35, 5.15),
-          startTarget: controls.target.clone(),
-          endTarget: new THREE.Vector3(-0.3, 5.05, 0.65),
-          startZoom: camera.zoom,
-          endZoom: initAspect < 0.8 ? 1.85 : 2.25,
-          t: 0,
-        };
-      }
-      emitStateSnapshot(true);
-    },
     goToLibrary: () => goToLibrary(0),
     readCourse: (index) => {
       readingCourse = index;
@@ -12657,7 +12545,6 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       controls.dispose();
       biggs.mixer.stopAllAction();
       biggs.dispose();
-      redMarker.dispose();
       bookingPad.dispose();
       villa.merchRack.dispose();
       villa.closet.rail.dispose();

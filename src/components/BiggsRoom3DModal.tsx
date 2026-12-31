@@ -76,8 +76,6 @@ import { VillaTopHud } from './room/VillaTopHud';
 import { VillaJoystick } from './room/VillaJoystick';
 import { VillaHudDock } from './room/VillaHudDock';
 import { LightingRemote } from './room/LightingRemote';
-import { RedMarkerBar } from './room/RedMarkerBar';
-import type { MarkerThickness } from '../room3d/redMarkerDraw';
 import {
   loadLightingRemote,
   saveLightingRemote,
@@ -848,11 +846,6 @@ export function BiggsRoom3DModal({
     saveLightingRemote(next);
     controllerRef.current?.setLightingRemote(next);
   }, []);
-  // Biggs's 3D red marker for sketching reference marks on/around the fish tank
-  const [markerOpen, setMarkerOpen] = useState(false);
-  const [markerTool, setMarkerTool] = useState<'draw' | 'move'>('draw');
-  const [markerThickness, setMarkerThickness] = useState<MarkerThickness>('bold');
-  const [markerCount, setMarkerCount] = useState(0);
   /** Where on screen Biggs was tapped, while his ring of choices is open */
   const [biggsMenu, setBiggsMenu] = useState<{ x: number; y: number } | null>(null);
   /** Closed without choosing: the camera goes back to where it was */
@@ -1002,19 +995,11 @@ export function BiggsRoom3DModal({
   useEffect(() => {
     if (awayFromHouse) {
       setLightingOpen(false);
-      setMarkerOpen(false);
     }
   }, [awayFromHouse]);
   useEffect(() => {
     controllerRef.current?.setLightingRemote(lighting);
   }, [lighting]);
-  useEffect(() => {
-    controllerRef.current?.setMarkerState({
-      open: markerOpen && !awayFromHouse && !snapshot.driving,
-      tool: markerTool,
-      thickness: markerThickness,
-    });
-  }, [markerOpen, markerTool, markerThickness, awayFromHouse, snapshot.driving]);
   useEffect(() => {
     if (shopTvOpen && !awayFromHouse) controllerRef.current?.takeOutRemote();
     else controllerRef.current?.putAwayRemote();
@@ -1655,9 +1640,6 @@ export function BiggsRoom3DModal({
       onShopTvScreenUpdate: (projection: ShopTvScreenProjection) => {
         lastShopTvProjRef.current = projection;
         placeShopTv();
-      },
-      onMarkerCountChange: (count: number) => {
-        if (controllerRef.current === ctrl) setMarkerCount(count);
       },
     });
     } catch {
@@ -3173,32 +3155,6 @@ export function BiggsRoom3DModal({
                 onTriggerHaptic={onTriggerHaptic}
               />
             )}
-            {markerOpen && !awayFromHouse && !snapshot.driving && (
-              <RedMarkerBar
-                tool={markerTool}
-                thickness={markerThickness}
-                strokeCount={markerCount}
-                glassSurface={glassSurface}
-                pillIdle={pillIdle}
-                pillActive={pillActive}
-                onToolChange={setMarkerTool}
-                onThicknessChange={setMarkerThickness}
-                onGoToFishTank={() => {
-                  handleSetView('house');
-                  controllerRef.current?.goToFishTank();
-                }}
-                onUndo={() => {
-                  const count = controllerRef.current?.undoMarkerStroke() ?? 0;
-                  setMarkerCount(count);
-                }}
-                onClear={() => {
-                  const count = controllerRef.current?.clearMarkerStrokes() ?? 0;
-                  setMarkerCount(count);
-                }}
-                onClose={() => setMarkerOpen(false)}
-                onTriggerHaptic={onTriggerHaptic}
-              />
-            )}
             {snapshot.driving ? (
               <Suspense fallback={null}>
                 <CarRadioDeck
@@ -3227,19 +3183,7 @@ export function BiggsRoom3DModal({
                 lightingOpen={lightingOpen}
                 onToggleLighting={() => {
                   onTriggerHaptic?.(6);
-                  setMarkerOpen(false);
                   setLightingOpen((open) => !open);
-                }}
-                showMarker={!awayFromHouse}
-                markerOpen={markerOpen}
-                onToggleMarker={() => {
-                  onTriggerHaptic?.(6);
-                  setLightingOpen(false);
-                  setMarkerOpen((open) => {
-                    const next = !open;
-                    if (next) setMarkerTool('draw');
-                    return next;
-                  });
                 }}
               />
             )}
