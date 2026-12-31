@@ -19,7 +19,6 @@ import lookbookCoverUrl from '../assets/images/lookbook_cover_fw_768.webp';
 import { BACK_DOOR, buildBackyard, SQUAD_BATTLE, wallWithDoorway, type BackyardHandle } from './buildBackyard';
 import { buildBioWall, type BioWallHandle } from './buildBioWall';
 import { buildBrandDecor } from './buildBrandDecor';
-import { buildActionFigure } from './buildActionFigure';
 import { buildCornerTv, type CornerTvHandle } from './buildCornerTv';
 import { buildLibrary, type LibraryHandle } from './buildLibrary';
 import { buildMuseum, type MuseumHandle } from './buildMuseum';
@@ -130,7 +129,7 @@ export interface VillaArchitectureHandle {
   vipLounge: VipLoungeHandle;
   bitcoinBoard: BitcoinBoardHandle;
   mailbox: MailboxHandle;
-  /** Mike's four house mirrors: showroom, UGC studio wall, walk-in closet, bed ceiling */
+  /** Mike's three house mirrors: showroom, walk-in closet, bed ceiling (giant VIP wall mirror removed) */
   mirrors: MirrorSpec[];
   stairwayConfig: {
     xCenter: number;
@@ -752,7 +751,7 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
     });
   });
 
-  // Angled corner frame on the right showroom wall. Mike keeps only four mirrors in
+  // Angled corner frame on the right showroom wall. Mike keeps only three mirrors in
   // the house, so this is framed monogram art now, not a second showroom mirror.
   const cornerArtGroup = new THREE.Group();
   cornerArtGroup.position.set(5.32, 1.16, -2.32);
@@ -1484,12 +1483,11 @@ around({ x0: -0.39, x1: 5.8, z0: -3.76, z1: 1.8 + DEEPER }, STAIRWELL)
   tagInteractable(bedGroup, { action: 'sleep', label: 'Loft Platform Bed' }, interactables);
   group.add(bedGroup);
 
-  // Page 28 as a collectible action figure, on a shelf over the bedside table
-  const actionFigure = buildActionFigure();
-  actionFigure.position.set(3.28, 4.52, -3.44);
-  group.add(actionFigure);
+  // Action figure removed (Mike): it stood at x 3.28 in front of the
+  // Twitch accolade plaque on the bio wall (plaque x 2.97..3.43) —
+  // accolade fully visible now. It was the figure's only placement.
 
-  // The bed ceiling mirror: one of Mike's four house mirrors, real reflection
+  // The bed ceiling mirror: one of Mike's three house mirrors, real reflection
   // looking down at the bed. It goes with the roof in cutaway view.
   const bedMirrorGroup = new THREE.Group();
   bedMirrorGroup.position.set(4.52, 6.575, -2.62);
@@ -1759,7 +1757,6 @@ around({ x0: -0.39, x1: 5.8, z0: -3.76, z1: 1.8 + DEEPER }, STAIRWELL)
     mailbox,
     mirrors: [
       { mesh: mirrorGlass, x0: -0.4, x1: 0.4, y0: -0.92, y1: 0.92, z: 0 },
-      studio.mirror,
       closet.mirrorGlass,
       { mesh: bedMirrorGlass, x0: -0.79, x1: 0.79, y0: -0.89, y1: 0.89, z: 0 },
     ],

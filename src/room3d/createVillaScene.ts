@@ -489,7 +489,7 @@ const SHOWROOM_SHOP_STOPS: PoseTarget[] = [
 const JEWELRY_STOP = SHOWROOM_SHOP_STOPS.findIndex((stop) => stop.label === 'Jewelry Display Case');
 
 // Standing in front of the dress-up mirrors, facing the glass (showroom + closet;
-// the UGC wall and bed ceiling mirrors aren't dress-up stops)
+// the bed ceiling mirror isn't a dress-up stop)
 const MIRROR_STOPS: Record<'main' | 'closet', PoseTarget> = {
   main: {
     floor: 'downstairs',

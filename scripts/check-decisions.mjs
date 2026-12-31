@@ -65,7 +65,9 @@ present('src/app/soundcloud.ts', /autoPlay = false/, 'SoundCloud autoplay stays 
   check(Boolean(tv) && !/allow="[^"]*autoplay/.test(tv.text), 'Iron Meridian iframe gets no autoplay permission');
 }
 
-// Exactly Mike's four house mirrors, and they must actually show: full-quality
+// Exactly Mike's three house mirrors (showroom, walk-in closet, bed
+// ceiling — giant VIP wall mirror removed, bed ceiling kept), and
+// they must actually show: full-quality
 // HalfFloat/MSAA/mipmap target with a framebuffer-completeness fallback ladder
 // (some GPUs give an incomplete target for that combo = black mirror), bright
 // plain-silver glass for weak-GPU light mode, low size gate so a mirror across
@@ -74,7 +76,7 @@ present('src/app/soundcloud.ts', /autoPlay = false/, 'SoundCloud autoplay stays 
   const arch = files.find((f) => f.path === 'src/room3d/buildArchitecture.ts');
   const block = arch?.text.match(/mirrors: \[([\s\S]*?)\n {4}\],/);
   const entries = block ? block[1].split('\n').filter((l) => l.trim().endsWith(',')).length : -1;
-  check(entries === 4, `House keeps exactly 4 mirrors — found ${entries}`);
+  check(entries === 3, `House keeps exactly 3 mirrors (showroom, closet, bed ceiling) — found ${entries}`);
   const mirrors = files.find((f) => f.path === 'src/room3d/mirrors.ts');
   check(
     !!mirrors &&
@@ -102,8 +104,8 @@ present('src/components/LiveCalendarModal.tsx', /WorldBookingMap/, 'Tour map sta
   check(calls.length === 1, `Exactly one aquarium build (one big tank) — call sites: ${calls.map((f) => f.path).join(', ') || 'none'}`);
   const aquarium = files.find((f) => f.path === 'src/room3d/buildAquarium.ts');
   check(
-    !!aquarium && /BIG_TANK/.test(aquarium.text) && /MUSEUM_TANK/.test(aquarium.text) && /BIGGS_TANK/.test(aquarium.text) && /STAIR_ARCH/.test(aquarium.text) && /STAIR_SURROUND/.test(aquarium.text) && /surroundArchY/.test(aquarium.text) && /ARCH_CREST/.test(aquarium.text) && /ENTRANCE_ARCH/.test(aquarium.text) && /entranceUnderY/.test(aquarium.text) && /ARCH_TUNNEL/.test(aquarium.text) && /tunnelUnderY/.test(aquarium.text) && /tunnelWaypoint/.test(aquarium.text) && /PILLAR_TANK/.test(aquarium.text) && /pillarWaypoint/.test(aquarium.text),
-    'One big red-line tank + museum/Biggs halves + arched top over stair opening + arched stairway entrance + arch tank tunnel / staircase ceiling over whole flight + stair surround + pillar wall tank expanding from the pillar all present'
+    !!aquarium && /BIG_TANK/.test(aquarium.text) && /MUSEUM_TANK/.test(aquarium.text) && /BIGGS_TANK/.test(aquarium.text) && /STAIR_ARCH/.test(aquarium.text) && /STAIR_SURROUND/.test(aquarium.text) && /surroundArchY/.test(aquarium.text) && /ARCH_CREST/.test(aquarium.text) && /ENTRANCE_ARCH/.test(aquarium.text) && /entranceUnderY/.test(aquarium.text) && /ARCH_TUNNEL/.test(aquarium.text) && /tunnelUnderY/.test(aquarium.text) && /tunnelWaypoint/.test(aquarium.text) && /PILLAR_TANK/.test(aquarium.text) && /pillarWaypoint/.test(aquarium.text) && /DOORWAY_ARCH/.test(aquarium.text) && /doorwayUnderY/.test(aquarium.text),
+    'One big red-line tank + museum/Biggs halves + arched top over stair opening + arched stairway entrance + arch tank tunnel / staircase ceiling over whole flight + stair surround + pillar wall tank expanding from the pillar + curved arch tank over the museum doorway all present'
   );
   check(
     !!aquarium && ['tiger', 'lion', 'puffer', 'stingray', 'oscar', 'clown'].every((sp) => aquarium.text.includes(`'${sp}'`)),
