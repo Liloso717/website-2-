@@ -48,7 +48,7 @@ export const HOUSE_MENU: HouseMenuSection[] = [
       { id: 'shop', name: 'Showroom', note: 'Official merch on the rack' },
       { id: 'lookbook', name: 'Lookbook', note: 'Flip through the magazine' },
       { id: 'clock', name: 'Shop clock', note: 'Nashville time and live site visits' },
-      { id: 'radio', name: 'Radio', note: 'Eight stations, or his songs' },
+      { id: 'radio', name: 'Radio', note: 'AM/FM, his songs' },
       { id: 'ipod', name: 'iPod', note: 'In his hand, wheel and all' },
       { id: 'cave', name: 'Man cave', note: 'VIP lounge · Iron Meridian' },
       { id: 'dive', name: 'Giant cereal bowl', note: 'Off the high dive' },

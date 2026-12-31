@@ -82,12 +82,13 @@ absent(/push < 0\.16/, 'Joystick deadzone stays small (0.08), Biggs moves on a l
 present('src/room3d/createVillaScene.ts', /villa\.petBird\.group/, 'Pet bird stays out of static batches so it can fly/roam');
 present('src/room3d/buildAquarium.ts', /boundingSphere = new THREE\.Sphere/, 'Aquarium fish stay frustum-culled by tank sphere, not always drawn');
 
-// iPod + GTA radio stay in, inside the 3D house
+// iPod stays in, inside the 3D house. Spotify radio/GTA stations
+// removed at Mike's word (2026-12-30) — Biggs songs/SoundCloud/
+// YouTube/Club and the AM/FM his-songs radio stay.
 present('src/App.tsx', /ClassicIpodPlayer/, 'Classic iPod stays in');
 present('src/App.tsx', /3D HOUSE ONLY/, 'iPod stays house-only');
-for (const station of ['Radio Los Santos', 'The Vibe 98.8', 'The Beat 102.7']) {
-  present('src/services/stationPlayer.ts', new RegExp(station.replace('.', '\\.')), `GTA station stays: ${station}`);
-}
+absent(/stationPlayer|CLUB_STATIONS|Radio Los Santos|West Coast Classics|iFruit Radio|The Vibe 98\.8|The Beat 102\.7|San Andreas Radio|blonded 97\.8|Dirty South Classics/, 'Spotify radio stations stay removed');
+absent(/Spotify/, 'Spotify stays removed (app + stations)');
 
 // No autoplay: SoundCloud embeds default off, Iron Meridian gets no autoplay permission
 present('src/app/soundcloud.ts', /autoPlay = false/, 'SoundCloud autoplay stays off by default');
@@ -202,13 +203,12 @@ present('src/components/LiveCalendarModal.tsx', /WorldBookingMap/, 'Tour map sta
   present('src/room3d/buildPetBird.ts', /pet bird/i, 'Pet bird stays');
 }
 
-// Biggs VIP phone (Mike 2026-12-30): not only Club Social — Spotify,
+// Biggs VIP phone (Mike 2026-12-30): not only Club Social —
 // YouTube, SoundCloud, all 314 songs, Nashville weather/time, energy &
 // wins on the home screen (level only in portrait HUD), sponsors on phone.
 {
   present('src/components/room/BiggsVipPhone.tsx', /Biggs Songs/, 'VIP phone Biggs Songs app stays');
   present('src/components/room/BiggsVipPhone.tsx', /badge: '314'/, 'VIP phone 314 songs badge stays');
-  present('src/components/room/BiggsVipPhone.tsx', /CLUB_STATIONS/, 'VIP phone Spotify stations stay');
   present('src/components/room/BiggsVipPhone.tsx', /youtube-nocookie/, 'VIP phone YouTube in-house stays');
   present('src/components/room/BiggsVipPhone.tsx', /Advertise Here — on Biggs/, 'VIP phone sponsor standby stays');
   present('src/components/room/BiggsVipPhone.tsx', /wins\.toLocaleString\(\) \} wins|wins\.toLocaleString\(\)/, 'VIP phone wins widget stays');

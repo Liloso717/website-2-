@@ -5,7 +5,6 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronRight, Pause, Play } from 'lucide-react';
-import { CLUB_STATIONS, playStation, stationArt, stepStation, stopStation, toggleStation, useStation } from '../../services/stationPlayer';
 import { nextIpodColor, useIpodColor } from '../../utils/ipodColors';
 import { playIpodSound } from '../../utils/ipodSounds';
 import type { VillaAudioControllerProps } from './VillaAudioDeck';
@@ -28,7 +27,7 @@ interface VillaIpodProps {
   onTriggerHaptic?: (pattern?: number | number[]) => void;
 }
 
-type Screen = 'menu' | 'songs' | 'top' | 'stations' | 'now';
+type Screen = 'menu' | 'songs' | 'top' | 'now';
 interface Place {
   screen: Screen;
   /** Which row is picked */
@@ -43,7 +42,7 @@ interface Row {
   pick: () => void;
 }
 
-const TITLES: Record<Screen, string> = { menu: 'iPod', songs: 'Songs', top: 'Top Songs', stations: 'Radio Stations', now: 'Now Playing' };
+const TITLES: Record<Screen, string> = { menu: 'iPod', songs: 'Songs', top: 'Top Songs', now: 'Now Playing' };
 const clock = (ms: number) => {
   const s = Math.max(0, Math.floor((Number.isFinite(ms) ? ms : 0) / 1000));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
@@ -51,7 +50,6 @@ const clock = (ms: number) => {
 
 /** The iPod's own screen and click wheel, laid over the one Biggs is holding. */
 export const VillaIpod: React.FC<VillaIpodProps> = ({ audio, placeRef, onGesture, onTriggerHaptic }) => {
-  const { station, playing: stationPlaying, starting, needsTap, failed } = useStation();
   const color = useIpodColor();
   const [path, setPath] = useState<Place[]>([{ screen: 'menu', at: 0 }]);
   /** The same, up to date between one move of the finger and the next */
@@ -76,41 +74,25 @@ export const VillaIpod: React.FC<VillaIpodProps> = ({ audio, placeRef, onGesture
 
   const { tracks } = audio;
   const top = useMemo(() => tracks.map((track, i) => ({ track, i })).sort((a, b) => b.track.plays - a.track.plays).slice(0, TOP_SONGS), [tracks]);
-  const isPlaying = station ? stationPlaying : audio.isPlaying;
+  const isPlaying = audio.isPlaying;
 
   const songRow = (track: { id: string; title: string }, i: number): Row => ({
     key: `${track.id}-${i}`,
     label: track.title,
-    on: !station && i === audio.currentTrackIndex,
+    on: i === audio.currentTrackIndex,
     pick: () => {
-      stopStation();
       audio.onSelectTrack(i);
       open('now');
     },
   });
-  const rowCount = screen === 'now' ? 0 : screen === 'menu' ? 6 : screen === 'songs' ? tracks.length : screen === 'top' ? top.length : CLUB_STATIONS.length;
+  const rowCount = screen === 'now' ? 0 : screen === 'menu' ? 5 : screen === 'songs' ? tracks.length : top.length;
   const rowAt = (i: number): Row | undefined => {
     if (screen === 'songs') return tracks[i] && songRow(tracks[i], i);
     if (screen === 'top') return top[i] && songRow(top[i].track, top[i].i);
-    if (screen === 'stations') {
-      const s = CLUB_STATIONS[i];
-      return (
-        s && {
-          key: s.id,
-          label: s.name,
-          on: s.id === station?.id,
-          pick: () => {
-            playStation(s.id);
-            open('now');
-          },
-        }
-      );
-    }
     const menu: Row[] = [
       { key: 'now', label: 'Now Playing', opens: true, pick: () => open('now') },
       { key: 'top', label: 'Top Songs', opens: true, pick: () => open('top') },
       { key: 'songs', label: 'Songs', note: String(tracks.length), opens: true, pick: () => open('songs', audio.currentTrackIndex) },
-      { key: 'stations', label: 'Radio Stations', opens: true, pick: () => open('stations', CLUB_STATIONS.findIndex((s) => s.id === station?.id)) },
       { key: 'shuffle', label: 'Shuffle', note: audio.shuffleMode ? 'On' : 'Off', pick: audio.onToggleShuffle },
       { key: 'color', label: 'Color', note: color.name, pick: nextIpodColor },
     ];
@@ -134,8 +116,8 @@ export const VillaIpod: React.FC<VillaIpodProps> = ({ audio, placeRef, onGesture
     feel('scroll');
     moveTo(to);
   };
-  const playPause = () => (station ? toggleStation() : audio.onTogglePlay());
-  const step = (by: 1 | -1) => (station ? stepStation(by) : by > 0 ? audio.onNextTrack() : audio.onPrevTrack());
+  const playPause = () => audio.onTogglePlay();
+  const step = (by: 1 | -1) => (by > 0 ? audio.onNextTrack() : audio.onPrevTrack());
   const select = () => (screen === 'now' ? playPause() : rowAt(at)?.pick());
   const press = (does: () => void) => () => {
     if (turned.current) return; // that was a turn of the wheel, not a press
@@ -202,21 +184,17 @@ export const VillaIpod: React.FC<VillaIpodProps> = ({ audio, placeRef, onGesture
           <div className="flex flex-col px-2.5 pt-2.5 pb-2" style={{ height: IPOD_GLASS.h - HEAD }}>
             <div className="flex-1 min-h-0 flex gap-2.5">
               <img
-                src={station ? stationArt(station) : audio.trackArtwork || '/assets/aistudio/HUyqsQnXwAEdS4F_a06d8460.webp'}
+                src={audio.trackArtwork || '/assets/aistudio/HUyqsQnXwAEdS4F_a06d8460.webp'}
                 alt=""
                 referrerPolicy="no-referrer"
                 className="w-[92px] h-[92px] shrink-0 rounded-[3px] object-cover bg-[#CBD5E1]"
               />
               <div className="min-w-0 flex-1">
-                <p className="text-[15px] leading-[1.2] font-bold line-clamp-3 break-words">{station ? station.name : audio.trackTitle}</p>
-                <p className="mt-1 text-[13px] leading-[1.25] text-[#475569] line-clamp-2">{station ? station.note : audio.trackArtist}</p>
+                <p className="text-[15px] leading-[1.2] font-bold line-clamp-3 break-words">{audio.trackTitle}</p>
+                <p className="mt-1 text-[13px] leading-[1.25] text-[#475569] line-clamp-2">{audio.trackArtist}</p>
               </div>
             </div>
-            {station ? (
-              <p className="text-[12px] leading-tight text-[#334155]">
-                {failed ? "Spotify didn't load." : stationPlaying ? 'Playing on Spotify.' : needsTap ? 'Tap play on Spotify below.' : starting ? 'Starting…' : 'Paused.'} Playlist by {station.by}.
-              </p>
-            ) : (
+            {(
               <div className="flex items-center gap-1.5 text-[12px] font-semibold tabular-nums text-[#334155]">
                 <span>{clock(audio.currentMs)}</span>
                 <span className="flex-1 h-[9px] rounded-full border border-[#94A3B8] bg-white overflow-hidden">
@@ -300,8 +278,8 @@ export const VillaIpod: React.FC<VillaIpodProps> = ({ audio, placeRef, onGesture
         }}
       >
         <button type="button" aria-label="Menu" onClick={press(back)} className={spot} style={{ left: WHEEL.r - 36, top: 2 }} />
-        <button type="button" aria-label={station ? 'Station before' : 'Previous song'} onClick={press(() => step(-1))} className={spot} style={{ left: -6, top: WHEEL.r - 28 }} />
-        <button type="button" aria-label={station ? 'Next station' : 'Next song'} onClick={press(() => step(1))} className={spot} style={{ right: -6, top: WHEEL.r - 28 }} />
+        <button type="button" aria-label="Previous song" onClick={press(() => step(-1))} className={spot} style={{ left: -6, top: WHEEL.r - 28 }} />
+        <button type="button" aria-label="Next song" onClick={press(() => step(1))} className={spot} style={{ right: -6, top: WHEEL.r - 28 }} />
         <button type="button" aria-label={isPlaying ? 'Pause' : 'Play'} onClick={press(playPause)} className={spot} style={{ left: WHEEL.r - 36, bottom: 2 }} />
         <button
           type="button"

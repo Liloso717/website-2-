@@ -170,10 +170,7 @@ import type { RadioAdSlot, SiteSponsor } from '../types';
 import { watchBtcPrice, type BtcPrice } from '../services/btcPrice';
 import { CITY_PLACES } from '../room3d/city/places';
 import { IPOD_GLASS, VillaIpod } from './room/VillaIpod';
-import { StationList } from './music/StationList';
-import { StationSlot } from './music/StationPlayer';
 import { useIpodColor } from '../utils/ipodColors';
-import { CLUB_STATIONS, pauseStation, playStation, stationNow, stepStation, toggleStation, useStation } from '../services/stationPlayer';
 import type { DriveHudState } from '../room3d/types';
 import { fetchBiggsPosts } from '../services/biggsPosts';
 import type { HouseMenuId } from '../room3d/houseMenu';
@@ -429,7 +426,6 @@ export function BiggsRoom3DModal({
   adContextRef.current = { siteSponsors: adSiteSponsors, radioAdSlots: adRadioSlots };
   const allVillaAdsRef = useRef<VillaAd[]>([]);
   const [activeAudioDevice, setActiveAudioDevice] = useState<VillaAudioDeviceMode | null>(null);
-  const [carRadioOpen, setCarRadioOpen] = useState(false);
   const [gpsOpen, setGpsOpen] = useState(false);
   // Map open pauses driving input cleanly; closing resumes
   useEffect(() => {
@@ -1018,7 +1014,6 @@ export function BiggsRoom3DModal({
     setActiveExhibit((prev) =>
       prev?.kind === 'video' && prev.source === 'shop-tv' ? null : prev
     );
-    pauseStation();
   }, [awayFromHouse]);
 
   // Sync House TV state (power, channel, W Club TV mode) onto both 3D Showroom TVs
@@ -1037,7 +1032,6 @@ export function BiggsRoom3DModal({
     setCareerTab(null);
     setLookbookOpen(false);
     setActiveAudioDevice(null);
-    pauseStation();
     setActiveExhibit({
       kind: 'video',
       videoId: 'cable99',
@@ -1333,14 +1327,13 @@ export function BiggsRoom3DModal({
       runtimeSync,
       onStateChange: (next) => {
         setSnapshot(next);
-        if (!next.driving) setCarRadioOpen(false);
       },
       onToast: (msg) => pushToast(msg),
       onDriveBump: () => onTriggerHaptic?.(28),
       onCarRadioTap: () => {
         onTriggerHaptic?.(8);
         playIpodSound('select', { enabled: loadIpodClickerEnabled() });
-        setCarRadioOpen((open) => !open);
+        audioRef.current?.onTogglePlay();
       },
       onDrank: (asked) => {
         // Straight from what's saved: a job may have used some since this scene was set up
@@ -1607,7 +1600,7 @@ export function BiggsRoom3DModal({
         // Sync widget mode quietly & keep the full widget collapsed so Biggs interacting with the 3D iPod/Radio stays completely unobstructed
         onSyncAudioModeRef.current?.(device);
         const liveAudio = audioRef.current;
-        if (liveAudio && !liveAudio.isPlaying && !stationNow().station) {
+        if (liveAudio && !liveAudio.isPlaying) {
           liveAudio.onTogglePlay();
         }
         pushToast(
@@ -1730,11 +1723,7 @@ export function BiggsRoom3DModal({
   }, [lockerJerseySpecs]);
 
   // Sync live site runtime status into the 3D scene
-  const { station, playing: stationPlaying } = useStation();
-  const houseSync = useMemo<RoomRuntimeSync>(
-    () => (station ? { ...runtimeSync, isPlayingMusic: stationPlaying, currentTrackTitle: station.name, currentTrackArtist: 'Radio station', playbackPercent: 0 } : runtimeSync),
-    [runtimeSync, station, stationPlaying]
-  );
+  const houseSync = runtimeSync;
   const houseSyncRef = useRef(houseSync);
   houseSyncRef.current = houseSync;
   useEffect(() => {
@@ -1758,7 +1747,6 @@ export function BiggsRoom3DModal({
     soundWas.current = { music: musicOn, tv: tvOn };
     if (!musicOn || !tvOn) return;
     if (!was.music) handleShopTvStateChange({ ...shopTvState, muted: true });
-    else if (stationPlaying) pauseStation();
     else audioRef.current?.onTogglePlay();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [musicOn, tvOn]);
@@ -2158,18 +2146,11 @@ export function BiggsRoom3DModal({
         controllerRef.current?.toggleDriverPov();
         return;
       }
-      if (k === 'r') {
-        onTriggerHaptic?.(6);
-        playIpodSound('select', { enabled: loadIpodClickerEnabled() });
-        setCarRadioOpen((open) => !open);
-        return;
-      }
       if (e.key === '[' || e.key === ']') {
-        const dir: 1 | -1 = e.key === ']' ? 1 : -1;
         onTriggerHaptic?.(6);
-        playIpodSound('radioStatic', { enabled: loadIpodClickerEnabled(), dir });
-        if (stationNow().station) stepStation(dir, 'car');
-        else if (CLUB_STATIONS.length > 0) playStation(CLUB_STATIONS[dir > 0 ? 0 : CLUB_STATIONS.length - 1].id, 'car');
+        playIpodSound('radioStatic', { enabled: loadIpodClickerEnabled(), dir: e.key === ']' ? 1 : -1 });
+        if (e.key === ']') audioRef.current?.onNextTrack();
+        else audioRef.current?.onPrevTrack();
         return;
       }
     }
@@ -2584,10 +2565,6 @@ export function BiggsRoom3DModal({
               ? 'bottom-[250px] md:bottom-[230px]'
               : isClothingHudVisible
               ? 'bottom-[200px] md:bottom-[142px]'
-              : activeAudioDevice === 'radio' && station
-              ? 'bottom-[250px]'
-              : activeAudioDevice && station
-              ? 'bottom-[176px]'
               : activeAudioDevice
               ? 'bottom-[152px] md:bottom-[104px]'
               : joystickShown
@@ -2601,8 +2578,8 @@ export function BiggsRoom3DModal({
             {toast ??
               (snapshot.driving
                 ? snapshot.driving.driverPov
-                  ? `${snapshot.driving.name} · Driver POV · drag to look · tap dash or R for radio · C chase`
-                  : `Driving the ${snapshot.driving.name} · stick/WASD drives · C driver POV · R radio`
+                  ? `${snapshot.driving.name} · Driver POV · drag to look · C chase`
+                  : `Driving the ${snapshot.driving.name} · stick/WASD drives · C driver POV`
                 : isClothingHudVisible
                 ? 'Press E to Try On · F to Flip · Q to Put Down & Roam'
                 : snapshot.povMode === 'first-person'
@@ -2660,20 +2637,6 @@ export function BiggsRoom3DModal({
           activeAudioDevice && !isIpodWidgetExpanded ? 'bottom-3 md:bottom-5' : 'bottom-3 md:bottom-4'
         } left-0 right-0 z-20 ${closet || showtime ? 'hidden' : 'flex'} flex-col items-center gap-1.5 pl-[112px] pr-2 sm:pl-[138px] sm:pr-4 pb-[env(safe-area-inset-bottom,0px)]`}
       >
-        {activeAudioDevice === 'radio' && !isIpodWidgetExpanded && (
-          <div className="pointer-events-auto w-full max-w-md rounded-2xl bg-[#0C3A3D] py-2 shadow-[0_8px_24px_rgba(0,0,0,0.28)]">
-            <StationSlot className="px-2 pb-2" />
-            <StationList
-              className="px-2"
-              onPick={() => {
-                onTriggerHaptic?.(8);
-                playIpodSound('radioStatic', { enabled: true });
-                controllerRef.current?.triggerAudioGesture?.('tune');
-              }}
-            />
-          </div>
-        )}
-        {activeAudioDevice === 'ipod' && !isIpodWidgetExpanded && <StationSlot className="pointer-events-auto w-[min(94vw,348px)] rounded-2xl bg-[#0C3A3D] p-1.5 shadow-[0_8px_24px_rgba(0,0,0,0.28)]" />}
         {activeAudioDevice && onOpenIpodWidget && !isIpodWidgetExpanded && (
           <div
             className={`pointer-events-auto flex items-center gap-1 sm:gap-1.5 border rounded-full pl-2.5 pr-1.5 py-1 shadow-[0_8px_24px_rgba(0,0,0,0.22)] max-w-[96vw] ${glassSurface}`}
@@ -2682,14 +2645,14 @@ export function BiggsRoom3DModal({
             {activeAudioDevice !== 'ipod' && (
             <div className="min-w-0 max-w-[104px] sm:max-w-[155px] leading-tight pr-0.5">
               <div className="text-[11px] font-bold truncate">
-                {station?.name || audio?.trackTitle || (activeAudioDevice === 'radio' ? 'WCLUB 717 FM' : 'Classic iPod')}
+                {audio?.trackTitle || (activeAudioDevice === 'radio' ? 'WCLUB 717 FM' : 'Classic iPod')}
               </div>
               <div className={`text-[9.5px] font-semibold truncate ${subText}`}>
                 {activeAudioDevice === 'radio' ? 'Tuning Radio' : 'Holding iPod'}
               </div>
             </div>
             )}
-            {audio && activeAudioDevice === 'radio' && !station && (
+            {audio && activeAudioDevice === 'radio' && (
               <div className="flex items-center gap-0.5 shrink-0">
                 <button
                   type="button"
@@ -3180,8 +3143,6 @@ export function BiggsRoom3DModal({
                   pillIdle={pillIdle}
                   onTriggerHaptic={onTriggerHaptic}
                   audio={audio}
-                  tunerOpen={carRadioOpen}
-                  onToggleTuner={() => setCarRadioOpen((open) => !open)}
                   onOpenGps={() => setGpsOpen(true)}
                 />
               </Suspense>

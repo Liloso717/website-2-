@@ -23,16 +23,13 @@ import {
   Users,
   Zap,
 } from 'lucide-react';
-import { CLUB_STATIONS, pauseStation, playStation, stopStation, useStation } from '../../services/stationPlayer';
 import { fetchWallVideos, type WallVideo } from '../../services/villaMedia';
 import type { VillaAd } from '../../room3d/adSpaces';
 import type { VillaAudioControllerProps } from './VillaAudioDeck';
-import { StationSlot } from '../music/StationPlayer';
 
 export type VipPhoneApp =
   | 'home'
   | 'social'
-  | 'spotify'
   | 'youtube'
   | 'soundcloud'
   | 'songs'
@@ -64,7 +61,6 @@ export interface VipPhoneData {
 }
 
 const APP_TITLES: Record<Exclude<VipPhoneApp, 'home' | 'social'>, string> = {
-  spotify: 'Spotify',
   youtube: 'YouTube',
   soundcloud: 'SoundCloud',
   songs: 'Biggs Songs',
@@ -97,7 +93,7 @@ function parseSky(skyLabel?: string): { condition: string; temp: string } {
 /**
  * Biggs's VIP phone screen: a red/gold home screen with Nashville
  * time/weather, energy/wins widgets and the sponsor slot, plus the
- * apps — Club Social (rendered by the overlay), Spotify stations, YouTube,
+ * apps — Club Social (rendered by the overlay), YouTube,
  * SoundCloud, all 314 Biggs songs, weather, stats and sponsors. Everything
  * plays in-house on tap; nothing autoplays.
  */
@@ -134,7 +130,6 @@ export const BiggsVipPhone: React.FC<{
           <span className="ml-auto pr-2 text-[10px] font-black tracking-[0.18em] text-[#F4D482]">VIP</span>
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain">
-          {app === 'spotify' && <SpotifyApp data={data} />}
           {app === 'youtube' && <YouTubeApp data={data} />}
           {app === 'soundcloud' && <SongsApp data={data} source="soundcloud" />}
           {app === 'songs' && <SongsApp data={data} source="all" />}
@@ -148,7 +143,6 @@ export const BiggsVipPhone: React.FC<{
 
   const apps: { id: VipPhoneApp; label: string; bg: string; glyph: React.ReactNode; badge?: string }[] = [
     { id: 'social', label: 'Club Social', bg: 'from-[#B3122E] to-[#5E0716]', glyph: <span className="text-lg font-black text-[#F4D482]">W</span> },
-    { id: 'spotify', label: 'Spotify', bg: 'from-[#1DB954] to-[#0E6B31]', glyph: <Music2 className="h-6 w-6 text-white" /> },
     { id: 'youtube', label: 'YouTube', bg: 'from-[#FF0033] to-[#8F0018]', glyph: <Play className="h-6 w-6 fill-current text-white" /> },
     { id: 'soundcloud', label: 'SoundCloud', bg: 'from-[#FF7700] to-[#B34A00]', glyph: <Cloud className="h-6 w-6 text-white" /> },
     { id: 'songs', label: 'Biggs Songs', bg: 'from-[#D8B15A] to-[#8A6414]', glyph: <ListMusic className="h-6 w-6 text-white" />, badge: '314' },
@@ -270,65 +264,6 @@ const DrivingNote: React.FC = () => (
   </p>
 );
 
-const SpotifyApp: React.FC<{ data: VipPhoneData }> = ({ data }) => {
-  const { station, playing, starting } = useStation();
-  return (
-    <div className="px-3 py-3">
-      <p className="text-xs font-semibold text-white/70">Biggs’s stations on Spotify — tap one to play it in the house.</p>
-      {data.driving && <DrivingNote />}
-      <div className="mt-3 flex flex-col gap-2">
-        {CLUB_STATIONS.map((s) => {
-          const on = station?.id === s.id;
-          return (
-            <button
-              key={s.id}
-              type="button"
-              aria-pressed={on}
-              disabled={data.driving}
-              onClick={() => {
-                data.onTriggerHaptic?.(8);
-                if (on && playing) pauseStation();
-                else {
-                  if (data.audio?.isPlaying) data.audio.onTogglePlay();
-                  playStation(s.id, 'house');
-                }
-              }}
-              className={`flex min-h-[52px] items-center gap-2.5 rounded-xl px-3 text-left active:scale-[0.99] transition-transform cursor-pointer disabled:opacity-50 ${
-                on ? 'bg-[#1DB954] text-black' : 'bg-white/10 text-white hover:bg-white/16'
-              }`}
-            >
-              <span aria-hidden="true" className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: s.color }} />
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-[13px] font-extrabold leading-tight">{s.name}</span>
-                <span className={`block truncate text-[11px] font-semibold ${on ? 'text-black/70' : 'text-white/65'}`}>{s.note} · {s.by}</span>
-              </span>
-              {on && starting ? (
-                <span className="text-[10px] font-black">STARTING…</span>
-              ) : on && playing ? (
-                <Pause className="h-5 w-5 fill-current" />
-              ) : (
-                <Play className="h-5 w-5 fill-current" />
-              )}
-            </button>
-          );
-        })}
-      </div>
-      {station && (
-        <>
-          <StationSlot className="mt-3 rounded-xl bg-black/50 p-1.5" />
-          <button
-            type="button"
-            onClick={() => stopStation()}
-            className="mt-2 min-h-[44px] w-full rounded-xl bg-white/10 text-xs font-extrabold active:scale-[0.99] cursor-pointer"
-          >
-            Turn station off
-          </button>
-        </>
-      )}
-    </div>
-  );
-};
-
 const YouTubeApp: React.FC<{ data: VipPhoneData }> = ({ data }) => {
   const [videos, setVideos] = useState<WallVideo[]>(data.wallVideos);
   const [playingId, setPlayingId] = useState<string | null>(null);
@@ -388,8 +323,7 @@ const YouTubeApp: React.FC<{ data: VipPhoneData }> = ({ data }) => {
             onClick={() => {
               data.onTriggerHaptic?.(8);
               if (data.audio?.isPlaying) data.audio.onTogglePlay();
-              pauseStation();
-              setPlayingId(v.id);
+                            setPlayingId(v.id);
             }}
             className="flex min-h-[56px] items-center gap-2.5 rounded-xl bg-white/10 px-2.5 text-left active:scale-[0.99] cursor-pointer disabled:opacity-50"
           >
@@ -473,8 +407,7 @@ const SongsApp: React.FC<{ data: VipPhoneData; source: 'all' | 'soundcloud' }> =
                 disabled={data.driving || !audio}
                 onClick={() => {
                   data.onTriggerHaptic?.(8);
-                  pauseStation();
-                  if (current) audio?.onTogglePlay();
+                                    if (current) audio?.onTogglePlay();
                   else audio?.onSelectTrack(idx);
                 }}
                 className={`flex min-h-[52px] items-center gap-2.5 rounded-xl px-2.5 text-left active:scale-[0.99] cursor-pointer disabled:opacity-50 ${
@@ -521,13 +454,13 @@ const SongsApp: React.FC<{ data: VipPhoneData; source: 'all' | 'soundcloud' }> =
             {audio.trackTitle} <span className="font-semibold text-white/60">· {audio.trackArtist}</span>
           </p>
           <div className="mt-1.5 flex items-center justify-center gap-2">
-            <button type="button" aria-label="Previous song" disabled={data.driving} onClick={() => { pauseStation(); audio.onPrevTrack(); }} className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full bg-white/12 active:scale-95 cursor-pointer disabled:opacity-50">
+            <button type="button" aria-label="Previous song" disabled={data.driving} onClick={() => { audio.onPrevTrack(); }} className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full bg-white/12 active:scale-95 cursor-pointer disabled:opacity-50">
               <SkipBack className="h-4 w-4 fill-current" />
             </button>
-            <button type="button" aria-label={audio.isPlaying ? 'Pause' : 'Play'} disabled={data.driving} onClick={() => { pauseStation(); audio.onTogglePlay(); }} className="flex min-h-[44px] min-w-[56px] items-center justify-center rounded-full bg-[#D8B15A] text-black active:scale-95 cursor-pointer disabled:opacity-50">
+            <button type="button" aria-label={audio.isPlaying ? 'Pause' : 'Play'} disabled={data.driving} onClick={() => { audio.onTogglePlay(); }} className="flex min-h-[44px] min-w-[56px] items-center justify-center rounded-full bg-[#D8B15A] text-black active:scale-95 cursor-pointer disabled:opacity-50">
               {audio.isPlaying ? <Pause className="h-5 w-5 fill-current" /> : <Play className="h-5 w-5 fill-current" />}
             </button>
-            <button type="button" aria-label="Next song" disabled={data.driving} onClick={() => { pauseStation(); audio.onNextTrack(); }} className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full bg-white/12 active:scale-95 cursor-pointer disabled:opacity-50">
+            <button type="button" aria-label="Next song" disabled={data.driving} onClick={() => { audio.onNextTrack(); }} className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full bg-white/12 active:scale-95 cursor-pointer disabled:opacity-50">
               <SkipForward className="h-4 w-4 fill-current" />
             </button>
           </div>

@@ -26,7 +26,6 @@ import type { VillaAd, VillaAdSpaceId } from './adSpaces';
 import { buildVillaArchitecture } from './buildArchitecture';
 import { buildDrivewayCars } from './buildCars';
 import type { CarInteriorHandle } from './buildCarInterior';
-import { pauseCarStation, stationNow } from '../services/stationPlayer';
 import { CAR_BAYS, CITY_BAY, CITY_EXIT_SPOT, CITY_SPARE_BAYS, elevatorBusy, footprintOf, footprintSeparation, inCityWalkCorridor, planAutoMove, PLATFORM_SPOT, resolveVehicleCollision, sameDriveLevel, SPARE_BAYS, stageCityCar, stepAutoMove, stepVehicle, type AutoMoveRun, type CarBay, type DriveBoundary, type SolidRect, type VehicleSpec, type VehicleState } from './driveVehicles';
 import { NAV_DESTINATIONS, planRoute, planRouteToPoint, routeProgress, type NavProgress, type NavRoute } from './cityNav';
 import { buildCarElevator } from './buildCarElevator';
@@ -8961,8 +8960,6 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     const seatPos = biggs.root.position.clone();
     const seatYaw = biggs.root.rotation.y;
     const seatScale = biggs.root.scale.x;
-    // A station the car deck started pauses with the car; house music plays on
-    pauseCarStation();
     driving = null;
     driverPov = false;
     driverLookYaw = 0;
@@ -9104,17 +9101,16 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
         700,
         6800
       );
-      const radio = stationNow();
-      const stationName = radio.station?.name ?? (runtimeSync.isPlayingMusic ? runtimeSync.currentTrackTitle ?? 'WCLUB 717 FM' : null);
-      const radioPlaying = radio.station ? radio.playing || radio.starting : Boolean(runtimeSync.isPlayingMusic);
+      const stationName = runtimeSync.isPlayingMusic ? runtimeSync.currentTrackTitle ?? 'WCLUB 717 FM' : null;
+      const radioPlaying = Boolean(runtimeSync.isPlayingMusic);
       const timeSlot = liveSkySlot();
       const isNight = timeSlot === 'night' || timeSlot === 'sunset';
       v.interior.update({
         mph,
         rpm,
         stationName,
-        stationDial: radio.station?.dial,
-        stationColor: radio.station?.color,
+        stationDial: undefined,
+        stationColor: undefined,
         radioPlaying,
         isNight,
         nav:
