@@ -48,7 +48,6 @@ export type CameraPreset =
   | 'upstairs'
   | 'loft-corner'
   | 'vip-lounge'
-  | 'attic'
   | 'studio'
   | 'bedroom'
   | 'bio'

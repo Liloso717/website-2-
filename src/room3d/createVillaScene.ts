@@ -71,7 +71,7 @@ import type { IpodColorTheme } from '../utils/ipodColors';
 import { SEAT_HEIGHT, SEATS, type Seat } from './seats';
 import { SHOP_CLOCK } from './buildShopClock';
 import { CAVE_SOFA, DONUT, IRON_MERIDIAN, POOL, STUDIO_ROOM, TREADMILL } from './buildUgcStudio';
-import { ATTIC, BAR, GARAGE, GLOBE, LEDGE, SCOPE, TRUCK, JEWELRY_CASE, LANDING_WAY, SCHEDULE_WALL, STAIRS, STAIRWELL, LIBRARY, LOOKBOOK_SHELF, SHOP_RACK_AT, BOWL, CLOSET, DEEPER, DIVE, FRONT_DOOR, HALL, ROOF, TALL_HALL, TRAP_DOOR } from './houseSize';
+import { BAR, GARAGE, GLOBE, LEDGE, SCOPE, TRUCK, JEWELRY_CASE, LANDING_WAY, SCHEDULE_WALL, STAIRS, STAIRWELL, LIBRARY, LOOKBOOK_SHELF, SHOP_RACK_AT, BOWL, CLOSET, DEEPER, DIVE, FRONT_DOOR, HALL, ROOF, TALL_HALL, TRAP_DOOR } from './houseSize';
 import { VIP_LOUNGE } from './buildVipLounge';
 import { lightAllForGallery, PERSON_IN_GALLERY } from './galleryLight';
 import { JEWELRY_PIECES, MUSEUM_PHOTOS, type VillaExhibitSelection } from './museumCatalog';
@@ -221,8 +221,6 @@ export interface VillaSceneController {
   goToCloset: () => void;
   /** Into the 2F WClub VIP Members Lounge */
   goToVipLounge: () => void;
-  /** Code accepted: ride the secret route into the attic from Biggs's room or the VIP flip couch */
-  enterAttic: (from: 'room' | 'couch') => void;
   /** Biggs walks to his Book Me folder, picks it up and holds it out. */
   showBookingFolder: () => void;
   putAwayBookingFolder: () => void;
@@ -392,8 +390,6 @@ export interface VillaSceneOptions {
   onOpenAd?: (spaceId: VillaAdSpaceId) => void;
   /** The menu on the hydration bar was opened */
   onOpenHouseMenu?: () => void;
-  /** Secret attic tapped: open the code pad (VIP members get the code in the member hub) */
-  onOpenAtticCode?: (from: 'room' | 'couch') => void;
   /** The library's list of courses, starting with this one */
   onOpenLibrary?: (index: number) => void;
   /** Biggs is going to the tour globe, to that place on it if one was picked */
@@ -1003,12 +999,6 @@ const CAMERA_PRESETS: Record<CameraPreset, CameraView> = {
     pos: new THREE.Vector3(1.85, 9.05, 0.35),
     target: new THREE.Vector3(3.42, 7.75, -2.60),
     fit: [3.2, 2.5],
-    inside: true,
-  },
-  attic: {
-    pos: new THREE.Vector3(2.35, 7.85, 4.35),
-    target: new THREE.Vector3(4.45, 6.75, 6.55),
-    fit: [3.1, 2.7],
     inside: true,
   },
   studio: {
@@ -1817,7 +1807,6 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     if (!villa.interiorLights.includes(l)) houseGlowBase.set(l, l.intensity);
   }
   const zoneOf = (x: number, y: number, z: number): LightingZone => {
-    if (y > 5.55 && y < 8.7 && x > 2.95 && x < 5.75 && z > -3.3 && z < 7.75) return 'attic'; // attic + secret passage
     if (y > 7.05 && x > 3.3 && z > 2.4) return 'kitchenBar';
     if (y > 7.05 && z < -1.35 && x > 1.4) return 'vip';
     if (y > 7.05) return 'rooftop';
@@ -1879,7 +1868,6 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       vip: [[3.2, 8.72, -3.42, 0]],
       tank: [[-0.42, 6.48, 1.55, Math.PI / 2], [-0.42, 6.48, 6.4, Math.PI / 2]],
       outside: [[-1.9, 2.95, 8.42, 0], [-3.1, 5.42, 7.5, 0]],
-      attic: [[4.44, 8.32, 6.48, Math.PI / 2]],
     };
     for (const { id } of LIGHTING_ZONES) {
       const mat = new THREE.MeshStandardMaterial({
@@ -1917,13 +1905,6 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   let runtimeSync: RoomRuntimeSync = { ...options.runtimeSync };
 
   let currentFloor: VillaFloor = startsInShowroom ? 'downstairs' : 'upstairs';
-  // Secret attic trip: scripted steps (panel/ladder/passage/flip couch)
-  interface AtticStep { to: [number, number, number]; yaw: number; clip: BiggsClipName; seconds: number; flip?: [number, number]; panel?: [number, number]; door?: [number, number]; ride?: boolean; toast?: string; preset?: CameraPreset }
-  let atticTrip: { steps: AtticStep[]; step: number; t: number; from: THREE.Vector3; fromYaw: number; then?: () => void } | null = null;
-  let atticPending: 'room' | 'couch' | 'couchWalk' | null = null;
-  let atticPanel01 = 0;
-  let atticDoor01 = 0;
-  let couchFlip01 = 0;
   let activePose: BiggsResolvedPose = startsInShowroom ? 'showroom' : 'window';
   let targetPose: Exclude<BiggsResolvedPose, 'walk'> = startsInShowroom ? 'showroom' : 'window';
   let waypoints: Waypoint[] = [];
@@ -3367,15 +3348,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   /** And on the way into the loft */
   const INTO_LOFT = { x: STAIRWELL.x1 + 0.4, z: STAIRWELL.z0 - 0.45 };
   /** Out on top of the house, over all the rooms */
-  const onRoof = () => biggs.root.position.y > ROOF.y - 0.45 && !atticTrip; // sitting on the ledge he's a little lower
-  const inAttic = () => {
-    const { x, y, z } = biggs.root.position;
-    return y > 5.9 && y < 7.0 && x >= ATTIC.x0 - 0.1 && x <= ATTIC.x1 + 0.1 && z >= ATTIC.z0 - 0.1 && z <= ATTIC.z1 + 0.1;
-  };
-  const inPassage = () => {
-    const { x, y, z } = biggs.root.position;
-    return y > 5.4 && y < 7.0 && Math.abs(x - ATTIC.passage.x) < 0.55 && z >= ATTIC.passage.z0 - 0.2 && z < ATTIC.z0;
-  };
+  const onRoof = () => biggs.root.position.y > ROOF.y - 0.45; // sitting on the ledge he's a little lower
   const inMuseum = () => currentFloor === 'upstairs' && !onRoof() && biggs.root.position.x < MUSEUM_EDGE_X;
   /** The studio is left of this, through the doorway behind the stairs */
   const STUDIO_EDGE_X = -0.55;
@@ -3408,9 +3381,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   const inGarage = () => inStudio() && act === null && biggs.root.position.x < GARAGE.x1 && biggs.root.position.z > GARAGE.z0;
   /** The ground under him: the patio's stage, VIP dais and steps are higher than the rest */
   const groundAt = (floor: NavFloor, x: number, z: number) =>
-    floor === 'attic'
-      ? ATTIC.floor
-      : floor === 'upstairs'
+    floor === 'upstairs'
       ? UPPER_Y
       : floor === 'roof'
       ? x >= VIP_LOUNGE.x0 && x <= VIP_LOUNGE.x1 && z >= VIP_LOUNGE.z0 && z <= VIP_LOUNGE.z1
@@ -3427,7 +3398,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     return onDeck ? ROOF.y : onPath ? ROOF.y - 0.01 : ROOF.y - 0.055;
   };
   /** The floor he's walking on */
-  const floorUnder = (): NavFloor => (inAttic() ? 'attic' : onRoof() ? 'roof' : currentFloor === 'downstairs' ? 'downstairs' : 'upstairs');
+  const floorUnder = (): NavFloor => (onRoof() ? 'roof' : currentFloor === 'downstairs' ? 'downstairs' : 'upstairs');
 
   /** Sends him to one of the studio's props, where he climbs on, jumps in or picks it up. */
   function goToStudio(set?: StudioSet) {
@@ -4545,12 +4516,6 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
 
   function buildPathTo(destination: PoseTarget) {
     if (driving) return; // he's in a car; park first
-    if (atticTrip) return; // mid secret-passage ride
-    if (inAttic() || inPassage()) {
-      // Out through the secret panel first, then on to where he was sent
-      atticTripToRoom(() => buildPathTo(destination));
-      return;
-    }
     cancelSlideRide(); // sent somewhere else: the ride is over
     cancelPendingPickup();
     userLookedDuringWalk = false;
@@ -4946,152 +4911,6 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     goToRoof('vip');
     if (povMode === 'third-person') triggerCameraPreset('vip-lounge');
     emitStateSnapshot(true);
-  }
-
-  // =========================================================
-  // SECRET ATTIC: Biggs's room -> secret panel + ladder -> attic
-  // -> passage under the deck -> VIP flip couch -> rooftop, and
-  // back the same way. Code pad first (VIP members get the code).
-  // =========================================================
-  const ATTIC_CENTER: [number, number, number] = [4.42, ATTIC.floor, 6.5];
-  function startAtticTrip(steps: AtticStep[], then?: () => void) {
-    waypoints = [];
-    seat = seatNext = null;
-    satDown = false;
-    steering = false;
-    endAct();
-    roofWalk = null;
-    atticTrip = { steps, step: 0, t: 0, from: biggs.root.position.clone(), fromYaw: biggs.root.rotation.y, then };
-    if (steps[0]) biggs.playClip(steps[0].clip, 0.22);
-    emitStateSnapshot(true);
-  }
-  function atticTripToRoom(then?: () => void) {
-    startAtticTrip([
-      { to: [4.15, ATTIC.floor, ATTIC.entrance.z], yaw: -Math.PI / 2, clip: 'walk', seconds: 0.9, panel: [0, 1] },
-      { to: [ATTIC.entrance.x, ATTIC.floor, ATTIC.entrance.z], yaw: -Math.PI / 2, clip: 'climb', seconds: 0.7 },
-      { to: [ATTIC.entrance.x, UPPER_Y, ATTIC.entrance.z], yaw: -Math.PI / 2, clip: 'climb', seconds: 1.5 },
-      { to: [ATTIC.entrance.standX, UPPER_Y, ATTIC.entrance.standZ], yaw: Math.PI / 2, clip: 'walk', seconds: 0.8, panel: [1, 0], toast: "Back in Biggs's room — panel shut behind him", preset: 'closet' },
-    ], then);
-  }
-  function atticTripToCouch() {
-    const C = ATTIC.couch;
-    startAtticTrip([
-      { to: [ATTIC.passage.x, ATTIC.floor, 5.75], yaw: Math.PI, clip: 'walk', seconds: 1.1, door: [0, 1], toast: 'Through the secret passage…' },
-      { to: [ATTIC.passage.x, ATTIC.passage.floor, 4.55], yaw: Math.PI, clip: 'climb', seconds: 0.9, door: [1, 0] },
-      { to: [ATTIC.passage.x, ATTIC.passage.floor, ATTIC.passage.z0 + 0.55], yaw: Math.PI, clip: 'walk', seconds: 4.6, flip: [0, 1] },
-      { to: [ATTIC.passage.x, ATTIC.passage.floor, ATTIC.passage.z0], yaw: Math.PI, clip: 'climb', seconds: 0.7, toast: 'The VIP couch flips down to meet him' },
-      { to: [C.x, ROOF.y + 0.04, C.z + 0.52], yaw: 0, clip: 'climb', seconds: 1.5 },
-      { to: [C.x, ROOF.y + 0.04, C.z], yaw: 0, clip: 'lounge', seconds: 1.7, flip: [1, 0], ride: true, toast: 'Flip couch carries him up to the rooftop VIP lounge' },
-      { to: [C.standX, ROOF.y + VIP_LOUNGE.daisHeight, C.standZ], yaw: 0, clip: 'walk', seconds: 0.9, preset: 'vip-lounge' },
-    ], () => { act = { set: 'roof', step: 2, t: 0, from: biggs.root.position.clone(), fromYaw: biggs.root.rotation.y, since: 0 }; roofWalk = { route: [], then: 'stand' }; });
-  }
-  function enterAttic(from: 'room' | 'couch') {
-    if (atticTrip || driving) return;
-    if (inAttic() || inPassage()) { options.onToast?.("He's already in the secret attic"); return; }
-    if (from === 'room') {
-      if (onRoof()) { options.onToast?.('The secret panel is in his closet — or flip the VIP couch down'); return; }
-      atticPending = 'room';
-      buildPathTo({ floor: 'upstairs', pos: new THREE.Vector3(ATTIC.entrance.standX, UPPER_Y, ATTIC.entrance.standZ), facingY: -Math.PI / 2, clip: 'window', label: 'Secret attic entrance' });
-      if (povMode === 'third-person') triggerCameraPreset('closet');
-    } else {
-      if (!onRoof()) {
-        atticPending = 'couchWalk';
-        goToVipLounge();
-        options.onToast?.('Up to the rooftop VIP flip couch…');
-        return;
-      }
-      atticPending = 'couch';
-      walkRoofTo({ x: ATTIC.couch.standX, z: ATTIC.couch.standZ });
-      if (povMode === 'third-person') triggerCameraPreset('vip-lounge');
-    }
-  }
-  function beginAtticEntry(from: 'room' | 'couch') {
-    const C = ATTIC.couch;
-    if (from === 'room') {
-      startAtticTrip([
-        { to: [ATTIC.entrance.standX, UPPER_Y, ATTIC.entrance.standZ], yaw: -Math.PI / 2, clip: 'window', seconds: 0.8, panel: [0, 1], toast: 'Secret panel slides open…' },
-        { to: [ATTIC.entrance.x, UPPER_Y, ATTIC.entrance.z], yaw: -Math.PI / 2, clip: 'climb', seconds: 0.8 },
-        { to: [ATTIC.entrance.x, ATTIC.floor, ATTIC.entrance.z], yaw: -Math.PI / 2, clip: 'climb', seconds: 1.6 },
-        { to: [4.2, ATTIC.floor, ATTIC.entrance.z], yaw: Math.PI / 2, clip: 'walk', seconds: 0.8, panel: [1, 0] },
-        { to: ATTIC_CENTER, yaw: Math.PI, clip: 'window', seconds: 1.1, toast: 'Secret attic — passage door leads to the VIP flip couch', preset: 'attic' },
-      ]);
-    } else {
-      startAtticTrip([
-        { to: [C.x, ROOF.y + 0.04, C.z], yaw: 0, clip: 'lounge', seconds: 1.0, toast: 'He sits — the VIP couch flips…' },
-        { to: [C.x, ROOF.y + 0.04, C.z + 0.52], yaw: 0, clip: 'lounge', seconds: 1.7, flip: [0, 1], ride: true },
-        { to: [ATTIC.passage.x, ATTIC.passage.floor, ATTIC.passage.z0], yaw: 0, clip: 'climb', seconds: 1.6, toast: 'Down into the secret passage' },
-        { to: [ATTIC.passage.x, ATTIC.passage.floor, 4.55], yaw: 0, clip: 'walk', seconds: 4.6, flip: [1, 0] },
-        { to: [ATTIC.passage.x, ATTIC.floor, 5.75], yaw: 0, clip: 'climb', seconds: 0.9, door: [0, 1] },
-        { to: ATTIC_CENTER, yaw: 0, clip: 'window', seconds: 1.1, door: [1, 0], toast: 'Secret attic — ladder in the corner drops to his room', preset: 'attic' },
-      ]);
-    }
-  }
-  function updateAtticTrip(dt: number) {
-    // Pending entry: he first walks to the panel / couch, then the trip starts
-    if (!atticTrip && atticPending) {
-      const { x, z } = biggs.root.position;
-      if (atticPending === 'room' && waypoints.length === 0 && Math.hypot(x - ATTIC.entrance.standX, z - ATTIC.entrance.standZ) < 0.6) {
-        atticPending = null; beginAtticEntry('room'); return;
-      }
-      if (atticPending === 'couchWalk' && onRoof() && waypoints.length === 0 && (!roofWalk || roofWalk.route.length === 0)) {
-        atticPending = 'couch';
-        walkRoofTo({ x: ATTIC.couch.standX, z: ATTIC.couch.standZ });
-        return;
-      }
-      if (atticPending === 'couch' && (!roofWalk || roofWalk.route.length === 0) && Math.hypot(x - ATTIC.couch.standX, z - ATTIC.couch.standZ) < 0.65) {
-        atticPending = null; beginAtticEntry('couch'); return;
-      }
-    }
-    if (!atticTrip) return;
-    const trip = atticTrip;
-    const step = trip.steps[trip.step];
-    if (!step) { atticTrip = null; return; }
-    trip.t = Math.min(1, trip.t + dt / step.seconds);
-    const t = trip.t * trip.t * (3 - 2 * trip.t);
-    const root = biggs.root;
-    if (step.ride) {
-      // Riding the flip couch: arc round its front-edge hinge
-      const flip = step.flip ? step.flip[0] + (step.flip[1] - step.flip[0]) * t : couchFlip01;
-      const hingeY = ROOF.y + 0.31;
-      const hingeZ = ATTIC.couch.z + 0.26;
-      const a = -flip * Math.PI;
-      const oy = -0.27;
-      const oz = -0.26;
-      root.position.set(ATTIC.couch.x, hingeY + oy * Math.cos(a) - oz * Math.sin(a), hingeZ + oy * Math.sin(a) + oz * Math.cos(a));
-      root.rotation.x = a * 0.82;
-      root.rotation.y = 0;
-    } else {
-      root.position.lerpVectors(trip.from, new THREE.Vector3(...step.to), step.clip === 'walk' || step.clip === 'climb' ? trip.t : t);
-      root.rotation.x = 0;
-      root.rotation.y += shortestAngleDelta(root.rotation.y, step.yaw) * Math.min(1, dt * 6);
-    }
-    arrivalFacingY = root.rotation.y;
-    if (step.flip) couchFlip01 = step.flip[0] + (step.flip[1] - step.flip[0]) * t;
-    if (step.panel) atticPanel01 = step.panel[0] + (step.panel[1] - step.panel[0]) * t;
-    if (step.door) atticDoor01 = step.door[0] + (step.door[1] - step.door[0]) * t;
-    villa.attic.setOpen(atticPanel01, atticDoor01);
-    villa.vipLounge.setFlip(couchFlip01);
-    biggs.playClip(step.clip, 0.22);
-    biggs.setMotionHints(step.clip === 'walk' || step.clip === 'climb' ? 0.8 : 0, 0);
-    if (trip.t < 1) return;
-    root.position.set(...step.to);
-    root.rotation.x = 0;
-    if (step.toast) options.onToast?.(step.toast);
-    if (step.preset && povMode === 'third-person') triggerCameraPreset(step.preset);
-    trip.step += 1;
-    trip.t = 0;
-    trip.from.copy(root.position);
-    trip.fromYaw = root.rotation.y;
-    const next = trip.steps[trip.step];
-    if (!next) {
-      const then = trip.then;
-      atticTrip = null;
-      currentFloor = 'upstairs';
-      arrivalClip = inAttic() ? 'window' : 'window';
-      biggs.playClip('window', 0.3);
-      emitStateSnapshot(true);
-      then?.();
-    }
   }
 
   const PATROL_STOPS: { floor: 'upstairs' | 'downstairs'; pos: THREE.Vector3; facingY: number; clip: BiggsClipName }[] = [
@@ -5800,11 +5619,11 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   ]);
   /** The billboard goes with the roof, and can't be tapped while that's hidden */
   const tappable = () =>
-    cutawayEnabled ? villa.interactables.filter((o) => o !== villa.adSpaces.billboard && o !== villa.vipLounge.flipCouch) : villa.interactables;
+    cutawayEnabled ? villa.interactables.filter((o) => o !== villa.adSpaces.billboard) : villa.interactables;
   /** Out back, the house's own things are behind a wall */
   const inReach = () =>
     onRoof() && act?.set === 'roof'
-      ? villa.interactables.filter((o) => o === villa.adSpaces.billboard || o.userData.villaLabel === 'Roof deck' || o.userData.villaLabel === 'Roof ledge' || o.userData.villaLabel === 'Trap door slide' || o.userData.villaAction === 'bar' || o.userData.villaAction === 'vip' || o.userData.villaAction === 'attic' || o.userData.villaAction === 'city') // the rooms are under his feet
+      ? villa.interactables.filter((o) => o === villa.adSpaces.billboard || o.userData.villaLabel === 'Roof deck' || o.userData.villaLabel === 'Roof ledge' || o.userData.villaLabel === 'Trap door slide' || o.userData.villaAction === 'bar' || o.userData.villaAction === 'vip' || o.userData.villaAction === 'city') // the rooms are under his feet
       : yardInView()
       ? tappable().filter((o) => OUT_BACK.includes(o.userData.villaAction as string))
       : tappable().filter((o) => o.userData.villaAction !== 'patio');
@@ -5851,10 +5670,6 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       ['star', 'Runway', 'Walk the runway', studioStand('stage'), [RUNWAY.x, 1.6, -10.2]],
       ['sofa', 'Fire pit lounge', 'Sit by the fire', studioStand('fire'), [4.2, 1.45, -9.35]],
       ['gamepad', IRON_MERIDIAN, 'Play Iron Meridian', new THREE.Vector3(-1.28, LOWER_Y, -0.37), [-0.98, 2.24, 0.49]],
-      ['star', 'Secret attic entrance', 'Secret attic · VIP code', new THREE.Vector3(ATTIC.entrance.standX, UPPER_Y, ATTIC.entrance.standZ), [3.55, 5.95, ATTIC.entrance.z]],
-      ['sofa', 'VIP flip couch', 'Flip couch to the attic · VIP code', new THREE.Vector3(ATTIC.couch.standX, ROOF.y, ATTIC.couch.standZ), [ATTIC.couch.x, ROOF.y + 1.35, ATTIC.couch.z]],
-      ['door', 'Attic secret passage', 'Passage to the VIP flip couch', new THREE.Vector3(ATTIC.passage.x, ATTIC.floor, 5.85), [ATTIC.passage.x, ATTIC.floor + 1.95, ATTIC.z0]],
-      ['star', 'Secret attic', 'Down to Biggs room', new THREE.Vector3(4.2, ATTIC.floor, ATTIC.entrance.z), [4.44, ATTIC.floor + 1.6, 6.5]],
       ['pc', 'Biggs Studio PC · WClubBiggs VIP', 'WClubBiggs VIP on PC', POSE_TARGETS.work.pos, [4.40, 5.18, 1.84]],
     ] as [PropIcon, string, string, THREE.Vector3, [number, number, number]][]
   ).flatMap(([icon, name, label, stand, at]) => {
@@ -6395,7 +6210,6 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       const rawAction = obj.userData.villaAction as
         | Exclude<BiggsResolvedPose, 'walk'>
         | 'vip'
-        | 'attic'
         | 'lookbook'
         | 'radio'
         | 'ipod'
@@ -6430,24 +6244,6 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       }
       if (rawAction === 'vip') {
         goToVipLounge();
-        return true;
-      }
-      if (rawAction === 'attic') {
-        const to = String(obj.userData.villaTo || '');
-        if (atticTrip) return true;
-        if (to === 'passage') {
-          if (inAttic()) atticTripToCouch();
-          else options.onOpenAtticCode?.('couch');
-        } else if (to === 'seat') {
-          if (inAttic()) atticTripToRoom();
-          else options.onOpenAtticCode?.('room');
-        } else if (to === 'couch') {
-          if (inAttic() || inPassage()) atticTripToCouch();
-          else options.onOpenAtticCode?.('couch');
-        } else {
-          if (inAttic()) atticTripToRoom();
-          else options.onOpenAtticCode?.('room');
-        }
         return true;
       }
       if (rawAction === 'lookbook') {
@@ -10358,7 +10154,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       } else {
         activityMode = targetPose = activePose = spot.floor === 'downstairs' ? 'showroom' : 'window';
         buildPathTo({
-          floor: spot.floor as 'upstairs' | 'downstairs',
+          floor: spot.floor,
           pos: new THREE.Vector3(spot.from.x, groundAt(spot.floor, spot.from.x, spot.from.z), spot.from.z),
           facingY: spot.yaw,
           clip: activityMode,
@@ -10465,8 +10261,6 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
 
   /** He stops what he's doing and the joystick has him. */
   function startSteering() {
-    if (atticTrip) return;
-    if (inAttic()) { takeTheStick(); return; } // joystick walks the attic floor (nav 'attic')
     const { position: at } = biggs.root;
     const inDiveBowl = act?.set === 'dive' && at.y < 1.85;
     const floor = (act ? STUDIO_SETS[act.set].fromLoft && !inDiveBowl : at.y > 1.85) ? 'upstairs' : 'downstairs';
@@ -10549,7 +10343,6 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
 
   /** Moves him for this frame. False when he should carry on by himself. */
   function updateSteering(dt: number): boolean {
-    if (atticTrip) return true;
     if (slideRide) return true; // the chute has him
     if (driving || elevator.phase !== 'idle') return false;
     // Walking to his chosen car (or standing by it ready to hop in): the
@@ -11239,8 +11032,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       updatePhone(dt);
       updatePc(dt);
       updateFolder(dt);
-      updateAtticTrip(dt);
-      if (!atticTrip) updateAct(dt, elapsed);
+      updateAct(dt, elapsed);
       if (squadBattleNext && Math.abs(diff) < 0.2) openSquadBattle();
       updateCardTrip(dt, diff);
       if (atSchedule && scheduleViewChanged && !fpPendingEnter) goToSchedule(schedulePart);
@@ -12378,7 +12170,6 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     },
     goToCloset: () => walkToMirror('closet'),
     goToVipLounge,
-    enterAttic,
     startDressing,
     turnBiggs: (dx) => {
       if (portrait) portrait.spin += dx * 0.012;
