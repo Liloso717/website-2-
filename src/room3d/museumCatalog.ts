@@ -36,7 +36,8 @@ import jewelCrownUrl from '../assets/images/art/jewel-crown.webp';
 import jewelPendantUrl from '../assets/images/art/jewel-pendant.webp';
 import jewelRingUrl from '../assets/images/art/jewel-ring.webp';
 import jewelWatchUrl from '../assets/images/art/jewel-watch.webp';
-import markUrl from '../assets/images/villa_photo_mark.webp';
+// Byte-identical duplicate removed for a lighter repo; public copy is canonical.
+const markUrl = '/assets/aistudio/HUyqsQnXwAEdS4F_a06d8460.webp';
 import monochromeUrl from '../assets/images/villa_photo_monochrome.webp';
 import onsetUrl from '../assets/images/villa_photo_onset.webp';
 import portraitUrl from '../assets/images/villa_photo_portrait.webp';

@@ -3079,11 +3079,11 @@ async function startServer() {
           if (encoding === 'br') {
             zlib.brotliCompress(
               raw,
-              { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 5 } },
+              { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 8 } },
               done
             );
           } else {
-            zlib.gzip(raw, { level: 6 }, done);
+            zlib.gzip(raw, { level: 9 }, done);
           }
         });
       });

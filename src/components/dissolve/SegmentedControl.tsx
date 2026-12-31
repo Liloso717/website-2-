@@ -4,7 +4,6 @@
  */
 
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { twMerge } from 'tailwind-merge';
 import { useDissolve } from './DissolveProvider';
 
 export interface SegmentedControlItem<T extends string = string> {
@@ -39,6 +38,12 @@ interface GrainDescriptor {
   normY: number; // 0..1 inside pill
   arcBias: number; // subtle per-grain vertical arc variation
   sizeBias: number;
+}
+
+// Plain class join (tailwind-merge removed to keep the bundle light; the only
+// call site passes no conflicting overrides, so merging was a no-op join).
+function joinClasses(...parts: Array<string | false | null | undefined>): string {
+  return parts.filter(Boolean).join(' ');
 }
 
 const GRAIN_COLS = 6;
@@ -395,7 +400,7 @@ export function SegmentedControl<T extends string = string>({
       onPointerUp={handlePointerEnd}
       onPointerCancel={handlePointerEnd}
       style={defaultTrackStyle}
-      className={twMerge(
+      className={joinClasses(
         'relative inline-grid select-none touch-none rounded-full border p-[3px] backdrop-blur-md',
         isSmall ? 'min-h-[34px]' : 'min-h-[40px]',
         trackClassName,
@@ -419,7 +424,7 @@ export function SegmentedControl<T extends string = string>({
               ? 'opacity 90ms ease-out'
               : 'opacity 140ms ease-out',
           }}
-          className={twMerge(
+          className={joinClasses(
             'pointer-events-none absolute top-[3px] left-0 rounded-full will-change-transform',
             pillClassName
           )}
@@ -490,7 +495,7 @@ export function SegmentedControl<T extends string = string>({
                   selectIndex((activeIndex - 1 + count) % count);
                 }
               }}
-              className={twMerge(
+              className={joinClasses(
                 'relative flex items-center justify-center gap-1.5 rounded-full font-semibold whitespace-nowrap cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#F7DF94]',
                 isSmall ? 'px-2.5 py-1 text-[13px] min-h-[28px]' : 'px-3.5 py-1.5 text-xs min-h-[34px]',
                 segmentClassName
@@ -505,7 +510,7 @@ export function SegmentedControl<T extends string = string>({
                   {item.icon({ color: iconColor, size: iconSize })}
                 </span>
               )}
-              <span className={twMerge('truncate leading-none', labelClassName)}>
+              <span className={joinClasses('truncate leading-none', labelClassName)}>
                 {item.label}
               </span>
             </button>
