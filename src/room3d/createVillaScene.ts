@@ -5064,8 +5064,8 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       readingWall: readingWall(),
       studioSet: act && !roofWalk && !STUDIO_SETS[act.set].moves[act.step] ? act.set : null,
       roamingRoof: roofWalk !== null,
-      canSit: canSitHere() && !promptedSeat(),
-      sitLabel: seatNear()?.label ?? 'Sit here',
+      canSit: canSitHere() && seatNear() !== null && !promptedSeat(),
+      sitLabel: seatNear()?.label,
       sittingDown: (satDown && seat?.part !== 'off') || lyingBack(),
       inYard: inYard(),
       place: inVipLounge() ? 'vip' : act?.set === 'roof' ? 'roof' : outFront() || inHall() ? 'front' : inYard() ? 'yard' : inMuseum() ? 'museum' : inCloset() ? 'closet' : inGarage() ? 'garage' : inStudio() ? 'studio' : currentFloor === 'upstairs' ? 'loft' : 'shop',
@@ -5668,7 +5668,6 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       ['book', 'Booking folder', 'Book Me', new THREE.Vector3(5.12, UPPER_Y, 0.98), [5.01, 4.99, 1.50]],
       ['sofa', 'Steps to the roof deck', 'Up to the roof deck', studioStand('roof'), [ROOF.steps.x + 0.1, 5.55, ROOF.steps.foot - 0.3]],
       ['sofa', 'Roof deck', 'Sit down', new THREE.Vector3(ROOF_SEAT_SIDE.x, ROOF.y, ROOF_SEAT_SIDE.z), [ROOF.seat.x - 0.25, ROOF.y + 1.05, ROOF.seat.z + 0.2]],
-      ['sofa', 'Roof ledge', 'Sit on the ledge', new THREE.Vector3(LEDGE_SIDE.x, ROOF.y, LEDGE_SIDE.z), [LEDGE.x, ROOF.y + 0.55, LEDGE.z - 0.16]],
       ['telescope', 'Telescope', 'See the city', new THREE.Vector3(SCOPE_SIDE.x, ROOF.y, SCOPE_SIDE.z), [SCOPE.x, SCOPE.y + 1.78, SCOPE.z]],
       ['waves', 'Museum fish tank', 'Feed the fish', new THREE.Vector3(-1.45, UPPER_Y, 1.55), [-0.84, 5.2, 1.55]],
       ['waves', 'Biggs fish tank', 'Feed Biggs fish', new THREE.Vector3(1.45, UPPER_Y, -1.2), [-0.5, 5.2, -1.2]],
@@ -6386,7 +6385,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       }
       if (rawAction === 'roof') {
         // The steps take him up, the sofa sits him down
-        goToRoof(obj.userData.villaLabel === 'Roof deck' ? 'sit' : obj.userData.villaLabel === 'Roof ledge' ? 'ledge' : 'stand');
+        goToRoof(obj.userData.villaLabel === 'Roof deck' ? 'sit' : 'stand');
         return true;
       }
       if (rawAction === 'slide') {
@@ -10323,7 +10322,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     const act = seatNear()?.act;
     const to = promptMarker?.target.userData;
     if (!act || !to) return false;
-    return act === 'ledge' ? to.villaLabel === 'Roof ledge' : act === 'roofSofa' ? to.villaLabel === 'Roof deck' : to.villaTo === act;
+    return act === 'roofSofa' ? to.villaLabel === 'Roof deck' : to.villaTo === act;
   };
 
   /** Over to a seat and onto it, from wherever he is */
@@ -10331,8 +10330,8 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     if (spot.act === 'photos' || spot.act === 'videos') {
       const bench = prop(spot.act === 'photos' ? 'Photo gallery bench' : 'Video gallery bench');
       if (bench) interactWith(bench);
-    } else if (spot.act === 'roofSofa' || spot.act === 'ledge') {
-      goToRoof(spot.act === 'ledge' ? 'ledge' : 'sit');
+    } else if (spot.act === 'roofSofa') {
+      goToRoof('sit');
     } else if (spot.act) {
       goToStudio(spot.act);
     } else {
@@ -10362,19 +10361,11 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   }
 
   function sitHere() {
+    // Real seats only (sofa/chairs/benches/stools) — no sit-anywhere
+    // floor/stairs/ledge option (Mike 2026-12-31).
     if (satDown || !canSitHere()) return;
     const spot = seatNear();
-    if (spot) {
-      goToSeat(spot);
-      return;
-    }
-    satDown = true;
-    activityMode = currentFloor === 'downstairs' ? 'showroom' : 'window';
-    targetPose = activePose = activityMode;
-    arrivalFacingY = biggs.root.rotation.y;
-    arrivalClip = 'sitFloor';
-    biggs.playClip('sitFloor', 0.6);
-    emitStateSnapshot(true);
+    if (spot) goToSeat(spot);
   }
   /** On a museum bench, in his bed, or still at the desk */
   const lyingBack = () =>

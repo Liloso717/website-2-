@@ -247,6 +247,17 @@ present('src/components/LiveCalendarModal.tsx', /WorldBookingMap/, 'Tour map sta
   present('src/room3d/mirrors.ts', /age: -1\.5/, 'First mirror pass stays deferred past boot');
 }
 
+// Sit anywhere removed (Mike 2026-12-31): no floor/stairs/ledge sit
+// prompt or action — real seats (sofa/chairs/benches/stools) only.
+{
+  absent(/Sit here|Sit on the ledge|Sit over the city/, 'Sit-anywhere/ledge prompts stay removed');
+  absent(/goToRoof\('ledge'\)/, 'Ledge sit action stays removed');
+  present('src/room3d/createVillaScene.ts', /canSit: canSitHere\(\) && seatNear\(\) !== null/, 'Sit prompt only near a real seat');
+  present('src/room3d/createVillaScene.ts', /currentFloor !== 'stairs'/, 'No sitting on the stairs');
+  present('src/room3d/seats.ts', /Sit on the sofa/, 'Normal sofa seats stay');
+  present('src/room3d/seats.ts', /Sit in the armchair/, 'Normal chair seats stay');
+}
+
 // VIP rename stays
 present('src/App.tsx', /WClub VIP/, 'WClub VIP rename stays');
 
