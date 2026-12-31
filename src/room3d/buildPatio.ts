@@ -59,8 +59,8 @@ export const PATIO_SOLID: [number, number, number, number][] = [
   [DAYBED.x - 1.05, DAYBED.x + 1.05, DAYBED.z - 0.6, DAYBED.z + 0.55],
   [-7.1, -6.05, -6.45, -4.9], // loungers either side of it
   [-2.7, -1.85, -6.45, -4.9],
-  [2.6, 6.7, -6.0, -4.75], // bar and kitchen
-  [2.95, 5.35, -6.75, -6.3], // stools
+  [2.6, 6.7, -7.95, -6.7], // bar and kitchen (shifted south for logistics annex)
+  [2.95, 5.35, -8.55, -8.1], // stools
   [FIRE.x - 0.62, FIRE.x + 0.62, FIRE.z - 0.62, FIRE.z + 0.62],
   [2.2, 6.6, -11.75, -10.75], // sofa, back and side
   [5.55, 6.6, -10.75, -8.1],
@@ -393,47 +393,48 @@ export function buildPatio(): PatioHandle {
     solid.add(place(new THREE.SphereGeometry(0.04, 10, 8), x + (k ? -0.3 : 0.3), 2.52, z - 0.35), gold);
   });
 
-  // ---------- bar and grill, along the house ----------
+  // ---------- bar and grill, south of the logistics annex ----------
+  // (shifted south 2026-12-31: logistics took the back-of-showroom strip)
   const barX = 4.15;
-  box(3.1, 0.92, 0.5, barX, 0.52, -5.8, stone, 0.02);
-  for (let i = 0; i < 21; i++) box(0.09, 0.84, 0.03, barX - 1.45 + i * 0.145, 0.5, -6.06, teak, 0.01);
-  box(3.3, 0.06, 0.74, barX, 1.02, -5.86, tint(0x24282f), 0.015, shiny);
-  box(3.0, 0.02, 0.02, barX, 0.955, -6.1, tint(0xffb066, 1.6), 0, glow);
+  box(3.1, 0.92, 0.5, barX, 0.52, -7.75, stone, 0.02);
+  for (let i = 0; i < 21; i++) box(0.09, 0.84, 0.03, barX - 1.45 + i * 0.145, 0.5, -8.01, teak, 0.01);
+  box(3.3, 0.06, 0.74, barX, 1.02, -7.81, tint(0x24282f), 0.015, shiny);
+  box(3.0, 0.02, 0.02, barX, 0.955, -8.05, tint(0xffb066, 1.6), 0, glow);
   // Grill, fridge and sink behind, against the house
-  box(4.0, 0.9, 0.56, 4.6, 0.51, -5.02, tint(0x3a3f47), 0.02);
-  box(4.05, 0.05, 0.6, 4.6, 0.985, -5.02, stone, 0.012);
-  box(0.95, 0.3, 0.46, 5.75, 1.16, -5.02, steel, 0.05, shiny);
-  box(0.75, 0.025, 0.03, 5.75, 1.2, -5.28, black, 0.01, shiny);
-  [0, 1, 2, 3].forEach((i) => shiny.add(place(new THREE.CylinderGeometry(0.028, 0.028, 0.03, 12).rotateX(Math.PI / 2), 5.42 + i * 0.22, 1.06, -5.26), black));
-  box(0.62, 0.78, 0.02, 3.3, 0.5, -5.31, steel, 0.02, shiny);
-  box(0.02, 0.5, 0.03, 3.54, 0.55, -5.335, black, 0.005, shiny);
+  box(4.0, 0.9, 0.56, 4.6, 0.51, -6.97, tint(0x3a3f47), 0.02);
+  box(4.05, 0.05, 0.6, 4.6, 0.985, -6.97, stone, 0.012);
+  box(0.95, 0.3, 0.46, 5.75, 1.16, -6.97, steel, 0.05, shiny);
+  box(0.75, 0.025, 0.03, 5.75, 1.2, -7.23, black, 0.01, shiny);
+  [0, 1, 2, 3].forEach((i) => shiny.add(place(new THREE.CylinderGeometry(0.028, 0.028, 0.03, 12).rotateX(Math.PI / 2), 5.42 + i * 0.22, 1.06, -7.21), black));
+  box(0.62, 0.78, 0.02, 3.3, 0.5, -7.26, steel, 0.02, shiny);
+  box(0.02, 0.5, 0.03, 3.54, 0.55, -7.29, black, 0.005, shiny);
   // Some Smooth on the bar and in the ice, and glasses
   const bottles = new THREE.Group();
-  [[3.0, 1.05, -5.72, 0.1], [3.16, 1.05, -5.74, -0.2], [3.08, 1.05, -5.6, 0.3], [4.62, 1.05, -5.78, -0.1], [4.45, 0.49, -9.0, -0.6], [-2.62, 0.09, -6.3, 0.4]].forEach(([x, y, z, turn]) => {
+  [[3.0, 1.05, -7.67, 0.1], [3.16, 1.05, -7.69, -0.2], [3.08, 1.05, -7.55, 0.3], [4.62, 1.05, -7.73, -0.1], [4.45, 0.49, -9.0, -0.6], [-2.62, 0.09, -6.3, 0.4]].forEach(([x, y, z, turn]) => {
     const bottle = buildSmoothBottle();
     bottle.position.set(x, y, z);
-    bottle.rotation.y = turn + (z > -6 ? Math.PI : 0);
+    bottle.rotation.y = turn + (z > -8 && x > 0 ? Math.PI : 0);
     bottles.add(bottle);
   });
   group.add(bottles);
   [[3.4, 0xe2703a], [4.2, 0x17938e], [5, 0xe2703a]].forEach(([x, hex]) => {
-    shiny.add(place(new THREE.CylinderGeometry(0.04, 0.03, 0.13, 14), x, 1.115, -5.95), tint(hex));
-    solid.add(place(new THREE.TorusGeometry(0.03, 0.01, 6, 14), x + 0.045, 1.185, -5.95), tint(0xf4d482));
+    shiny.add(place(new THREE.CylinderGeometry(0.04, 0.03, 0.13, 14), x, 1.115, -7.9), tint(hex));
+    solid.add(place(new THREE.TorusGeometry(0.03, 0.01, 6, 14), x + 0.045, 1.185, -7.9), tint(0xf4d482));
   });
   [3.25, 4.15, 5.05].forEach((x) => {
-    post(0.025, 0.62, x, -6.52, steel, 0.36, shiny);
-    post(0.18, 0.03, x, -6.52, steel, 0.075, shiny);
-    shiny.add(place(new THREE.TorusGeometry(0.15, 0.012, 6, 28).rotateX(Math.PI / 2), x, 0.28, -6.52), steel);
-    solid.add(place(new THREE.CylinderGeometry(0.2, 0.18, 0.09, 20), x, 0.71, -6.52), deepTeal);
+    post(0.025, 0.62, x, -8.32, steel, 0.36, shiny);
+    post(0.18, 0.03, x, -8.32, steel, 0.075, shiny);
+    shiny.add(place(new THREE.TorusGeometry(0.15, 0.012, 6, 28).rotateX(Math.PI / 2), x, 0.28, -8.32), steel);
+    solid.add(place(new THREE.CylinderGeometry(0.2, 0.18, 0.09, 20), x, 0.71, -8.32), deepTeal);
   });
   // Roof over the bar, with lamps
-  [[2.7, -6.2], [6.6, -6.2]].forEach(([x, z]) => box(0.09, 2.5, 0.09, x, 1.28, z, black, 0.01));
-  box(4.2, 0.09, 1.55, 4.65, 2.55, -5.5, black, 0.01);
-  for (let i = 0; i < 24; i++) box(0.11, 0.05, 1.7, 2.65 + i * 0.174, 2.62, -5.5, tint(0xa87348, 0.86 + rand() * 0.26), 0.01);
+  [[2.7, -8.15], [6.6, -8.15]].forEach(([x, z]) => box(0.09, 2.5, 0.09, x, 1.28, z, black, 0.01));
+  box(4.2, 0.09, 1.55, 4.65, 2.55, -7.45, black, 0.01);
+  for (let i = 0; i < 24; i++) box(0.11, 0.05, 1.7, 2.65 + i * 0.174, 2.62, -7.45, tint(0xa87348, 0.86 + rand() * 0.26), 0.01);
   [3.3, 4.15, 5].forEach((x) => {
-    post(0.008, 0.36, x, -5.95, black, 2.33);
-    glow.add(place(new THREE.SphereGeometry(0.075, 14, 10), x, 2.12, -5.95), tint(0xffc98a, 1.6));
-    solid.add(place(new THREE.ConeGeometry(0.13, 0.12, 16, 1, true), x, 2.21, -5.95), gold);
+    post(0.008, 0.36, x, -7.9, black, 2.33);
+    glow.add(place(new THREE.SphereGeometry(0.075, 14, 10), x, 2.12, -7.9), tint(0xffc98a, 1.6));
+    solid.add(place(new THREE.ConeGeometry(0.13, 0.12, 16, 1, true), x, 2.21, -7.9), gold);
   });
 
   // ---------- fire table and the sofa round it, under a pergola ----------
@@ -475,7 +476,7 @@ export function buildPatio(): PatioHandle {
   string(v(2.25, 2.68, -7.95), v(6.7, 2.68, -11.75), 12, 0.3);
   string(v(6.7, 2.68, -7.95), v(2.25, 2.68, -11.75), 12, 0.3);
   string(v(-1.55, 4.7, -11.3), v(2.2, 2.72, -7.95), 11, 0.4);
-  string(v(-1.72, 2.4, -5.05), v(2.7, 2.6, -6.2), 11, 0.35);
+  string(v(-1.72, 2.4, -5.05), v(2.7, 2.6, -8.15), 11, 0.35);
 
   // ---------- planting, lamps along the path, and a towel stand ----------
   palm(rand, solid, green, 1.75, -11.9, 3.7, 0.48);

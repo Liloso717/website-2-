@@ -79,7 +79,7 @@ export interface Opening {
 /** Windows in the back wall, looking out at the pool, the stage and the field */
 export const BACK_WINDOWS: Record<'shop' | 'studio' | 'landing', Opening> = {
   /** Up over the lockers */
-  shop: { x0: 0.95, x1: 5.45, y0: 2.3, y1: 3.04 },
+  shop: { x0: 0.95, x1: 5.45, y0: 2.45, y1: 3.04 }, // sill clears the logistics doorway head (2.35)
   /** Over the indoor pool, onto the outdoor one */
   studio: { x0: -6.35, x1: -4.42, y0: 0.95, y1: 2.12 },
   /** At the top of the stairs */

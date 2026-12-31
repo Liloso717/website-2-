@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { Joiner, leaves, paintGameSign, palm, place, seeded, TEAM_HEX, tint, type Tint } from '../squads/shapes';
 import { BACK_WINDOWS, wallPieces } from './houseSize';
+import { LOGISTICS_DOOR } from './buildLogistics';
 import { buildPatio, PATIO, PATIO_SOLID, PATIO_Z, type PatioHandle } from './buildPatio';
 import { groundShapes, RIVER } from './buildRiver';
 import { buildCoatedLogo } from './buildStorefrontSign';
@@ -42,7 +43,10 @@ export const OUTSIDE_Z = -3.8;
 /** The house's back wall either side of the door, and the cover out in the yard: x0, x1, z0, z1 */
 export const YARD_SOLID: [number, number, number, number][] = [
   [-7.9, DOOR.x0, -4.05, -3.52],
-  [DOOR.x1, 7.3, -4.05, -3.52],
+  // Back wall either side of the logistics doorway (where the showroom
+  // mirror was): the doorway itself stays open into logistics
+  [DOOR.x1, LOGISTICS_DOOR.x0, -4.05, -3.52],
+  [LOGISTICS_DOOR.x1, 7.3, -4.05, -3.52],
 ];
 
 interface Cover {
@@ -90,7 +94,7 @@ export function wallWithDoorway(mat: THREE.Material, x: number, y: number, z: nu
   const right = x + w / 2;
   const bottom = y - h / 2;
   const top = y + h / 2;
-  const openings = [{ x0: DOOR.x0, x1: DOOR.x1, y0: bottom, y1: DOOR.top }, BACK_WINDOWS.shop];
+  const openings = [{ x0: DOOR.x0, x1: DOOR.x1, y0: bottom, y1: DOOR.top }, { x0: LOGISTICS_DOOR.x0, x1: LOGISTICS_DOOR.x1, y0: bottom, y1: LOGISTICS_DOOR.top }, BACK_WINDOWS.shop];
   return wallPieces({ x0: left, x1: right, y0: bottom, y1: top }, openings).map(({ x0, x1, y0, y1 }) => {
     const geo = new THREE.BoxGeometry(x1 - x0, y1 - y0, d);
     const uv = geo.getAttribute('uv');
@@ -420,7 +424,7 @@ export function buildBackyard(): BackyardHandle {
   const WALL_Z = -3.95;
   const windowGlass = new THREE.MeshStandardMaterial({ color: 0xdff1f6, transparent: true, opacity: 0.1, roughness: 0.05, metalness: 0.1, depthWrite: false, side: THREE.DoubleSide });
   const skin = (x0: number, x1: number, y0: number, y1: number, color: Tint) =>
-    wallPieces({ x0, x1, y0, y1 }, [{ x0: DOOR.x0, x1: DOOR.x1, y0: 0, y1: DOOR.top }, ...Object.values(BACK_WINDOWS)]).forEach((p) =>
+    wallPieces({ x0, x1, y0, y1 }, [{ x0: DOOR.x0, x1: DOOR.x1, y0: 0, y1: DOOR.top }, { x0: LOGISTICS_DOOR.x0, x1: LOGISTICS_DOOR.x1, y0: 0, y1: LOGISTICS_DOOR.top }, ...Object.values(BACK_WINDOWS)]).forEach((p) =>
       box(back, p.x1 - p.x0, p.y1 - p.y0, 0.06, (p.x0 + p.x1) / 2, (p.y0 + p.y1) / 2, WALL_Z, color, 0)
     );
   const stucco = tint(0xcfc8bb);

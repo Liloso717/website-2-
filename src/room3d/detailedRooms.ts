@@ -282,6 +282,34 @@ export function detailedRooms({ parent, standIns, shared, onReady, driveCars }: 
         if (entry.area === 'outside') gltf.scene.position.z = DEEPER;
         parent.add(gltf.scene);
         gltf.scene.updateMatrixWorld(true);
+        if (entry.area === 'showroom') {
+          // The showroom mirror is the logistics doorway now: drop the detailed
+          // file's old mirror frame triangles out of the opening (text-only fix,
+          // the GLB itself is unchanged).
+          const v = new THREE.Vector3();
+          gltf.scene.traverse((o) => {
+            const mesh = o as THREE.Mesh;
+            if (!mesh.isMesh) return;
+            const geo = mesh.geometry as THREE.BufferGeometry;
+            const pos = geo.getAttribute('position');
+            if (!pos) return;
+            const index = geo.getIndex();
+            const triCount = Math.floor((index ? index.count : pos.count) / 3);
+            const keep: number[] = [];
+            let dropped = 0;
+            for (let tri = 0; tri < triCount; tri++) {
+              let cx = 0, cy = 0, cz = 0;
+              for (let k = 0; k < 3; k++) {
+                const vi = index ? index.getX(tri * 3 + k) : tri * 3 + k;
+                v.fromBufferAttribute(pos, vi).applyMatrix4(mesh.matrixWorld);
+                cx += v.x / 3; cy += v.y / 3; cz += v.z / 3;
+              }
+              if (cx > 2.0 && cx < 3.1 && cy > 0.15 && cy < 2.4 && cz > -3.7 && cz < -3.4) dropped++;
+              else for (let k = 0; k < 3; k++) keep.push(index ? index.getX(tri * 3 + k) : tri * 3 + k);
+            }
+            if (dropped) geo.setIndex(keep);
+          });
+        }
         gltf.scene.traverse((o) => {
           o.matrixAutoUpdate = false;
         });

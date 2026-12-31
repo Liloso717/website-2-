@@ -61,6 +61,7 @@ import type { ShopTvVisualState } from '../services/cable99';
 import type { WallVideo } from '../services/villaMedia';
 import type { ShopCourse } from '../services/shopifyShop';
 import { BACK_DOOR, FIELD_EDGE_Z, OUTSIDE_Z, PATIO_SPOT, SQUAD_BATTLE, YARD_SPOT } from './buildBackyard';
+import { LOGISTICS } from './buildLogistics';
 import { DAYBED, PATIO, PATIO_TV, RIVER_STEPS, RUNWAY, STAGE, patioHeight } from './buildPatio';
 import { driftSpot, RIVER } from './buildRiver';
 import type { HandItem } from './buildHandProps';
@@ -281,6 +282,8 @@ export interface VillaSceneController {
   leaveLibrary: () => void;
   /** Over to the shop's clock, with the live visits under it */
   goToClock: () => void;
+  /** Through the old mirror doorway into logistics, racks and packing */
+  goToLogistics: () => void;
   /** Over to the tour globe, to turn it to a place */
   goToGlobe: (placeId?: string | null) => void;
   /** Turns the globe round to that place */
@@ -465,7 +468,7 @@ const SHOWROOM_SHOP_STOPS: PoseTarget[] = [
     pos: new THREE.Vector3(2.55, LOWER_Y, -2.18),
     facingY: 0.2,
     clip: 'showroom',
-    label: 'Backlit Showroom Mirror',
+    label: 'Logistics doorway',
   },
   {
     floor: 'downstairs',
@@ -479,17 +482,10 @@ const SHOWROOM_SHOP_STOPS: PoseTarget[] = [
 /** The jewelry case, in the list above */
 const JEWELRY_STOP = SHOWROOM_SHOP_STOPS.findIndex((stop) => stop.label === 'Jewelry Display Case');
 
-// Standing in front of the dress-up mirrors, facing the glass (showroom + closet;
-// the bed ceiling mirror isn't a dress-up stop)
-const MIRROR_STOPS: Record<'main' | 'closet', PoseTarget> = {
-  main: {
-    floor: 'downstairs',
-    pos: new THREE.Vector3(2.55, LOWER_Y, -2.45),
-    facingY: Math.PI,
-    clip: 'showroom',
-    label: 'Backlit Showroom Mirror',
-  },
-  // Upstairs, at the end of his walk-in closet
+// Standing in front of the dress-up mirror in his walk-in closet (the
+// showroom mirror became the logistics doorway, 2026-12-31; the bed
+// ceiling mirror isn't a dress-up stop)
+const MIRROR_STOPS: Record<'closet', PoseTarget> = {
   closet: {
     floor: 'upstairs',
     pos: new THREE.Vector3(CLOSET.x0 + 1.2, UPPER_Y, CLOSET.mirrorZ),
@@ -499,8 +495,16 @@ const MIRROR_STOPS: Record<'main' | 'closet', PoseTarget> = {
   },
 };
 
+// Inside logistics, in the aisle facing the packing table and racks
+const LOGISTICS_STOP: PoseTarget = {
+  floor: 'downstairs',
+  pos: new THREE.Vector3(2.55, LOWER_Y, -5.05),
+  facingY: -0.9,
+  clip: 'showroom',
+  label: 'In logistics',
+};
 
-// Right in front of the open east loft wall, within direct arm's reach of the calendar and tour map
+
 const scheduleStop = (z: number, lookZ: number, label: string): PoseTarget => ({
   floor: 'upstairs',
   pos: new THREE.Vector3(SCHEDULE_WALL.x - 0.62, UPPER_Y, z),
@@ -1003,6 +1007,12 @@ const CAMERA_PRESETS: Record<CameraPreset, CameraView> = {
     fit: [4.4, 3.2],
     inside: true,
   },
+  logistics: {
+    pos: new THREE.Vector3(1.35, 2.35, -4.15),
+    target: new THREE.Vector3(4.1, 1.05, -5.6),
+    fit: [4.6, 3.0],
+    inside: true,
+  },
   'loft-corner': {
     pos: new THREE.Vector3(5.32, 6.06, 1.44),
     target: new THREE.Vector3(1.55, 4.65, -2.05),
@@ -1321,7 +1331,7 @@ const CAMERA_PRESETS: Record<CameraPreset, CameraView> = {
 };
 
 /** What can be tapped from the backyard */
-const OUT_BACK = ['yard', 'patio', 'bird'];
+const OUT_BACK = ['yard', 'patio', 'bird', 'logistics'];
 /** Spots with nowhere for Biggs to stand */
 const AWAY_FROM_HIM: CameraPreset[] = ['billboard', 'street-sign', 'studio-banner', 'shop-tv', 'mailbox', 'bitcoin', 'hero'];
 
@@ -1840,6 +1850,7 @@ export async function createVillaScene(options: VillaSceneOptions): Promise<Vill
     if (y > 7.05) return 'rooftop';
     if (x >= 3.3 && x <= 5.7 && z >= 5.3 && z <= 7.7 && y > 3.4) return 'closet';
     if (x >= -6.6 && x <= -4.2 && z >= -3.7 && z <= -1.8) return 'poolPatio';
+    if (x >= 0.95 && x <= 5.85 && z >= -6.55 && z < -3.76 && y < 3.4) return 'logistics';
     if (z < -3.8) return 'poolPatio';
     if (x < -6.7) return 'garage';
     if (z > 7.75) return 'outside';
@@ -1888,6 +1899,7 @@ export async function createVillaScene(options: VillaSceneOptions): Promise<Vill
       museum: [[-2.15, 6.52, 1.5, 0]],
       mancave: [[-2.1, 3.18, 0.6, 0]],
       showroom: [[2.8, 3.22, 2.0, 0], [2.8, 3.22, -1.8, 0]],
+      logistics: [[3.4, 3.02, -5.2, 0]],
       garage: [[-9.15, 6.28, 3.2, 0]],
       rooftop: [[3.7, 7.32, 5.55, 0], [5.78, 7.32, 0.6, Math.PI / 2]],
       poolPatio: [[-5.4, 1.05, -2.75, 0], [0.4, 2.65, -5.6, 0]],
@@ -2422,20 +2434,30 @@ export async function createVillaScene(options: VillaSceneOptions): Promise<Vill
 
   const { xCenter: sx, bottomZ: sbz, topZ: stz, bottomY: sby, topY: sty } = villa.stairwayConfig;
 
-  function walkToMirror(which: 'main' | 'closet', item: string | null = null) {
+  function walkToMirror(item: string | null = null) {
     if (activeAudioInteraction) applyAudioInteraction(null);
-    const mode = which === 'closet' ? 'window' : 'showroom';
-    activityMode = mode;
-    targetPose = mode;
-    activePose = mode;
+    activityMode = 'window';
+    targetPose = 'window';
+    activePose = 'window';
     showroomWanderTimer = 0;
     showroomFocusHoldTimer = 14;
-    buildPathTo(MIRROR_STOPS[which]);
+    buildPathTo(MIRROR_STOPS.closet);
     mirrorWait = 0;
     mirrorItem = item;
     mirrorArmed = false;
-    if (povMode === 'third-person') triggerCameraPreset(which === 'closet' ? 'closet' : 'showroom');
-    options.onToast?.(which === 'closet' ? 'Heading to his closet' : 'Heading to the mirror');
+    if (povMode === 'third-person') triggerCameraPreset('closet');
+    options.onToast?.('Heading to his closet');
+  }
+
+  function goToLogistics() {
+    activityMode = 'showroom';
+    targetPose = 'showroom';
+    activePose = 'showroom';
+    showroomFocusHoldTimer = 14;
+    buildPathTo(LOGISTICS_STOP);
+    if (povMode === 'third-person') triggerCameraPreset('logistics');
+    options.onToast?.('Heading to logistics');
+    emitStateSnapshot(true);
   }
 
   /** Close third-person view of Biggs: `width` metres across, his chest at `height` of the screen from the top, and `aside` metres left of centre. */
@@ -3026,7 +3048,7 @@ export async function createVillaScene(options: VillaSceneOptions): Promise<Vill
   let showFrom: { stop: PoseTarget; yaw: number; back: ShowroomPovMode } | null = null;
 
   /** On the way he's going when he's on the stairs */
-  const mirrorAhead = () => ((waypoints.length > 0 ? arrivalFloor === 'upstairs' : biggs.root.position.y > 1.85) ? 'closet' : 'main');
+  const mirrorAhead = () => 'closet' as const;
   const mirrorHere = () =>
     Object.values(MIRROR_STOPS).find((stop) => stop.floor === currentFloor && Math.hypot(biggs.root.position.x - stop.pos.x, biggs.root.position.z - stop.pos.z) < 0.6);
 
@@ -3400,8 +3422,13 @@ export async function createVillaScene(options: VillaSceneOptions): Promise<Vill
   const inMuseum = () => currentFloor === 'upstairs' && !onRoof() && biggs.root.position.x < MUSEUM_EDGE_X;
   /** The studio is left of this, through the doorway behind the stairs */
   const STUDIO_EDGE_X = -0.55;
+  /** In logistics, behind the showroom (not the yard, though it's past the back wall) */
+  const inLogistics = () => {
+    const { x, y, z } = biggs.root.position;
+    return y < 1.85 && x >= LOGISTICS.x0 && x <= LOGISTICS.x1 && z >= LOGISTICS.z0 && z <= LOGISTICS.z1;
+  };
   /** Out the back door */
-  const inYard = () => biggs.root.position.y < 1.85 && biggs.root.position.z < OUTSIDE_Z;
+  const inYard = () => biggs.root.position.y < 1.85 && biggs.root.position.z < OUTSIDE_Z && !inLogistics();
   const inCloset = () => currentFloor === 'upstairs' && act?.set !== 'roof' && !onRoof() && biggs.root.position.x > CLOSET.x0 - 0.1 && biggs.root.position.z > CLOSET.z0;
   const inVipLounge = () => {
     const { x, z } = biggs.root.position;
@@ -3435,7 +3462,7 @@ export async function createVillaScene(options: VillaSceneOptions): Promise<Vill
       ? x >= VIP_LOUNGE.x0 && x <= VIP_LOUNGE.x1 && z >= VIP_LOUNGE.z0 && z <= VIP_LOUNGE.z1
         ? ROOF.y + VIP_LOUNGE.daisHeight
         : roofHeight(x, z)
-      : z < OUTSIDE_Z
+      : z < OUTSIDE_Z && !(x >= LOGISTICS.x0 && x <= LOGISTICS.x1 && z >= LOGISTICS.z0 && z <= LOGISTICS.z1)
       ? patioHeight(x, z)
       : LOWER_Y;
   /** The deck and the path to it stand a little proud of the gravel */
@@ -5012,6 +5039,7 @@ export async function createVillaScene(options: VillaSceneOptions): Promise<Vill
     if (currentFloor === 'stairs') {
       return arrivalFloor === 'downstairs' ? 'Heading downstairs to 1F Glass Lockers' : 'Heading upstairs to Studio';
     }
+    if (waypoints.length === 0 && inLogistics()) return LOGISTICS_STOP.label;
     if (waypoints.length === 0 && inMuseum()) return MUSEUM_STOP.label;
     if (atSchedule === 'there') return 'Checking the live calendar';
     if (roofWalk && !seat) return 'Out on the roof';
@@ -5096,7 +5124,7 @@ export async function createVillaScene(options: VillaSceneOptions): Promise<Vill
       sitLabel: seatNear()?.label,
       sittingDown: (satDown && seat?.part !== 'off') || lyingBack(),
       inYard: inYard(),
-      place: inVipLounge() ? 'vip' : act?.set === 'roof' ? 'roof' : outFront() || inHall() ? 'front' : inYard() ? 'yard' : inMuseum() ? 'museum' : inCloset() ? 'closet' : inGarage() ? 'garage' : inStudio() ? 'studio' : currentFloor === 'upstairs' ? 'loft' : 'shop',
+      place: inLogistics() ? 'logistics' : inVipLounge() ? 'vip' : act?.set === 'roof' ? 'roof' : outFront() || inHall() ? 'front' : inYard() ? 'yard' : inMuseum() ? 'museum' : inCloset() ? 'closet' : inGarage() ? 'garage' : inStudio() ? 'studio' : currentFloor === 'upstairs' ? 'loft' : 'shop',
       usingPhone,
       writingBooking: writing,
       tryingOnItemId,
@@ -5312,6 +5340,7 @@ export async function createVillaScene(options: VillaSceneOptions): Promise<Vill
   /** Where the close camera may go in the room he's in: x from and to, z from and to */
   function closeWalls(): [number, number, number, number] | null {
     const { x, z } = biggs.root.position;
+    if (inLogistics()) return [LOGISTICS.x0 + 0.1, LOGISTICS.x1 - 0.1, LOGISTICS.z0 + 0.1, x > 1.9 && x < 3.2 ? -2.9 : LOGISTICS.z1 - 0.07];
     if (inYard()) return [-9.3, 9, act?.set === 'stage' ? STAGE.z0 + 0.6 : -30.7, -4.25];
     // Nothing in the way up on the roof, and it can hang out over the edge
     if (onRoof()) {
@@ -5427,6 +5456,8 @@ export async function createVillaScene(options: VillaSceneOptions): Promise<Vill
   const houseView = (): CameraPreset =>
     act
       ? roofWalk ? (inVipLounge() ? 'vip-lounge' : atBar() ? 'bar' : 'roof-walk') : act.set === 'roof' && onLedge ? 'ledge' : inBowl() ? 'in-bowl' : STUDIO_SETS[act.set].preset
+      : inLogistics()
+      ? 'logistics'
       : inYard()
       ? onField()
         ? 'backyard'
@@ -5684,7 +5715,8 @@ export async function createVillaScene(options: VillaSceneOptions): Promise<Vill
   const studioStand = (set: StudioSet) => new THREE.Vector3(STUDIO_SETS[set].stand[0], groundAt(STUDIO_SETS[set].fromLoft ? 'upstairs' : 'downstairs', ...STUDIO_SETS[set].stand), STUDIO_SETS[set].stand[1]);
   const markers = (
     [
-      ['shirt', 'Backlit Showroom Mirror', 'Dress up', MIRROR_STOPS.main.pos, [2.45, 1.9, -3.4]],
+      ['tag', 'Logistics doorway', 'Racks, packing & delivery', LOGISTICS_STOP.pos, [2.55, 2.55, -3.6]],
+      ['tag', 'Biggs Cheese Crackers', 'Cheese crackers', new THREE.Vector3(4.65, LOWER_Y, -1.7), [5.25, 2.15, -0.9]],
       ['shirt', 'Closet mirror', 'Dress up in his closet', MIRROR_STOPS.closet.pos, [CLOSET.x1 - 0.3, UPPER_Y + 2.26, CLOSET.mirrorZ]],
       ['tag', 'the merch rack', 'Browse clothes', RACK_SPOT, [4.15, 2.22, 2.55]],
       ['magazine', 'WCLUB Lookbook Magazine', 'Read the Lookbook', new THREE.Vector3(LOOKBOOK_SHELF.x + 0.86, LOWER_Y, LOOKBOOK_SHELF.z), [LOOKBOOK_SHELF.x + 0.1, 2.05, LOOKBOOK_SHELF.z]],
@@ -6230,7 +6262,7 @@ export async function createVillaScene(options: VillaSceneOptions): Promise<Vill
 
   /** The view is out in the backyard */
   const yardInView = () =>
-    isPerspectivePov() ? inYard() : controls.target.z < -5 || (inYard() && camera.position.z < controls.target.z);
+    !inLogistics() && (isPerspectivePov() ? inYard() : controls.target.z < -5 || (inYard() && camera.position.z < controls.target.z));
 
   /** The same for the museum upstairs (with smooth hysteresis) */
   const museumInView = () => {
@@ -6296,7 +6328,9 @@ export async function createVillaScene(options: VillaSceneOptions): Promise<Vill
         | 'clock'
         | 'studio'
         | 'yard'
-        | 'patio';
+        | 'patio'
+        | 'logistics'
+        | 'crackers';
       const label = String(obj.userData.villaLabel || 'Showroom');
       if (rawAction === 'pc') {
         openStudioPc();
@@ -6587,13 +6621,8 @@ export async function createVillaScene(options: VillaSceneOptions): Promise<Vill
           options.onOpenShowroomShop?.(label, lockerBayIndex, bayMerchId);
           return true;
         }
-        if (/mirror/i.test(label)) {
-          walkToMirror(/closet/i.test(label) ? 'closet' : 'main');
-          return true;
-        }
-        // A piece on the closet's rail: he tries that one on
-        if (/closet/i.test(label)) {
-          walkToMirror('closet', merchItemId ?? null);
+        if (/mirror|closet/i.test(label)) {
+          walkToMirror(merchItemId ?? null);
           return true;
         }
         const isChair = /chair/i.test(label);
@@ -6610,6 +6639,16 @@ export async function createVillaScene(options: VillaSceneOptions): Promise<Vill
         lastTappedMerchSource = { kind: 'rack', at: performance.now() };
         options.onToast?.(merchLabel ? `Reaching for ${merchLabel}` : `Reaching for piece on ${label}`);
         options.onOpenShowroomShop?.(label, merchSlotIndex ?? spotIdx, merchItemId);
+        return true;
+      }
+      if (action === 'crackers') {
+        activityMode = 'showroom';
+        buildPathTo({ floor: 'downstairs', pos: new THREE.Vector3(4.65, LOWER_Y, -1.7), facingY: 0.68, clip: 'showroom', label: 'Checking the cheese crackers' });
+        options.onToast?.('THE W CLUB BIGGS Cheese Crackers — Nashville, TN');
+        return true;
+      }
+      if (action === 'logistics') {
+        goToLogistics();
         return true;
       }
       applyActivityMode(action);
@@ -7193,7 +7232,7 @@ export async function createVillaScene(options: VillaSceneOptions): Promise<Vill
     // enclosed rooms (man cave/studio, closet) where none of it can be seen —
     // that background draw was heating/crashing phones. It returns the moment
     // he's anywhere with a view out, driving, walking the city, or blending.
-    const enclosedPov = isPerspectivePov() && (inStudio() || inCloset()) && !onRoof();
+    const enclosedPov = isPerspectivePov() && (inStudio() || inCloset() || inLogistics()) && !onRoof();
     const needSkyline =
       (isPerspectivePov() && !enclosedPov) || driving !== null || cityWalk || elevator.phase !== 'idle' || elevator.y < -1 || camBlend !== null;
     if (needSkyline) {
@@ -11496,6 +11535,7 @@ export async function createVillaScene(options: VillaSceneOptions): Promise<Vill
     villa.mailbox.update(dt);
     villa.bitcoinBoard.update(elapsed);
     villa.iceStatue.update(dt, elapsed);
+    villa.logistics.update(dt, elapsed);
     // The pet bird lives outside: it only follows Biggs while he's out on
     // the property (yard, patio, driveway, roof), never indoors or in town.
     // Bird lives at the property: no update cost while Biggs is in Nashville
@@ -12512,10 +12552,11 @@ export async function createVillaScene(options: VillaSceneOptions): Promise<Vill
     goToMirror: () => {
       const held = holdingItemSpec?.itemId ?? null;
       const inTheHouse = !act && !onRoof() && !inYard() && !outFront() && !inStudio();
-      if (inTheHouse) walkToMirror(currentFloor === 'stairs' ? mirrorAhead() : currentFloor === 'upstairs' ? 'closet' : 'main', held);
+      if (inTheHouse) walkToMirror(held);
       else options.onMirrorReached?.(held);
     },
-    goToCloset: () => walkToMirror('closet'),
+    goToCloset: () => walkToMirror(),
+    goToLogistics,
     goToVipLounge,
     startDressing,
     turnBiggs: (dx) => {

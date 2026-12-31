@@ -33,6 +33,7 @@ import { buildAdSpaces, type AdSpacesHandle } from './buildAdSpaces';
 import { buildMailbox, type MailboxHandle } from './buildMailbox';
 import { buildJewelry, type JewelryHandle } from './buildJewelry';
 import { buildIceStatue, type IceStatueHandle } from './buildIceStatue';
+import { buildCrackerDisplay, buildLogistics, LOGISTICS_DOOR, type LogisticsHandle } from './buildLogistics';
 import { buildPetBird, type PetBirdHandle } from './buildPetBird';
 import type { MirrorSpec } from './mirrors';
 import { createEpoxyFloorBacking, createEpoxyTigerFloor, createEpoxyTigerWall, createMarbleFloors, createSolidTigerEpoxyFloor } from './marble';
@@ -49,6 +50,8 @@ export interface InteractiveZoneHit {
     | 'vip'
     | 'sleep'
     | 'showroom'
+    | 'logistics'
+    | 'crackers'
     | 'lookbook'
     | 'radio'
     | 'ipod'
@@ -136,7 +139,8 @@ export interface VillaArchitectureHandle {
   vipLounge: VipLoungeHandle;
   bitcoinBoard: BitcoinBoardHandle;
   mailbox: MailboxHandle;
-  /** Mike's three house mirrors: showroom, walk-in closet, bed ceiling (giant VIP wall mirror removed) */
+  /** Mike's two house mirrors: walk-in closet, bed ceiling (showroom mirror became the logistics doorway) */
+  logistics: LogisticsHandle;
   mirrors: MirrorSpec[];
   stairwayConfig: {
     xCenter: number;
@@ -604,32 +608,24 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
     depthWrite: false,
   });
   const neonSign = new THREE.Mesh(new THREE.PlaneGeometry(1.95, 0.64), neonSignMat);
-  neonSign.position.set(2.55, 2.58, -3.59);
+  neonSign.position.set(2.55, 2.72, -3.54);
   group.add(neonSign);
 
-  // Backlit Full-Length Showroom Mirror centered on the monogram wall (gold trim + backlit halo)
-  const mirrorGroup = new THREE.Group();
-  mirrorGroup.position.set(2.55, 1.26, -3.59);
-  const mirrorBacklight = new THREE.Mesh(new THREE.BoxGeometry(0.98, 2.02, 0.04), warmGlowMat);
-  const mirrorFrame = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.94, 0.06), brushedGoldMat);
-  mirrorFrame.position.z = 0.02;
-  const mirrorGlass = new THREE.Mesh(
-    new THREE.PlaneGeometry(0.8, 1.84),
-    new THREE.MeshPhysicalMaterial({
-      color: 0xe4eef6,
-      roughness: 0.04,
-      metalness: 0.96,
-      clearcoat: 1.0,
-      clearcoatRoughness: 0.02,
-      envMapIntensity: 1.4,
-    })
+  // Logistics doorway where the showroom mirror was (Mike, 2026-12-31):
+  // gold-framed opening in the back wall to the rack / packing /
+  // delivery room behind the showroom. Neon sign stays above it.
+  const doorwayGroup = new THREE.Group();
+  const doorCx = (LOGISTICS_DOOR.x0 + LOGISTICS_DOOR.x1) / 2;
+  const doorW = LOGISTICS_DOOR.x1 - LOGISTICS_DOOR.x0;
+  doorwayGroup.add(
+    shadowBox(0.09, LOGISTICS_DOOR.top, 0.3, brushedGoldMat, LOGISTICS_DOOR.x0 + 0.045, LOGISTICS_DOOR.top / 2, -3.76),
+    shadowBox(0.09, LOGISTICS_DOOR.top, 0.3, brushedGoldMat, LOGISTICS_DOOR.x1 - 0.045, LOGISTICS_DOOR.top / 2, -3.76),
+    shadowBox(doorW + 0.1, 0.09, 0.3, brushedGoldMat, doorCx, LOGISTICS_DOOR.top + 0.045, -3.76),
+    shadowBox(doorW, 0.03, 0.34, brushedGoldMat, doorCx, 0.075, -3.76)
   );
-  mirrorGlass.position.z = 0.065;
-  standIn('showroom', mirrorFrame);
-  mirrorGroup.add(mirrorBacklight, mirrorFrame, mirrorGlass);
-  mirrorGroup.userData.navPassable = true;
-  tagInteractable(mirrorGroup, { action: 'showroom', label: 'Backlit Showroom Mirror' }, interactables);
-  group.add(mirrorGroup);
+  doorwayGroup.userData.navPassable = true;
+  tagInteractable(doorwayGroup, { action: 'logistics', label: 'Logistics doorway' }, interactables);
+  group.add(doorwayGroup);
 
   // =========================================================
   // 1F ILLUMINATED GLASS JEWELRY-CASE LOCKER WALL (5 BAYS)
@@ -757,8 +753,8 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
     });
   });
 
-  // Angled corner frame on the right showroom wall. Mike keeps only three mirrors in
-  // the house, so this is framed monogram art now, not a second showroom mirror.
+  // Angled corner frame on the right showroom wall. Framed monogram art,
+  // not a mirror — the house mirrors are the closet and bed ceiling.
   const cornerArtGroup = new THREE.Group();
   cornerArtGroup.position.set(5.32, 1.16, -2.32);
   cornerArtGroup.rotation.y = -Math.PI * 0.44;
@@ -1292,6 +1288,18 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   );
   tagInteractable(cornerTv.outside, { action: 'patio', label: 'Riverside TV', to: 'tv' }, interactables);
   group.add(backyard.group, cornerTv.outside);
+  // Logistics behind the showroom, through the old mirror doorway, and
+  // the finished cheese crackers display on the showroom east wall
+  const logistics = buildLogistics();
+  logistics.group.userData.navPassable = true;
+  tagInteractable(logistics.group, { action: 'logistics', label: 'Logistics — racks, packing & delivery' }, interactables);
+  group.add(logistics.group);
+  const crackerDisplay = buildCrackerDisplay();
+  crackerDisplay.position.set(5.3, 0.06, -0.9);
+  crackerDisplay.rotation.y = -Math.PI / 2;
+  crackerDisplay.userData.navPassable = true;
+  tagInteractable(crackerDisplay, { action: 'crackers', label: 'Biggs Cheese Crackers' }, interactables);
+  group.add(crackerDisplay);
   cutawayWallsGroup.add(backyard.facade);
   // Concrete side cheek wall framing balcony & upstairs glass
   cutawayWallsGroup.add(shadowBox(0.68, 3.05, 0.95, concreteMidMat, -0.7, 5.08, 1.48 + DEEPER));
@@ -1775,8 +1783,8 @@ around({ x0: -0.39, x1: 5.8, z0: -3.76, z1: 1.8 + DEEPER }, STAIRWELL)
     entryHall,
     bitcoinBoard,
     mailbox,
+    logistics,
     mirrors: [
-      { mesh: mirrorGlass, x0: -0.4, x1: 0.4, y0: -0.92, y1: 0.92, z: 0 },
       closet.mirrorGlass,
       { mesh: bedMirrorGlass, x0: -0.79, x1: 0.79, y0: -0.89, y1: 0.89, z: 0 },
     ],
