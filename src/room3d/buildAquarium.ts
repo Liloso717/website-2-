@@ -354,7 +354,7 @@ export function buildAquarium(): { museum: THREE.Group; biggs: THREE.Group; pill
     metalness: 0,
     depthWrite: false,
   });
-  const glowMat = new THREE.MeshBasicMaterial({ color: 0x7fd4f2, transparent: true, opacity: 0.85 });
+  const glowMat = new THREE.MeshBasicMaterial({ color: 0x7fd4f2, transparent: true, opacity: 0.85, depthWrite: false });
   const waterMat = new THREE.MeshStandardMaterial({
     color: 0x2f9db4,
     transparent: true,
@@ -1479,6 +1479,7 @@ export function buildAquarium(): { museum: THREE.Group; biggs: THREE.Group; pill
     // One sphere over the whole connected tank (big tank + arch tunnel +
     // pillar): off-screen fish cost nothing, on-screen they all draw.
     mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(0.12, 6.1, 1.2), 4.4);
+    mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     museum.add(mesh);
     for (let i = 0; i < inMuseum + inBiggs; i++) {
       const home = i < inMuseum ? MUSEUM_TANK : BIGGS_TANK;
@@ -1506,6 +1507,7 @@ export function buildAquarium(): { museum: THREE.Group; biggs: THREE.Group; pill
   );
   flakeMesh.name = 'fish food, dropped when players feed either half of the tank';
   flakeMesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(0.12, 6.1, 1.2), 4.4);
+  flakeMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   museum.add(flakeMesh);
   const flakes = Array.from({ length: FLAKES }, () => ({ pos: new THREE.Vector3(), live: false, floor: MUSEUM_TANK.y0 + 0.2 }));
   let fed = -Infinity;
@@ -1541,6 +1543,7 @@ export function buildAquarium(): { museum: THREE.Group; biggs: THREE.Group; pill
   bubbleMesh.name = 'bubbles in the one big tank';
   bubbleMesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(0.12, 6.1, 1.2), 4.4);
   bubbleMesh.renderOrder = 5;
+  bubbleMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   museum.add(bubbleMesh);
   const bubbleHome = (v: TankBounds) => ({
     v,
@@ -1689,11 +1692,20 @@ export function buildAquarium(): { museum: THREE.Group; biggs: THREE.Group; pill
   const joinTrim = (group: THREE.Group) => {
     group.updateWorldMatrix(true, true);
     const toGroup = new THREE.Matrix4().copy(group.matrixWorld).invert();
-    for (const mat of [glowMat, polishedEdge]) {
-      const pieces: THREE.Mesh[] = [];
-      group.traverse((obj: any) => {
-        if (obj.isMesh && !obj.isInstancedMesh && obj.material === mat && obj.layers.mask === 1) pieces.push(obj);
-      });
+    // Every static transparent panel (glass, water, arch glass, glow and
+    // polished trim), grouped by material + render order: 51 transparent
+    // draws become a handful, same geometry/shading/layering on screen.
+    const byMat = new Map<string, { mat: THREE.Material; pieces: THREE.Mesh[] }>();
+    group.traverse((obj: any) => {
+      if (!obj.isMesh || obj.isInstancedMesh || obj.layers.mask !== 1) return;
+      const mat = obj.material as THREE.Material;
+      if (!mat?.transparent || !obj.geometry?.getAttribute('position') || !obj.geometry?.getAttribute('normal')) return;
+      const key = `${mat.uuid}|${obj.renderOrder}`;
+      const entry = byMat.get(key);
+      if (entry) entry.pieces.push(obj);
+      else byMat.set(key, { mat, pieces: [obj] });
+    });
+    for (const { mat, pieces } of byMat.values()) {
       if (pieces.length < 2) continue;
       let vertices = 0;
       let corners = 0;
@@ -1736,7 +1748,7 @@ export function buildAquarium(): { museum: THREE.Group; biggs: THREE.Group; pill
       geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
       geo.setIndex(new THREE.BufferAttribute(index, 1));
       const joined = new THREE.Mesh(geo, mat);
-      joined.name = mat === glowMat ? 'tank soft blue glow edges, joined frameless trim' : 'tank polished frameless glass edges, joined';
+      joined.name = mat === glowMat ? 'tank soft blue glow edges, joined frameless trim' : 'tank glass/water panels, joined frameless';
       joined.renderOrder = pieces[0].renderOrder;
       joined.matrixAutoUpdate = false;
       joined.raycast = () => {};

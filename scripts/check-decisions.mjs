@@ -81,6 +81,15 @@ present('src/room3d/createVillaScene.ts', /Math\.min\(clock\.getDelta\(\), 0\.1\
 absent(/push < 0\.16/, 'Joystick deadzone stays small (0.08), Biggs moves on a light push');
 present('src/room3d/createVillaScene.ts', /villa\.petBird\.group/, 'Pet bird stays out of static batches so it can fly/roam');
 present('src/room3d/buildAquarium.ts', /boundingSphere = new THREE\.Sphere/, 'Aquarium fish stay frustum-culled by tank sphere, not always drawn');
+// Game lagging & skipping hard (Mike 2026-12-30): Nashville's district-sized
+// joined meshes are split into ~300m cells so the frustum can cull them,
+// traffic compacts to active cars only (pooled cars submit zero vertices),
+// the river reflection stays in its corridor, and adaptive sharpness reacts
+// in well under a second instead of cooking at full ratio.
+present('src/room3d/buildSkyline.ts', /splitCityCells\(land\)/, 'City meshes stay split into frustum-cullable cells');
+present('src/room3d/buildSkyline.ts', /splitCityCells\(below\)/, 'River reflection stays cell-split');
+present('src/room3d/city/buildTraffic.ts', /meshes\[k\]\.count = slots\[k\]/, 'Traffic submits active cars only, pooled cars cost zero vertices');
+present('src/room3d/createVillaScene.ts', /slowFor > 0\.6/, 'Adaptive sharpness steps down fast when frames skip');
 
 // iPod stays in, inside the 3D house. Spotify radio/GTA stations
 // removed at Mike's word (2026-12-30) — Biggs songs/SoundCloud/
@@ -215,6 +224,17 @@ present('src/components/LiveCalendarModal.tsx', /WorldBookingMap/, 'Tour map sta
   present('src/room3d/adSpaces.ts', /'vip-phone'/, 'VIP phone sponsor space stays');
   present('src/components/BiggsRoom3DModal.tsx', /spaceId === 'vip-phone'/, 'VIP phone sponsor ad wiring stays');
   present('src/components/room/GameplayHud.tsx', /VIP Phone/, 'VIP phone HUD button stays');
+}
+
+// No player driving (Mike 2026-12-30/31): chauffeur for his cars,
+// public transport + Ubers, dually removed entirely.
+{
+  absent(/Lifted Dually|buildDually|CarRadioDeck/, 'Dually + car deck stay removed');
+  absent(/Drive the \$\{|I'll drive|WASD drives/, 'Player-driving copy stays removed');
+  present('src/room3d/passengerTransport.ts', /BUS_STOPS/, 'Bus stops stay');
+  present('src/room3d/passengerTransport.ts', /buildChauffeur/, 'Chauffeur stays');
+  present('src/room3d/createVillaScene.ts', /Call Uber · take the bus/, 'Uber/bus prompt stays');
+  present('src/room3d/createVillaScene.ts', /Chauffeur driving/, 'Chauffeur autopilot stays');
 }
 
 // VIP rename stays

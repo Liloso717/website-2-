@@ -25,6 +25,7 @@ import { isCityDrivable, streetCorridorClearance, toState } from './cityDrive';
 import { bank, BROADWAY, JEFFERSON, river, WATER, type Spot } from './city/river';
 import { BLOCK, BOARD, BOARD_VERTEX, CITY, CITY_VERTEX, GROUND, HILLS, PLAIN_VERTEX, RIVER_TOP, SKY, SKY_VERTEX, SPAN, STREET, TOWN, TOWN_VERTEX, TREE_VERTEX, TREES } from './city/shaders';
 import { GREEN, Town } from './city/town';
+import { splitCityCells } from './city/cellSplit';
 
 export interface SkylineHandle {
   group: THREE.Group;
@@ -441,6 +442,35 @@ export function buildSkyline(light = false): SkylineHandle {
 
   // After the house, which is in front of most of it
   land.add(...hills);
+
+  // Split the district-sized joined meshes (Town landmarks, highways,
+  // streetscape, foliage, filler buildings/trees) into ~300m cells so the
+  // frustum can actually cull them. Same triangles/materials/transforms —
+  // the picture is identical, the phone just stops vertex-shading the whole
+  // city from indoors or looking the other way.
+  splitCityCells(land);
+  splitCityCells(below);
+  // The river reflection only ever shows near the water: mirrored cells far
+  // from either bank sit under opaque ground and can never be seen, so they
+  // don't get drawn at all. (The showboat's reflection moves; it stays.)
+  const corridor: [number, number][] = [...bank(true, 0), ...bank(false, 0)].map(([r, o]) => [-r, o]);
+  const riverDist = (x: number, z: number) => {
+    let best = Infinity;
+    for (const [cx, cz] of corridor) {
+      const d = Math.hypot(x - cx, z - cz);
+      if (d < best) best = d;
+    }
+    return best;
+  };
+  for (const child of [...below.children]) {
+    const mesh = child as THREE.Mesh;
+    if (!mesh.isMesh || mesh === wetBoat) continue;
+    const instanced = mesh as THREE.InstancedMesh;
+    const sphere = instanced.isInstancedMesh ? instanced.boundingSphere : mesh.geometry.boundingSphere;
+    if (!sphere) continue;
+    const c = sphere.center;
+    if (riverDist(c.x + mesh.position.x, c.z + mesh.position.z) - sphere.radius > 340 && c.y + sphere.radius < 70) below.remove(mesh); // tall towers still reflect
+  }
   [land, below, sky, top].forEach((part, i) => {
     group.add(part);
     part.traverse((mesh) => {
@@ -589,6 +619,9 @@ export function buildSkyline(light = false): SkylineHandle {
         const bnaNear = Math.hypot(-focus.x - 1150, focus.z + 270) < focus.radius + 500;
         airportTerminal.group.visible = bnaNear;
         airportAirfield.group.visible = bnaNear;
+        // Mirrored city under the river: only drawn when Biggs is anywhere
+        // near the water. Driving inland it was pure vertex cost.
+        below.visible = riverDist(focus.x, focus.z) < 1500;
       }
 
       if (!seededInitial) {

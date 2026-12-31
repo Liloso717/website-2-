@@ -25,7 +25,7 @@ interface MirrorsOptions {
 }
 
 export interface MirrorsHandle {
-  update: (camera: any, dt: number, lively: boolean) => void;
+  update: (camera: any, dt: number, lively: boolean, quality?: number) => void;
   /** Gives back the memory, for when the room isn't on screen */
   release: () => void;
   dispose: () => void;
@@ -272,7 +272,7 @@ export function createMirrors(specs: MirrorSpec[], { renderer, scene, isMobile, 
   };
 
   return {
-    update: (camera, dt, lively) => {
+    update: (camera, dt, lively, quality = 0) => {
       if (renderer.getContext().isContextLost()) return;
       camera.updateMatrixWorld();
       let due: { mirror: Mirror; box: [number, number, number, number]; late: number } | null = null;
@@ -295,14 +295,18 @@ export function createMirrors(specs: MirrorSpec[], { renderer, scene, isMobile, 
         // the extra scene draw from heating the phone; still scenes
         // stay slow, since the projective picture already tracks the
         // camera between redraws.
+        // When the adaptive sharpness has already stepped down, the phone
+        // is struggling: mirror redraws (a second scene draw) space out too.
+        // The projective picture tracks the camera between redraws.
+        const strain = isMobile ? (quality >= 2 ? 2.2 : quality >= 1 ? 1.6 : 1) : 1;
         const every = isMobile
-          ? !lively
+          ? (!lively
             ? 0.6
             : size > 0.35
             ? 0.22
             : size > 0.18
             ? 0.38
-            : 0.6 // small in frame: slow redraw, projective picture tracks camera
+            : 0.6) * strain // small in frame: slow redraw, projective picture tracks camera
           : !lively
           ? 0.3
           : size > 0.35

@@ -157,7 +157,8 @@ export interface RoomSceneStateSnapshot {
   tryingOnItemId?: string | null;
   focusedPropLabel?: string | null;
   isDancing?: boolean;
-  /** The car he's driving, how fast, and whether Driver POV is active, or null on foot */
+  /** Chauffeur car he's riding passenger in, or null on foot */
+  passengerRide?: { kind: 'uber' | 'bus'; destName: string } | null;
   driving?: { name: string; speedMph: number; driverPov?: boolean } | null;
   /** On foot at Nashville street level (free-roam map + orbit apply) */
   cityWalk?: boolean;

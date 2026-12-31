@@ -29,6 +29,7 @@ import type { CarInteriorHandle } from './buildCarInterior';
 import { CAR_BAYS, CITY_BAY, CITY_EXIT_SPOT, CITY_SPARE_BAYS, elevatorBusy, footprintOf, footprintSeparation, inCityWalkCorridor, planAutoMove, PLATFORM_SPOT, resolveVehicleCollision, sameDriveLevel, SPARE_BAYS, stageCityCar, stepAutoMove, stepVehicle, type AutoMoveRun, type CarBay, type DriveBoundary, type SolidRect, type VehicleSpec, type VehicleState } from './driveVehicles';
 import { NAV_DESTINATIONS, planRoute, planRouteToPoint, routeProgress, type NavProgress, type NavRoute } from './cityNav';
 import { buildCarElevator } from './buildCarElevator';
+import { BUS_FARE, BUS_STOPS, buildBus, buildBusStopSign, buildChauffeur, buildUberCar, uberFare } from './passengerTransport';
 import {
   buildCitySolidIndex,
   cityGroundY,
@@ -2021,9 +2022,29 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     wheels: { group: THREE.Object3D; front: boolean; radius: number; spin: number }[];
     steeringWheel: THREE.Object3D | null;
     interior: CarInteriorHandle | null;
+    chauffeur?: THREE.Group;
   }
   const driveVehicles: DriveVehicle[] = [];
   let driving: DriveVehicle | null = null;
+  /** Chauffeur trip bookkeeping: destination reached, waiting to park/exit */
+  let chauffeurArrived: string | null = null;
+  interface PassengerRide {
+    kind: 'uber' | 'bus';
+    group: THREE.Group;
+    points: { x: number; z: number }[];
+    seg: number;
+    segDist: number;
+    phase: 'arriving' | 'riding' | 'leaving';
+    destName: string;
+    fare: number;
+    startedAt: number;
+    wait: number;
+    yaw: number;
+  }
+  let passengerRide: PassengerRide | null = null;
+  let pendingRide: 'uber' | 'bus' | null = null;
+  let uberMesh: THREE.Group | null = null;
+  let busMesh: THREE.Group | null = null;
   /** 0 on streets, 1 up on the interstate: eases top speed/camera in and out */
   let highwayBlend = 0;
   let driverPov = false;
@@ -2093,7 +2114,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
    * bumps the generation, so a stale elevator arrival or camera move from
    * the trip before can never throw him back to street level after he's
    * already inside. The lock stops a double-tap on arrival (the prompt
-   * flips to "Drive the car" under the same finger) re-entering a car and
+   * flips to the chauffeur prompt under the same finger) re-entering a car and
    * riding straight back down.
    */
   let levelGen = 0;
@@ -4950,7 +4971,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   }
 
   function computeStatusText(): string {
-    if (driving) return `Driving the ${driving.name}`;
+    if (driving) return `Riding passenger · ${driving.name}`;
     if (writing) return 'Writing down your booking';
     if (holdingFolder) return 'Holding the booking folder';
     if (usingPhone) return 'On WClubBiggs VIP · Phone';
@@ -5055,9 +5076,10 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       isDancing,
       driving: driving ? { name: driving.name, speedMph: Math.round(Math.abs(driving.state.speed) * (driving.state.y < -10 ? 2.24 : 6)), driverPov } : null,
       cityWalk,
+      passengerRide: passengerRide ? { kind: passengerRide.kind, destName: passengerRide.destName } : null,
       awayFromHouse: driving !== null || cityWalk || elevator.phase !== 'idle',
     };
-    const key = `${snap.resolvedPose}|${snap.floor}|${snap.isMoving}|${snap.resolvedTimeSlot}|${snap.skyLabel}|${snap.statusText}|${snap.baggedCount}|${snap.view}|${snap.holdingItemId}|${snap.holdingItemFlipped}|${snap.holdingBookingFolder}|${snap.readingWall}|${snap.studioSet}|${snap.roamingRoof}|${snap.canSit}|${snap.sitLabel}|${snap.sittingDown}|${snap.inYard}|${snap.place}|${snap.usingPhone}|${snap.writingBooking}|${snap.tryingOnItemId}|${snap.focusedPropLabel ?? ''}|${snap.isDancing}|${snap.driving ? `${snap.driving.name}:${snap.driving.driverPov ? 1 : 0}` : ''}|${snap.cityWalk ? 1 : 0}|${snap.awayFromHouse ? 1 : 0}`;
+    const key = `${snap.resolvedPose}|${snap.floor}|${snap.isMoving}|${snap.resolvedTimeSlot}|${snap.skyLabel}|${snap.statusText}|${snap.baggedCount}|${snap.view}|${snap.holdingItemId}|${snap.holdingItemFlipped}|${snap.holdingBookingFolder}|${snap.readingWall}|${snap.studioSet}|${snap.roamingRoof}|${snap.canSit}|${snap.sitLabel}|${snap.sittingDown}|${snap.inYard}|${snap.place}|${snap.usingPhone}|${snap.writingBooking}|${snap.tryingOnItemId}|${snap.focusedPropLabel ?? ''}|${snap.isDancing}|${snap.driving ? `${snap.driving.name}:${snap.driving.driverPov ? 1 : 0}` : ''}|${snap.cityWalk ? 1 : 0}|${snap.passengerRide ? snap.passengerRide.kind : ''}|${snap.awayFromHouse ? 1 : 0}`;
     if (force || key !== lastNotifiedKey) {
       lastNotifiedKey = key;
       options.onStateChange?.(snap);
@@ -5719,7 +5741,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
         const at = driving
           ? { x: Math.round(w / 2), y: Math.round(h - 132) }
           : (() => {
-              const v = driveVehicles.find((car) => `Drive the ${car.name}` === drivePrompt);
+              const v = driveVehicles.find((car) => `Chauffeur · ${car.name}` === drivePrompt);
               if (!v) return { x: Math.round(w / 2), y: Math.round(h - 132) };
               promptVec.set(v.state.x, v.state.y + 1.5, v.state.z).project(cam);
               return {
@@ -7548,9 +7570,6 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   // The cars themselves stay whole: their bodies join under each car, so they can be driven.
   // (The Maybach and Supercar join in detailedRooms, under the car, for the same reason.)
   batchStatic(cars.group, [...[...carStandIns.values()].flat(), ...cars.carClickTargets]);
-  cars.carClickTargets.forEach((car) => {
-    if (car.userData.carName === 'Lifted Dually') batchStatic(car);
-  });
   const rooms = detailedRooms({
     parent: villa.group,
     standIns: [
@@ -7631,20 +7650,16 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     { x0: 4.83, x1: 6.12, z0: 8.98, z1: 9.67 },
     { x0: 4.88, x1: 7.02, z0: 11.28, z1: 12.52 },
   ];
+  // Biggs never drives: his seat is the passenger seat (Maybach back seat,
+  // supercar front passenger); the chauffeur takes the driver seat.
   const DRIVE_SPECS: Record<string, { spec: VehicleSpec; seat: DriveVehicle['seat'] }> = {
-    'Lifted Dually': {
-      spec: { wheelbase: 2.14, halfWidth: 0.87, maxSpeed: 9, maxReverse: 3, accel: 4.2 },
-      seat: { x: 0.26, y: 0.8, z: -0.01, scale: 0.55 },
-    },
-    // Fallback seats match buildCarInterior's layouts exactly, head
-    // clearance included, so Biggs fits the same with or without interior
     'Maybach Two-Tone': {
       spec: { wheelbase: 2.24, halfWidth: 0.71, maxSpeed: 10.5, maxReverse: 3.2, accel: 5 },
-      seat: { x: 0.22, y: 0.16, z: -0.13, scale: 0.52 },
+      seat: { x: -0.22, y: 0.16, z: -0.75, scale: 0.52 },
     },
     'Turquoise Supercar': {
       spec: { wheelbase: 1.76, halfWidth: 0.75, maxSpeed: 12, maxReverse: 3.2, accel: 6 },
-      seat: { x: 0.21, y: 0, z: -0.08, scale: 0.54 },
+      seat: { x: -0.21, y: 0, z: -0.08, scale: 0.54 },
     },
   };
   cars.carClickTargets.forEach((car, i) => {
@@ -7692,11 +7707,17 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       cityBoundary: createCityBoundary(known.spec.halfWidth * 0.55),
       state,
       home: { x: state.x, z: state.z, yaw: state.yaw },
-      seat: interior?.seat ?? known.seat,
+      seat: known.seat,
       wheels,
       steeringWheel,
       interior,
     });
+    const chauffeur = buildChauffeur();
+    chauffeur.position.set(-known.seat.x, known.seat.y + 0.02, name === 'Maybach Two-Tone' ? -0.13 : known.seat.z);
+    chauffeur.scale.setScalar(0.82);
+    chauffeur.visible = false;
+    car.add(chauffeur);
+    driveVehicles[driveVehicles.length - 1].chauffeur = chauffeur;
   });
 
   // A quiet engine, made on the spot. It only ever starts from the Drive tap.
@@ -8003,7 +8024,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       biggs.root.visible = !driverPov;
       chaseReady = false;
       startCamBlend(0.35, null, true);
-      options.onToast?.(`Nashville — tap the map to drive to any landmark`);
+      options.onToast?.(`Nashville — tap the map, chauffeur drives you there`);
     }
     emitStateSnapshot(true);
   }
@@ -8027,8 +8048,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     return best;
   }
   /** Stopped in Nashville close enough to the tunnel for the direct ride home */
-  const shortCarName = (name: string) =>
-    name === 'Lifted Dually' ? 'Dually' : name === 'Maybach Two-Tone' ? 'Maybach' : 'Supercar';
+  const shortCarName = (name: string) => (name === 'Maybach Two-Tone' ? 'Maybach' : 'Supercar');
   /** On foot in/near the garage or on the grounds, where choosing a car makes sense */
   function canChooseCar(): boolean {
     if (driving || pickupTrip || cityWalk || elevator.phase !== 'idle' || autoMove || autoMoveQueue.length) return false;
@@ -8043,8 +8063,137 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     if (!driving || driving.state.y >= -10) return false;
     return Math.hypot(driving.state.x - ELEVATOR.x, driving.state.z - 18) < 55;
   }
+  // ---- Passenger rides: Uber + Nashville bus (Biggs never drives) ----
+  const routeStatePoints = (route: NavRoute) => route.points.map((pt) => ({ x: -pt[0], z: pt[1] + DEEPER }));
+  function ensureRideMesh(kind: 'uber' | 'bus'): THREE.Group {
+    if (kind === 'uber') {
+      if (!uberMesh) { uberMesh = buildUberCar(); uberMesh.visible = false; scene.add(uberMesh); }
+      return uberMesh;
+    }
+    if (!busMesh) {
+      busMesh = buildBus(); busMesh.visible = false; scene.add(busMesh);
+      for (const stop of BUS_STOPS) {
+        const dest = NAV_DESTINATIONS.find((d) => d.id === stop.destId);
+        if (!dest) continue;
+        const sign = buildBusStopSign();
+        sign.position.set(-dest.at[0] + 3.2, CITY_STREET_Y, dest.at[1] + DEEPER);
+        scene.add(sign);
+      }
+    }
+    return busMesh;
+  }
+  function startPassengerRide(kind: 'uber' | 'bus') {
+    if (passengerRide || driving) return;
+    if (!cityWalk) {
+      pendingRide = kind;
+      options.onToast?.(kind === 'uber' ? 'Uber will meet you at street level — ride down to Nashville' : 'Bus stop is at street level — ride down to Nashville');
+      return;
+    }
+    const dest = navRoute?.destination ?? NAV_DESTINATIONS.find((d) => d.id === (kind === 'bus' ? 'bus-station' : 'broadway'));
+    if (!dest) return;
+    const at = biggs.root.position;
+    let pickup = { x: at.x, z: at.z };
+    if (kind === 'bus') {
+      // Nearest stop; if he's far from it, point him there first
+      let best: { name: string; x: number; z: number; gap: number } | null = null;
+      for (const stop of BUS_STOPS) {
+        const sd = NAV_DESTINATIONS.find((d) => d.id === stop.destId);
+        if (!sd) continue;
+        const x = -sd.at[0]; const z = sd.at[1] + DEEPER;
+        const gap = Math.hypot(x - at.x, z - at.z);
+        if (!best || gap < best.gap) best = { name: stop.name, x, z, gap };
+      }
+      if (!best) return;
+      if (best.gap > 30) {
+        options.onToast?.(`Nearest bus stop: ${best.name} · ${Math.round(best.gap)}m — walk there, then take the bus`);
+        return;
+      }
+      pickup = { x: best.x, z: best.z };
+    }
+    const route = planRoute({ x: pickup.x, z: pickup.z, y: CITY_STREET_Y }, dest);
+    const points = routeStatePoints(route);
+    if (points.length < 2) { options.onToast?.(`You're already at ${dest.name}`); return; }
+    const group = ensureRideMesh(kind);
+    // Vehicle rolls in from 55m back along the route (or opposite heading)
+    const back = points[Math.min(2, points.length - 1)];
+    const dx = pickup.x - back.x; const dz = pickup.z - back.z;
+    const len = Math.hypot(dx, dz) || 1;
+    const spawn = { x: pickup.x + (dx / len) * 55, z: pickup.z + (dz / len) * 55 };
+    group.position.set(spawn.x, CITY_STREET_Y, spawn.z);
+    group.visible = true;
+    passengerRide = {
+      kind, group,
+      points: [spawn, pickup, ...points.slice(1)],
+      seg: 0, segDist: 0, phase: 'arriving',
+      destName: dest.name,
+      fare: kind === 'bus' ? BUS_FARE : uberFare(route.length),
+      startedAt: performance.now(), wait: 0,
+      yaw: Math.atan2(pickup.x - spawn.x, pickup.z - spawn.z),
+    };
+    options.onToast?.(kind === 'uber' ? `Uber on its way · $${passengerRide.fare} to ${dest.name}` : `Bus coming · $${BUS_FARE} to ${dest.name}`);
+    emitStateSnapshot(true);
+  }
+  function updatePassengerRide(dt: number) {
+    const ride = passengerRide;
+    if (!ride) {
+      if (pendingRide && cityWalk && !driving) { const k = pendingRide; pendingRide = null; startPassengerRide(k); }
+      return;
+    }
+    if (ride.wait > 0) { ride.wait -= dt; return; }
+    const speed = ride.kind === 'bus' ? 11 : 13;
+    let move = speed * dt;
+    while (move > 0 && ride.seg < ride.points.length - 1) {
+      const a = ride.points[ride.seg]; const b = ride.points[ride.seg + 1];
+      const segLen = Math.hypot(b.x - a.x, b.z - a.z);
+      const left = segLen - ride.segDist;
+      if (move < left) { ride.segDist += move; move = 0; }
+      else { move -= left; ride.seg += 1; ride.segDist = 0; }
+    }
+    const a = ride.points[Math.min(ride.seg, ride.points.length - 2)];
+    const b = ride.points[Math.min(ride.seg + 1, ride.points.length - 1)];
+    const segLen = Math.hypot(b.x - a.x, b.z - a.z) || 1;
+    const t = Math.min(1, ride.segDist / segLen);
+    const x = a.x + (b.x - a.x) * t; const z = a.z + (b.z - a.z) * t;
+    const targetYaw = Math.atan2(b.x - a.x, b.z - a.z);
+    let dy = targetYaw - ride.yaw;
+    while (dy > Math.PI) dy -= Math.PI * 2;
+    while (dy < -Math.PI) dy += Math.PI * 2;
+    ride.yaw += dy * Math.min(1, dt * 3.5);
+    const groundY = cityGroundY(x, z, ride.group.position.y - CITY_STREET_Y);
+    ride.group.position.set(x, groundY, z);
+    ride.group.rotation.y = ride.yaw;
+    if (ride.phase === 'arriving' && ride.seg >= 1) {
+      ride.phase = 'riding'; ride.wait = 1.1;
+      options.onToast?.(ride.kind === 'uber' ? 'Your Uber is here — hop in the back' : 'Bus is here — hop on');
+      biggs.playClip('sitFloor', 0.4);
+    }
+    if (ride.phase === 'riding') {
+      const back = ride.kind === 'bus' ? 0.5 : -0.85;
+      const side = ride.kind === 'bus' ? -0.55 : -0.4;
+      const cos = Math.cos(ride.yaw); const sin = Math.sin(ride.yaw);
+      biggs.root.position.set(x + side * cos + back * sin, groundY + (ride.kind === 'bus' ? 0.95 : 0.42), z - side * sin + back * cos);
+      biggs.root.rotation.y = ride.yaw;
+      biggs.root.scale.setScalar(0.55);
+      biggs.root.visible = true;
+    }
+    if (ride.seg >= ride.points.length - 1) {
+      const end = ride.points[ride.points.length - 1];
+      const mins = Math.max(1, Math.round((performance.now() - ride.startedAt) / 60000));
+      biggs.root.position.set(end.x + 2.2, cityGroundY(end.x + 2.2, end.z, 0), end.z);
+      biggs.root.scale.setScalar(1);
+      biggs.playClip('lounge', 0.3);
+      options.onToast?.(`${ride.destName} · ${ride.kind === 'uber' ? 'Uber' : 'Bus'} $${ride.fare} · ${mins} min`);
+      ride.group.visible = false;
+      passengerRide = null;
+      navRoute = null; navProgress = null;
+      emitStateSnapshot(true);
+    }
+  }
   function drivePromptChoices(): string[] | null {
-    return drivePromptLabel() === 'Choose your car' ? ['Dually', 'Maybach', 'Supercar'] : null;
+    const label = drivePromptLabel();
+    if (label === 'Chauffeur · choose your car') return ['Maybach', 'Supercar', 'Uber', 'Bus'];
+    if (label === 'Call Uber · take the bus') return ['Call Uber', 'Take bus'];
+    return null;
   }
   function drivePromptDisabled(): boolean {
     if (elevator.phase !== 'idle') return true;
@@ -8083,8 +8232,9 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       if (autoMove && stopped) return `Clearing the ${autoMove.vehicle.name}…`;
       if (!stopped) {
         const mph = Math.round(Math.abs(driving.state.speed) * (driving.state.y < -10 ? 2.24 : 6));
-        return `${mph} mph · slow down to park`;
+        return `Chauffeur driving · ${mph} mph`;
       }
+      if (driving.state.y < -10 && !navRoute && !nearTunnelMouth()) return 'Pick a destination on the map';
       // Stopped in Nashville: Park is the prompt; the way home is its own
       // smaller second button (driveSecondaryPromptLabel), never a coin flip
       return 'Park · get out';
@@ -8094,28 +8244,26 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       if (elevatorAtHouse() && !cityWalk && biggs.root.position.y < 1.2) return 'Ride down to Nashville';
       if (elevatorAtCity() && cityWalk) return 'Ride up to the garage';
     }
-    // The simple way to street level: choose a car, Biggs walks to it
-    // himself, hops in, and the garage takes him down. Manual driving
-    // stays one tap away as the second button by a car.
-    if (canChooseCar()) return 'Choose your car';
+    if (passengerRide) {
+      const mins = Math.max(1, Math.round((performance.now() - passengerRide.startedAt) / 60000));
+      return passengerRide.phase === 'arriving'
+        ? `${passengerRide.kind === 'uber' ? 'Uber' : 'Bus'} on its way…`
+        : `${passengerRide.kind === 'uber' ? 'Uber' : 'Bus'} · $${passengerRide.fare} · ${passengerRide.destName} · ${mins} min`;
+    }
+    // Biggs doesn't drive: chauffeur for his cars, Uber/bus in Nashville.
+    if (canChooseCar()) return 'Chauffeur · choose your car';
+    if (cityWalk) return 'Call Uber · take the bus';
     const v = nearDriveVehicle();
-    return v ? `Drive the ${v.name}` : null;
+    return v ? `Chauffeur · ${v.name}` : null;
   }
   /** The prompt's smaller second button */
   function driveSecondaryPromptLabel(): string | null {
     if (elevator.phase !== 'idle') return null;
     if (pickupTrip) {
       if (pickupTrip.phase === 'toCar' || pickupTrip.phase === 'toCityCar' || pickupTrip.phase === 'ready' || pickupTrip.phase === 'toPlatform') return 'Cancel';
-      return "I'll drive";
-    }
-    if (!driving) {
-      // Manual driving, for when he wants the wheel himself
-      if (drivePromptLabel() === 'Choose your car') {
-        const v = nearDriveVehicle();
-        return v ? `Drive the ${v.name}` : null;
-      }
       return null;
     }
+    if (!driving) return null;
     if (Math.abs(driving.state.speed) >= 0.7) return null;
     const label = drivePromptLabel();
     if (label === 'Back to the house') return 'Park · get out';
@@ -8321,7 +8469,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   }
   function pickupReady(v: DriveVehicle) {
     if (pickupTrip?.vehicle !== v) return;
-    setTrip('ready', `Here it is — Hop in the ${shortCarName(v.name)}`);
+    setTrip('ready', `Chauffeur is ready — hop in the ${shortCarName(v.name)}`);
     options.onDriveBump?.();
   }
   /** Send Biggs walking to the chosen car's driver door, round the bay row */
@@ -8482,10 +8630,10 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     if (!pickupTrip || pickupTrip.phase !== 'ready') return;
     const v = pickupTrip.vehicle;
     if (v.state.y < -10) {
-      // Already at street level: hop in and drive, no platform roll
+      // Already at street level: hop in, chauffeur drives, no platform roll
       enterVehicle(v, true);
       pickupTrip = null;
-      options.onToast?.(`Driving the ${v.name} · tap the map to pick a landmark`);
+      options.onToast?.(`Chauffeur has the ${v.name} · tap the map for a destination`);
       emitStateSnapshot(true);
       return;
     }
@@ -8886,7 +9034,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     chaseReady = false;
     biggs.root.visible = elevator.phase !== 'idle' ? true : !driverPov;
     syncInteriorVisibility();
-    options.onToast?.(driverPov ? `${driving.name} · Driver POV (drag to look, tap radio or R)` : `${driving.name} · Chase camera`);
+    options.onToast?.(driverPov ? `${driving.name} · Passenger POV (drag to look)` : `${driving.name} · Chase camera`);
     emitStateSnapshot(true);
   }
   function toggleDriverPov() {
@@ -8913,6 +9061,8 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
             exitYaw: 0,
           };
     driving = v;
+    pendingRide = null;
+    if (v.chauffeur) v.chauffeur.visible = true;
     cityWalk = false;
     chaseReady = false;
     driverPov = povMode === 'first-person';
@@ -8928,7 +9078,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     if (!biggsBlend) biggs.root.scale.setScalar(v.seat.scale);
     biggs.root.visible = !driverPov;
     syncInteriorVisibility();
-    biggs.playClip('work', 0.25);
+    biggs.playClip('sitFloor', 0.25);
     startEngine();
     if (!quiet) {
       // Another car on the platform? Name it — he moves it himself before
@@ -8937,7 +9087,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       options.onToast?.(
         blocker
           ? `${blocker.name} is on the platform — move it before you ride down`
-          : `Driving the ${v.name} · tap the map to pick a landmark`
+          : `Chauffeur has the ${v.name} · Biggs rides passenger · tap the map for a destination`
       );
     }
     emitStateSnapshot(true);
@@ -8946,13 +9096,14 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     if (!driving) return;
     // Never mid-elevator: he'd be stranded in the shaft between floors
     if (elevatorBusy(elevator.phase)) return;
-    // Mid auto-roll the car is moving with him in it; Cancel / I'll drive first
+    // Mid auto-roll the car is moving with him in it; Cancel first
     if (pickupTrip?.vehicle === driving && pickupTrip.phase !== 'ready') return;
     if (Math.abs(driving.state.speed) >= 0.7) {
-      options.onToast?.('Slow right down first, then park');
+      options.onToast?.('Chauffeur is still rolling — wait for the stop');
       return;
     }
     const v = driving;
+    if (v.chauffeur) v.chauffeur.visible = false;
     // Capture the in-car camera before anything changes: ease to the on-foot
     // follow in Nashville, or back onto the house framing in the garage
     if (v.state.y < -10 || isPerspectivePov()) startCamBlend(0.38);
@@ -9053,7 +9204,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     showroomFocusHoldTimer = 14;
     biggs.playClip('showroom', 0.3);
     if (!inCity) arriveInsideHouse();
-    options.onToast?.(`Parked the ${v.name}`);
+    options.onToast?.(`Chauffeur parked the ${v.name} — Biggs is out`);
     emitStateSnapshot(true);
   }
   function placeVehicle(v: DriveVehicle, dt: number, throttle: number) {
@@ -9186,6 +9337,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     // Continuity: stay matched to the leg he was on, not a parallel leg
     navProgress = routeProgress(navRoute, at, navProgress?.travelled);
     if (navProgress.arrived && at.y < -10) {
+      if (driving) chauffeurArrived = navRoute.destination.name;
       options.onToast?.(`You made it: ${navRoute.destination.name}`);
       navRoute = null;
       navProgress = null;
@@ -9199,6 +9351,15 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       options.onToast?.(`Rerouting · ${navProgress.instruction}`);
     }
   }
+  let routeCacheFor: unknown = null;
+  let routeCache: [number, number][] = [];
+  const cachedRoutePoints = (route: typeof navRoute): [number, number][] => {
+    if (route !== routeCacheFor) {
+      routeCacheFor = route;
+      routeCache = route ? route.points.map((pt) => [pt[0], pt[1]] as [number, number]) : [];
+    }
+    return routeCache;
+  };
   function emitDriveHud(dt: number, force = false) {
     if (!options.onDriveHud) return;
     driveHudAge += dt;
@@ -9229,7 +9390,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       instructionIn: navProgress?.instructionIn ?? 0,
       remaining: navProgress?.remaining ?? 0,
       turn: navProgress?.turn ?? 0,
-      routePoints: navRoute ? navRoute.points.map((pt) => [pt[0], pt[1]] as [number, number]) : [],
+      routePoints: cachedRoutePoints(navRoute),
       cars: driveVehicles.map((v) => ({ name: v.name, x: v.state.x, z: v.state.z, y: v.state.y })),
     });
   }
@@ -9262,15 +9423,34 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       biggs.root.rotation.y = state.yaw;
       return;
     }
-    const keySteer =
-      (pressedKeys.has('KeyD') || pressedKeys.has('ArrowRight') ? 1 : 0) -
-      (pressedKeys.has('KeyA') || pressedKeys.has('ArrowLeft') ? 1 : 0);
-    const keyThrottle =
-      (pressedKeys.has('KeyW') || pressedKeys.has('ArrowUp') ? 1 : 0) -
-      (pressedKeys.has('KeyS') || pressedKeys.has('ArrowDown') ? 1 : 0);
-    const steer = THREE.MathUtils.clamp(joystick.x + keySteer, -1, 1);
-    const throttle = THREE.MathUtils.clamp(joystick.y + keyThrottle, -1, 1);
-    const handbrake = pressedKeys.has('Space');
+    // Chauffeur drives; Biggs rides. No player steering/throttle anywhere:
+    // the chauffeur follows the GPS route, or waits for a destination.
+    let steer = 0;
+    let throttle = 0;
+    const handbrake = false;
+    if (driving.state.y < -10 && navRoute && navRoute.points.length > 1) {
+      const pts = routeStatePoints(navRoute);
+      let nearest = 0; let best = Infinity;
+      for (let i = 0; i < pts.length; i++) {
+        const d = Math.hypot(pts[i].x - driving.state.x, pts[i].z - driving.state.z);
+        if (d < best) { best = d; nearest = i; }
+      }
+      let look = pts[pts.length - 1]; let acc = 0;
+      for (let i = nearest; i < pts.length - 1; i++) {
+        acc += Math.hypot(pts[i + 1].x - pts[i].x, pts[i + 1].z - pts[i].z);
+        look = pts[i + 1];
+        if (acc > 22) break;
+      }
+      const desired = Math.atan2(look.x - driving.state.x, look.z - driving.state.z);
+      let diff = desired - driving.state.yaw;
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+      steer = THREE.MathUtils.clamp(-diff * 1.6, -1, 1); // steer>0 turns right = yaw decreases
+      const remaining = navProgress?.remaining ?? acc;
+      throttle = remaining < 8 ? -0.6 : remaining < 30 ? 0.18 : Math.abs(diff) > 0.9 ? 0.3 : 0.7;
+    } else if (driving.state.y < -10) {
+      throttle = Math.abs(driving.state.speed) > 0.6 ? -0.7 : 0; // brake to a stop, await destination
+    }
     // In Nashville the streets are real-size, so the car gets real speed;
     // round the house it stays gentle
     const inCity = driving.state.y < -10;
@@ -9389,8 +9569,13 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     if (Math.abs(throttle) > 0.35 && Math.abs(driving.state.speed) < 0.25) driveStuckFor += dt;
     else driveStuckFor = Math.max(0, driveStuckFor - dt * 2);
     updateNav(dt);
-    emitDriveHud(dt);
-    // Biggs rides in the driver's seat, hands to the wheel
+    if (chauffeurArrived && Math.abs(driving.state.speed) < 0.65) {
+      const destName = chauffeurArrived; chauffeurArrived = null;
+      if (destName === 'Back to the house' && nearTunnelMouth()) returnHome();
+      else { exitVehicle(); options.onToast?.(`Chauffeur parked at ${destName} — Biggs is out`); }
+      return;
+    }
+    // Biggs rides passenger; the chauffeur has the wheel
     const { state, seat } = driving;
     const cos = Math.cos(state.yaw);
     const sin = Math.sin(state.yaw);
@@ -9400,7 +9585,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       state.z - seat.x * sin + seat.z * cos
     );
     biggs.root.rotation.y = state.yaw;
-    if (biggs.getCurrentClip() !== 'work') biggs.playClip('work', 0.2);
+    if (biggs.getCurrentClip() !== 'sitFloor') biggs.playClip('sitFloor', 0.2);
     updateEngine(throttle);
   }
   function frameDrivingCamera(dt: number) {
@@ -9802,10 +9987,13 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     // cooked at full sharpness for ~11s before the first step down. 2.5s covers the opening texture
     // burst (long load gaps don't count toward it), and ~1s of sustained slow frames is proof enough;
     // a wrong step down still climbs back up below, and the saved level only ever moves one step.
-    if (gap > 0.25 || (age += gap) < 2.5) return;
-    slowFor = gap > 0.034 ? slowFor + gap : Math.max(0, slowFor - gap * 2);
-    smoothFor = gap < 0.02 ? smoothFor + gap : Math.max(0, smoothFor - gap * 4);
-    if (slowFor > 1.0) {
+    if (gap > 0.25 || (age += gap) < 1.2) return;
+    // Hard lag (under ~20fps) counts double so it reaches a step in ~0.3s;
+    // 24-30fps counts half — a GPU-bound 30fps still steps down instead of
+    // juddering at full sharpness forever, just more slowly.
+    slowFor = gap > 0.05 ? slowFor + gap * 2 : gap > 0.034 ? slowFor + gap : Math.max(0, slowFor - gap * 2); // capped-30fps phones never step down: blur wouldn't speed them
+    smoothFor = gap < 0.018 ? smoothFor + gap : Math.max(0, smoothFor - gap * 4);
+    if (slowFor > 0.6) {
       if (sharp && stillStep < STILL_STEPS.length - 1) {
         stillStep += 1;
         applyRatio();
@@ -9814,7 +10002,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
       } else {
         slowFor = 0;
       }
-    } else if (quality > 0 && retries > 0 && smoothFor > 4) {
+    } else if (quality > 0 && retries > 0 && smoothFor > 8) {
       retries -= 1;
       setQuality(quality - 1);
     }
@@ -10348,7 +10536,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   /** Moves him for this frame. False when he should carry on by himself. */
   function updateSteering(dt: number): boolean {
     if (slideRide) return true; // the chute has him
-    if (driving || elevator.phase !== 'idle') return false;
+    if (driving || passengerRide?.phase === 'riding' || elevator.phase !== 'idle') return false;
     // Walking to his chosen car (or standing by it ready to hop in): the
     // stick doesn't wander him off — Cancel on the prompt is the way out.
     // In Nashville the walk to the car is driven from the city branch below.
@@ -10647,7 +10835,9 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     shadowAge += dt;
     const every = moving
       ? isMobile
-        ? quality > 1
+        ? quality >= 2
+          ? 0.32
+          : quality >= 1
           ? 0.24
           : 0.16
         : 0.033
@@ -10797,7 +10987,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     },
   });
   const updateMirrors = (cam: any, dt: number) => {
-    if (!isWeakGpu && !contextLost && !paused) mirrors.update(cam, dt, isActive());
+    if (!isWeakGpu && !contextLost && !paused) mirrors.update(cam, dt, isActive(), quality);
   };
 
   let skipFrame = false;
@@ -10916,6 +11106,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     updateAutoMove(dt);
     updatePickupTrip(dt);
     updateDriving(dt);
+    updatePassengerRide(dt);
     // Watchdogs (Mike's phone test: floating, missing car, stuck, camera):
     // feet on the floor and full size whenever he's on foot downstairs,
     // and every car drawn whenever it's on his level
@@ -10965,9 +11156,8 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     const steered = updateSteering(dt);
     if (cityWalk) {
       updateNav(dt);
-      emitDriveHud(dt);
       // Let go of the stick mid-drop and he still lands
-      if (!steered && !driving && elevator.phase === 'idle' && !biggsBlend) settleCityGround(dt);
+      if (!steered && !driving && passengerRide?.phase !== 'riding' && elevator.phase === 'idle' && !biggsBlend) settleCityGround(dt);
     }
     if (steered) {
       showroomWanderTimer = 0;
@@ -12268,13 +12458,15 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
         if (pickupTrip.phase === 'ready') hopIn();
         return;
       }
-      if (label === 'Choose your car') return; // the three big buttons do it
+      if (label === 'Chauffeur · choose your car' || label === 'Call Uber · take the bus') return; // big buttons do it
+      if (label === 'Pick a destination on the map') { options.onToast?.('Tap the minimap / map and pick where the chauffeur takes you'); return; }
       if (label === 'Back to the house' && driving && nearTunnelMouth()) {
         returnHome();
         return;
       }
       if (label === 'Back to the house' && driving) {
-        returnToHouse();
+        if (driving.state.y < -10) setNavDestination('home'); // chauffeur drives home
+        else returnToHouse();
         return;
       }
       if (label === 'Ride down to Nashville' || label === 'Ride up to the garage') {
@@ -12282,28 +12474,37 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
         return;
       }
       if (label === 'Centre up on the platform' || label?.endsWith('is on the platform') || label?.startsWith('Clearing the ')) {
-        options.onToast?.(label === 'Centre up on the platform' ? 'Pull right onto the lit platform, then ride' : 'Move it first, then ride');
+        options.onToast?.(label === 'Centre up on the platform' ? 'Chauffeur is centring up on the platform' : 'Move it first, then ride');
         return;
       }
+      if (passengerRide) return;
       if (driving) { exitVehicle(); return; }
       const v = nearDriveVehicle();
-      if (v) { enterVehicle(v); return; }
+      if (v) { if (v.state.y > -10 && !cityWalk) chooseCar(v); else enterVehicle(v); return; }
       if (promptMarker) interactWith(promptMarker.target);
     },
     usePromptChoice: (index: number) => {
-      if (drivePromptLabel() !== 'Choose your car') return;
-      const names = ['Lifted Dually', 'Maybach Two-Tone', 'Turquoise Supercar'];
+      const label = drivePromptLabel();
+      if (label === 'Call Uber · take the bus') {
+        startPassengerRide(index === 0 ? 'uber' : 'bus');
+        return;
+      }
+      if (label !== 'Chauffeur · choose your car') return;
+      if (index === 2) { startPassengerRide('uber'); return; }
+      if (index === 3) { startPassengerRide('bus'); return; }
+      const names = ['Maybach Two-Tone', 'Turquoise Supercar'];
       const v = driveVehicles.find((car) => car.name === names[index]);
       if (v) chooseCar(v);
     },
     useSecondaryPrompt: () => {
       if (elevatorBusy(elevator.phase)) return;
       const secondary = driveSecondaryPromptLabel();
-      if (secondary === 'Cancel' || secondary === "I'll drive") cancelPickup();
-      else if (secondary?.startsWith('Drive the ')) {
-        const v = nearDriveVehicle();
-        if (v) enterVehicle(v);
-      } else if (secondary === 'Back to the house') returnToHouse();
+      if (secondary === 'Cancel') cancelPickup();
+      else if (secondary === 'Back to the house') {
+        if (driving && driving.state.y < -10 && !nearTunnelMouth()) setNavDestination('home');
+        else if (driving && nearTunnelMouth()) returnHome();
+        else returnToHouse();
+      }
       else if (secondary === 'Park · get out') exitVehicle();
     },
     playRadio: () => {

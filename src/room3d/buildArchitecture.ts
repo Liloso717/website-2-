@@ -376,7 +376,6 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   for (const bay of [
     { x: -5.9, z: 10.82, yaw: 1.5 },
     { x: -2.2, z: 10.82, yaw: 1.5 },
-    { x: 1.6, z: 10.82, yaw: 1.5 },
   ]) {
     const bayGroup = new THREE.Group();
     bayGroup.position.set(bay.x, 0.045, bay.z);

@@ -52,7 +52,7 @@ export const HOUSE_MENU: HouseMenuSection[] = [
       { id: 'ipod', name: 'iPod', note: 'In his hand, wheel and all' },
       { id: 'cave', name: 'Man cave', note: 'VIP lounge · Iron Meridian' },
       { id: 'dive', name: 'Giant cereal bowl', note: 'Off the high dive' },
-      { id: 'garage', name: 'Garage', note: 'The camo dually, under the neon smiley' },
+      { id: 'garage', name: 'Garage', note: 'Maybach & supercar, chauffeur on call' },
       { id: 'donut', name: 'Giant donut', note: 'Take a selfie' },
       { id: 'gym', name: 'Gym', note: 'Run on the treadmill' },
       { id: 'pool', name: 'Indoor pool', note: 'Float a while' },
