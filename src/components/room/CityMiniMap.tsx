@@ -12,7 +12,7 @@ import {
   freeRoamUnproject,
   type FreeRoamView,
 } from '../../room3d/miniMapDraw';
-import { formatNavDistance, NAV_DESTINATIONS, TELEPORT_DESTINATIONS } from '../../room3d/cityNav';
+import { formatNavDistance, NAV_DESTINATIONS } from '../../room3d/cityNav';
 import { toCity } from '../../room3d/cityDrive';
 import type { Spot } from '../../room3d/city/river';
 import type { DriveHudState } from '../../room3d/types';
@@ -37,8 +37,6 @@ interface CityMiniMapProps {
    * the HUD as `waypoint`.
    */
   onDropWaypoint?: (at: [number, number] | null) => void;
-  /** Easy teleport by destination id, from the ⚡ beside a place */
-  onTeleport?: (id: string) => void;
   onTriggerHaptic?: (ms: number) => void;
 }
 
@@ -70,7 +68,6 @@ export const CityMiniMap = React.memo(function CityMiniMap({
   onExpandedChange,
   onPickDestination,
   onDropWaypoint,
-  onTeleport,
   onTriggerHaptic,
 }: CityMiniMapProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -493,7 +490,7 @@ export const CityMiniMap = React.memo(function CityMiniMap({
                 )}
               </div>
               <div className="text-[11px] font-bold text-[#F4D482] leading-tight">
-                Tap map for a pin · ⚡ teleports · drag to look
+                Tap map for a pin · drag to look
               </div>
             </div>
             <button
@@ -566,7 +563,7 @@ export const CityMiniMap = React.memo(function CityMiniMap({
             }}
             className="flex min-h-[44px] w-full items-center justify-between px-4 text-left text-[12px] font-extrabold text-[#F4D482] cursor-pointer active:bg-white/5"
           >
-            <span>Places — tap a name to route, ⚡ to teleport</span>
+            <span>Places — tap a name to route</span>
             <span aria-hidden>{placesOpen ? '▴' : '▾'}</span>
           </button>
           {placesOpen && (
@@ -593,20 +590,6 @@ export const CityMiniMap = React.memo(function CityMiniMap({
                 >
                   {dest.name}
                 </button>
-                {onTeleport && TELEPORT_DESTINATIONS.some((t) => t.id === dest.id) && (
-                  <button
-                    type="button"
-                    aria-label={`Teleport to ${dest.name}`}
-                    title={`Teleport to ${dest.name}`}
-                    onClick={() => {
-                      onTriggerHaptic?.(10);
-                      onTeleport(dest.id);
-                    }}
-                    className="min-h-[44px] min-w-[44px] shrink-0 rounded-xl bg-[#D8B15A] text-[#0C3A3D] text-sm font-extrabold cursor-pointer active:scale-95"
-                  >
-                    ⚡
-                  </button>
-                )}
                 </div>
               ))}
               {destinationId && (

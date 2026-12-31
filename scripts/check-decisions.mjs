@@ -44,6 +44,11 @@ absent(/\bvalet\b/i, 'Valet stays removed');
 absent(/\bblitz\b/i, 'BLITZ stays shelved');
 absent(/paramount\s*\+|paramount plus/i, 'Paramount+ stays shelved');
 absent(/musicPhone|music-phone|music phone/i, 'Music phone stays out');
+// Teleport removed, places kept (Mike 2026-12-30): no teleport sheet/
+// destinations/buttons or HUD Go-to menu — Nashville places stay for info
+// and GPS routing to walk/drive; stairs and the car elevator stay.
+absent(/TeleportSheet|TELEPORT_DESTINATIONS|teleportTo|onTeleport/, 'Teleport places stay removed');
+absent(/⚡ Teleport|Teleport destinations/, 'Teleport buttons stay removed');
 // (Scoped to the AI-chat copy in server.ts: ClassicIpodPlayer's own comments
 // still call its in-house open state a floating widget, which is fine.)
 {

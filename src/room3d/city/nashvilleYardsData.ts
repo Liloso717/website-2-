@@ -15,9 +15,6 @@
 /** The development grounds: towers, podium, plaza — no through streets */
 export const NASHVILLE_YARDS = { r0: -280, r1: -140, o0: 456, o1: 596 };
 
-/** Where teleporting on foot lands: the plaza, facing the towers and sign */
-export const NASHVILLE_YARDS_LANDING: [number, number] = [-196, 512];
-
 export function inNashvilleYards(r: number, o: number, pad = 0): boolean {
   return (
     r >= NASHVILLE_YARDS.r0 - pad &&

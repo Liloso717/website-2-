@@ -29,7 +29,7 @@ import { buildDrivewayCars } from './buildCars';
 import type { CarInteriorHandle } from './buildCarInterior';
 import { pauseCarStation, stationNow } from '../services/stationPlayer';
 import { CAR_BAYS, CITY_BAY, CITY_EXIT_SPOT, CITY_SPARE_BAYS, elevatorBusy, footprintOf, footprintSeparation, inCityWalkCorridor, planAutoMove, PLATFORM_SPOT, resolveVehicleCollision, sameDriveLevel, SPARE_BAYS, stageCityCar, stepAutoMove, stepVehicle, type AutoMoveRun, type CarBay, type DriveBoundary, type SolidRect, type VehicleSpec, type VehicleState } from './driveVehicles';
-import { NAV_DESTINATIONS, planRoute, planRouteToPoint, routeProgress, TELEPORT_DESTINATIONS, type NavProgress, type NavRoute } from './cityNav';
+import { NAV_DESTINATIONS, planRoute, planRouteToPoint, routeProgress, type NavProgress, type NavRoute } from './cityNav';
 import { buildCarElevator } from './buildCarElevator';
 import {
   buildCitySolidIndex,
@@ -356,8 +356,6 @@ export interface VillaSceneController {
   setNavDestination: (id: string | null) => void;
   /** Free-roam waypoint in city coords [right, out], or null to clear */
   setNavWaypoint: (at: [number, number] | null) => void;
-  /** Easy teleport by destination id (TELEPORT_DESTINATIONS). In a car the car comes too; Home is the house/garage. */
-  teleportTo: (id: string) => boolean;
   /** Back to the chase camera behind the car/Biggs */
   recenterCamera: () => void;
   /** Smoothly zoom/pan in or out in any active POV (1st, 2nd, or 3rd person). */
@@ -4011,7 +4009,7 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
   // TRAP DOOR FUN SLIDE: step on the door by the ledge, fall through,
   // ride the chute over the tall hall, launch off the lip into the cereal.
   // One state machine owns him for the whole ride; anything that sends him
-  // somewhere else (teleport, a tap, the stick home) cancels it cleanly.
+  // somewhere else (a tap, the stick home) cancels it cleanly.
   // =========================================================
   type SlidePhase = 'step' | 'drop' | 'ride' | 'dive' | 'settle';
   let slideRide: {
@@ -9240,145 +9238,6 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     options.onToast?.(`Waypoint set · ${navProgress.instruction}`);
     emitDriveHud(1, true);
   }
-  /**
-   * Easy teleport: one tap and he's there, grounded, facing the place,
-   * camera easing over with free orbit. On foot he lands on the path,
-   * plaza or sidewalk; in a car the car comes too and lands parked on the
-   * street by it (never stacked on another car). Home on foot is inside
-   * the house, in a car it's his garage bay — no walking home, ever.
-   */
-  function teleportTo(id: string): boolean {
-    const dest = TELEPORT_DESTINATIONS.find((d) => d.id === id);
-    if (!dest) return false;
-    if (elevatorBusy(elevator.phase)) {
-      options.onToast?.('One second — elevator moving');
-      return false;
-    }
-    const yawToward = (from: [number, number], to: [number, number]) =>
-      Math.atan2(-(to[0] - from[0]), to[1] - from[1]);
-    // Teleport is also the unstuck button: whatever stale transition was
-    // half-finished, it stops here and he lands in a known-good state
-    cancelStaleTransitions();
-    pickupTrip = null;
-    autoMoveQueue.length = 0;
-    if (autoMove) cancelAutoMoveFor(autoMove.vehicle);
-    navRoute = null;
-    navProgress = null;
-    cityFallSpeed = 0;
-
-    if (dest.id === 'home') {
-      if (driving) {
-        returnToHouse();
-        return true;
-      }
-      startCamBlend(0.5, null, true);
-      endAct();
-      seat = null;
-      seatNext = null;
-      satDown = false;
-      waypoints = [];
-      steering = false;
-      biggsBlend = null;
-      cityWalk = false;
-      currentFloor = 'downstairs';
-      activityMode = targetPose = activePose = 'showroom';
-      // Platform back up in the garage, unless a car is assigned to it
-      // or parked on it at either level
-      if (!elevatorOccupant() && !platformOccupant(0) && !platformOccupant(CITY_STREET_Y)) {
-        elevator.y = 0;
-        elevator.rails = 0;
-        elevator.walkRider = false;
-        carElevator.setPlatformY(0);
-        carElevator.setRails(0);
-        carElevator.setIndicator(false, false);
-      }
-      biggs.root.position.copy(OPEN_SPOT);
-      biggs.root.rotation.y = 0.2;
-      biggs.playClip('showroom', 0.3);
-      showroomFocusHoldTimer = 14;
-      arriveInsideHouse();
-      controls.target.set(OPEN_SPOT.x, LOWER_Y + 0.95, OPEN_SPOT.z);
-      camera.position.set(OPEN_SPOT.x + 4.6, LOWER_Y + 4.2, OPEN_SPOT.z + 7.6);
-      camera.lookAt(controls.target);
-      options.onToast?.('🏠 Home');
-      emitStateSnapshot(true);
-      emitDriveHud(1, true);
-      return true;
-    }
-
-    ensureSkyline();
-    startCamBlend(0.55, null, true);
-    if (driving) {
-      const v = driving;
-      const yaw = yawToward(dest.car, dest.carFace);
-      // Land clear of the other cars: nudge along the street if one's there
-      const along: [number, number] = [Math.sin(yaw) * -1, Math.cos(yaw)];
-      let spot: CarBay | null = null;
-      for (const shift of [0, 14, -14, 28, -28, 42, -42]) {
-        const at = toState(dest.car[0] + along[0] * shift, dest.car[1] + along[1] * shift);
-        const bay: CarBay = { x: at.x, z: at.z, yaw };
-        const wasY = v.state.y;
-        v.state.y = CITY_STREET_Y;
-        const clear = spotClearFor(v, bay, 0.4);
-        v.state.y = wasY;
-        if (clear) {
-          spot = bay;
-          break;
-        }
-      }
-      const bay = spot ?? { ...toState(dest.car[0], dest.car[1]), yaw };
-      v.state.x = bay.x;
-      v.state.z = bay.z;
-      v.state.y = CITY_STREET_Y;
-      v.state.yaw = yaw;
-      v.state.speed = 0;
-      v.state.steer = 0;
-      v.state.smoothThrottle = 0;
-      v.state.yawRate = 0;
-      v.state.longAccel = 0;
-      v.group.rotation.x = 0;
-      v.group.rotation.z = 0;
-      placeVehicle(v, 0.016, 0);
-      const { state, seat: carSeat } = v;
-      const cos = Math.cos(state.yaw);
-      const sin = Math.sin(state.yaw);
-      biggs.root.position.set(
-        state.x + carSeat.x * cos + carSeat.z * sin,
-        state.y + carSeat.y,
-        state.z - carSeat.x * sin + carSeat.z * cos
-      );
-      biggs.root.rotation.y = state.yaw;
-      biggs.root.visible = !driverPov;
-      chaseReady = false;
-      options.onToast?.(`⚡ ${dest.name} — parked up, drive on`);
-      emitStateSnapshot(true);
-      emitDriveHud(1, true);
-      return true;
-    }
-
-    endAct();
-    seat = null;
-    seatNext = null;
-    satDown = false;
-    waypoints = [];
-    steering = false;
-    biggsBlend = null;
-    const at = toState(dest.walk[0], dest.walk[1]);
-    cityWalk = true;
-    currentFloor = 'downstairs';
-    activityMode = 'walk';
-    biggs.root.position.set(at.x, cityGroundY(at.x, at.z) + LOWER_Y, at.z);
-    biggs.root.rotation.y = yawToward(dest.walk, dest.face);
-    arrivalFacingY = biggs.root.rotation.y;
-    biggs.root.scale.setScalar(1);
-    biggs.root.visible = povMode !== 'first-person';
-    biggs.playClip('showroom', 0.3);
-    chaseReady = false;
-    options.onToast?.(`⚡ ${dest.name}`);
-    emitStateSnapshot(true);
-    emitDriveHud(1, true);
-    return true;
-  }
   function updateNav(dt: number) {
     if (!navRoute || (!driving && !cityWalk)) return;
     navCheckAge += dt;
@@ -12730,7 +12589,6 @@ export function createVillaScene(options: VillaSceneOptions): VillaSceneControll
     setDriverPov,
     toggleDriverPov,
     setNavDestination,
-    teleportTo,
     setNavWaypoint,
     recenterCamera,
     zoomCamera,

@@ -99,42 +99,6 @@ export const NAV_DESTINATIONS: NavDestination[] = [
   })),
 ];
 
-/**
- * Easy teleport spots: a safe place to land on foot (path, plaza or
- * sidewalk, facing the landmark) and, when he's in a car, the street spot
- * the car lands on instead. City coordinates. Home is special-cased in
- * the scene: on foot it's inside the house, in a car it's the garage bay.
- */
-export interface TeleportDestination {
-  id: string;
-  name: string;
-  walk: Spot;
-  face: Spot;
-  car: Spot;
-  carFace: Spot;
-}
-
-export const TELEPORT_DESTINATIONS: TeleportDestination[] = [
-  { id: 'home', name: '🏠 Home', walk: [9.28, 24], face: [9.28, 60], car: [9.28, 24], carFace: [9.28, 60] },
-  { id: 'centennial-park', name: 'Centennial Park', walk: [-421, 502], face: [-468, 502], car: [-455, 604], carFace: [-455, 520] },
-  { id: 'nashville-yards', name: 'Nashville Yards', walk: [-196, 512], face: [-205, 565], car: [-210, 448], carFace: [-210, 540] },
-  { id: 'broadway', name: 'Lower Broadway', walk: [4, 300], face: [-6, 430], car: [-6, 292], carFace: [-6, 430] },
-  { id: 'songteller', name: "Dolly's SongTeller", walk: [72, 352], face: [48, 342], car: [72, 370], carFace: [-6, 370] },
-  { id: 'capitol', name: 'State Capitol', walk: [618, 604], face: [696, 604], car: [618, 604], carFace: [696, 604] },
-  { id: 'bicentennial-mall', name: 'Bicentennial Mall', walk: [700, 682], face: [700, 810], car: [700, 682], carFace: [618, 682] },
-  { id: 'sounds', name: 'Sounds Stadium', walk: [462, 604], face: [462, 682], car: [462, 604], carFace: [540, 604] },
-  { id: 'east-bank', name: 'East Bank Stadium', walk: [150, 24], face: [322, -28], car: [118, 24], carFace: [220, 24] },
-  { id: 'bus-station', name: 'WeGo Central', walk: [228, 430], face: [189, 415], car: [228, 448], carFace: [228, 370] },
-  { id: 'fisk', name: 'Fisk University', walk: [1008, 1062], face: [1080, 1082], car: [1008, 1040], carFace: [1008, 1140] },
-  { id: 'locker-room', name: 'The Locker Room', walk: [1265, 1194], face: [1291, 1194], car: [1242, 1194], carFace: [1242, 1280] },
-  { id: 'war-memorial', name: 'War Memorial', walk: [579, 610], face: [579, 565], car: [579, 604], carFace: [500, 604] },
-  { id: 'symphony', name: 'Symphony Center', walk: [-78, 452], face: [-78, 409], car: [-84, 448], carFace: [-160, 448] },
-  { id: 'music-city-center', name: 'Music City Center', walk: [-165, 600], face: [-201, 600], car: [-162, 600], carFace: [-162, 690] },
-  { id: 'municipal-auditorium', name: 'Municipal Auditorium', walk: [345, 444], face: [345, 409], car: [345, 448], carFace: [430, 448] },
-  { id: 'farmers-market', name: "Farmers' Market", walk: [622, 799], face: [579, 799], car: [618, 799], carFace: [618, 890] },
-  { id: 'bna', name: 'BNA Airport', walk: [976, -255], face: [1015, -255], car: [982, -282], carFace: [982, -190] },
-];
-
 export interface NavRoute {
   destination: NavDestination;
   /** City-coordinate polyline from the car to the destination */

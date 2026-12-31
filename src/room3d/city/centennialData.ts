@@ -21,9 +21,6 @@ export const PARTHENON = { r: -468, o: 502, halfLong: 35, halfWide: 16, podiumY:
 /** Lake Watauga, east of the Parthenon the way it really sits */
 export const LAKE_WATAUGA = { r: -395, o: 502, radiusR: 16, radiusO: 30 };
 
-/** Where teleporting on foot lands: the path in front of the east steps */
-export const CENTENNIAL_LANDING: [number, number] = [-421, 502];
-
 /** Is this point on the park grounds? */
 export function inCentennialPark(r: number, o: number, pad = 0): boolean {
   return (
