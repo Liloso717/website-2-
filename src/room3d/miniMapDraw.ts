@@ -380,7 +380,7 @@ function drawGrounds(ctx: CanvasRenderingContext2D, w: number, h: number, view: 
   // State coords: x east-ish, z out front. Fit the grounds.
   const x0 = -13.5;
   const x1 = 8;
-  const z0 = -7.2; // includes the logistics annex behind the showroom
+  const z0 = -7.2; // includes the blank room annex behind the showroom
   const z1 = 13.5;
   const scale = Math.min(w / (x1 - x0), h / (z1 - z0));
   const ox = (w - (x1 - x0) * scale) / 2;
@@ -394,7 +394,7 @@ function drawGrounds(ctx: CanvasRenderingContext2D, w: number, h: number, view: 
   rect(x0, z0, x1, z1, night ? '#12241c' : '#b7d3a8'); // lawn
   rect(-12.4, 7.4, 7.1, 12.7, night ? '#2a3138' : '#9aa0a3'); // forecourt
   rect(-6.95, -3.75, 6.3, 7.95, night ? '#3a2f28' : '#d8c3a5'); // house
-  rect(0.83, -6.67, 5.97, -3.76, night ? '#3a2f28' : '#d8c3a5'); // logistics annex
+  rect(0.83, -6.67, 5.97, -3.76, night ? '#3a2f28' : '#d8c3a5'); // blank room annex
   rect(-11.8, -0.5, -6.76, 7.21, night ? '#24313d' : '#c7d2dc'); // garage
   // Elevator platform
   ctx.strokeStyle = '#2dd4bf';

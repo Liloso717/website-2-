@@ -4,7 +4,7 @@
  */
 
 import { DOOR } from './buildBackyard';
-import { DELIVERY_DOOR, LOGISTICS, LOGISTICS_DOOR } from './buildLogistics';
+import { BLANK_ROOM, BLANK_ROOM_DOOR } from './buildBlankRoom';
 import { BACK_WAY, CLOSET, DEEPER, FRONT_DOOR, GARAGE, HALL, HALL_DOORWAY, LANDING_DOORWAY, LANDING_WAY, LIBRARY } from './houseSize';
 
 type Box = [x0: number, x1: number, z0: number, z1: number];
@@ -21,12 +21,11 @@ const DOWNSTAIRS: Box[] = [
   ...EVERYWHERE,
   [-7.1, -6.6, -4.1, GARAGE.z0],
   [-7.9, DOOR.x0, -4.05, -3.55],
-  [DOOR.x1, LOGISTICS_DOOR.x0, -4.05, -3.55], // back wall, logistics doorway open
-  [LOGISTICS_DOOR.x1, 7.3, -4.05, -3.55],
-  [LOGISTICS.x0 - 0.12, LOGISTICS.x0, LOGISTICS.z0, LOGISTICS.z1], // logistics west wall
-  [LOGISTICS.x1, LOGISTICS.x1 + 0.12, LOGISTICS.z0, LOGISTICS.z1], // logistics east wall
-  [LOGISTICS.x0, DELIVERY_DOOR.x0, LOGISTICS.z0 - 0.12, LOGISTICS.z0], // logistics south, delivery door open
-  [DELIVERY_DOOR.x1, LOGISTICS.x1, LOGISTICS.z0 - 0.12, LOGISTICS.z0],
+  [DOOR.x1, BLANK_ROOM_DOOR.x0, -4.05, -3.55], // back wall, blank room doorway open
+  [BLANK_ROOM_DOOR.x1, 7.3, -4.05, -3.55],
+  [BLANK_ROOM.x0 - 0.12, BLANK_ROOM.x0, BLANK_ROOM.z0, BLANK_ROOM.z1], // blank room west wall
+  [BLANK_ROOM.x1, BLANK_ROOM.x1 + 0.12, BLANK_ROOM.z0, BLANK_ROOM.z1], // blank room east wall
+  [BLANK_ROOM.x0, BLANK_ROOM.x1, BLANK_ROOM.z0 - 0.12, BLANK_ROOM.z0], // blank room south wall, solid
   [-0.8, -0.52, BACK_WAY.z1, HALL_DOORWAY.z0],
   [-0.8, -0.52, HALL_DOORWAY.z1, 1.85 + DEEPER],
   [-3.3, -0.52, HALL.z0 - 0.14, HALL.z0 + 0.02],

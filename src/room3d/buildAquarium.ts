@@ -1565,7 +1565,7 @@ export function buildAquarium(): { museum: THREE.Group; biggs: THREE.Group; pill
   const lookScratch = new THREE.Vector3();
   const speciesMeshes = [...new Set(fish.map((f) => f.mesh))];
   const centre = new THREE.Vector3(CX, 5.2, 0.4);
-  const swimIntervalMs = typeof window !== 'undefined' && (window.innerWidth <= 900 || (navigator.maxTouchPoints ?? 0) > 1) ? 50 : 33;
+  const swimIntervalMs = 33;
   let last = 0;
   let lastT = performance.now() / 1000;
   let flakesDirty = true;

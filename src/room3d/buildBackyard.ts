@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { Joiner, leaves, paintGameSign, palm, place, seeded, TEAM_HEX, tint, type Tint } from '../squads/shapes';
 import { BACK_WINDOWS, wallPieces } from './houseSize';
-import { LOGISTICS_DOOR } from './buildLogistics';
+import { BLANK_ROOM_DOOR } from './buildBlankRoom';
 import { buildPatio, PATIO, PATIO_SOLID, PATIO_Z, type PatioHandle } from './buildPatio';
 import { groundShapes, RIVER } from './buildRiver';
 import { buildCoatedLogo } from './buildStorefrontSign';
@@ -41,7 +41,7 @@ function bakeBackyardCanvasTexture(canvas: HTMLCanvasElement, maxMobileDim: numb
       dt.generateMipmaps = true;
       dt.minFilter = THREE.LinearMipmapLinearFilter;
       dt.magFilter = THREE.LinearFilter;
-      dt.anisotropy = 2;
+      dt.anisotropy = 4;
       dt.needsUpdate = true;
       return dt;
     }
@@ -82,10 +82,10 @@ export const OUTSIDE_Z = -3.8;
 /** The house's back wall either side of the door, and the cover out in the yard: x0, x1, z0, z1 */
 export const YARD_SOLID: [number, number, number, number][] = [
   [-7.9, DOOR.x0, -4.05, -3.52],
-  // Back wall either side of the logistics doorway (where the showroom
-  // mirror was): the doorway itself stays open into logistics
-  [DOOR.x1, LOGISTICS_DOOR.x0, -4.05, -3.52],
-  [LOGISTICS_DOOR.x1, 7.3, -4.05, -3.52],
+  // Back wall either side of the blank room doorway (where the showroom
+  // mirror was): the doorway itself stays open into the blank room
+  [DOOR.x1, BLANK_ROOM_DOOR.x0, -4.05, -3.52],
+  [BLANK_ROOM_DOOR.x1, 7.3, -4.05, -3.52],
 ];
 
 interface Cover {
@@ -133,7 +133,7 @@ export function wallWithDoorway(mat: THREE.Material, x: number, y: number, z: nu
   const right = x + w / 2;
   const bottom = y - h / 2;
   const top = y + h / 2;
-  const openings = [{ x0: DOOR.x0, x1: DOOR.x1, y0: bottom, y1: DOOR.top }, { x0: LOGISTICS_DOOR.x0, x1: LOGISTICS_DOOR.x1, y0: bottom, y1: LOGISTICS_DOOR.top }, BACK_WINDOWS.shop];
+  const openings = [{ x0: DOOR.x0, x1: DOOR.x1, y0: bottom, y1: DOOR.top }, { x0: BLANK_ROOM_DOOR.x0, x1: BLANK_ROOM_DOOR.x1, y0: bottom, y1: BLANK_ROOM_DOOR.top }, BACK_WINDOWS.shop];
   return wallPieces({ x0: left, x1: right, y0: bottom, y1: top }, openings).map(({ x0, x1, y0, y1 }) => {
     const geo = new THREE.BoxGeometry(x1 - x0, y1 - y0, d);
     const uv = geo.getAttribute('uv');
@@ -265,7 +265,7 @@ export function buildBackyard(): BackyardHandle {
   strip(0.1, l + 0.1, YARD.x1 + 0.01, (YARD.z0 + YARD.z1) / 2);
   strip(w + 0.12, 0.1, (YARD.x0 + YARD.x1) / 2, YARD.z0 - 0.01);
   const art = paintGround();
-  const map = bakeBackyardCanvasTexture(art, 512);
+  const map = bakeBackyardCanvasTexture(art, 4096);
   const groundMat = new THREE.MeshStandardMaterial({ map, roughness: 0.94, alphaTest: 0.5 });
   groundMat.addEventListener('dispose', () => {
     map.dispose();
@@ -461,7 +461,7 @@ export function buildBackyard(): BackyardHandle {
   const WALL_Z = -3.95;
   const windowGlass = new THREE.MeshStandardMaterial({ color: 0xdff1f6, transparent: true, opacity: 0.1, roughness: 0.05, metalness: 0.1, depthWrite: false, side: THREE.DoubleSide });
   const skin = (x0: number, x1: number, y0: number, y1: number, color: Tint) =>
-    wallPieces({ x0, x1, y0, y1 }, [{ x0: DOOR.x0, x1: DOOR.x1, y0: 0, y1: DOOR.top }, { x0: LOGISTICS_DOOR.x0, x1: LOGISTICS_DOOR.x1, y0: 0, y1: LOGISTICS_DOOR.top }, ...Object.values(BACK_WINDOWS)]).forEach((p) =>
+    wallPieces({ x0, x1, y0, y1 }, [{ x0: DOOR.x0, x1: DOOR.x1, y0: 0, y1: DOOR.top }, { x0: BLANK_ROOM_DOOR.x0, x1: BLANK_ROOM_DOOR.x1, y0: 0, y1: BLANK_ROOM_DOOR.top }, ...Object.values(BACK_WINDOWS)]).forEach((p) =>
       box(back, p.x1 - p.x0, p.y1 - p.y0, 0.06, (p.x0 + p.x1) / 2, (p.y0 + p.y1) / 2, WALL_Z, color, 0)
     );
   const stucco = tint(0xcfc8bb);
@@ -497,9 +497,9 @@ export function buildBackyard(): BackyardHandle {
   // Door frame, awning and lamps
   [DOOR.x0 - 0.04, DOOR.x1 + 0.04].forEach((x) => box(back, 0.1, DOOR.top + 0.06, 0.42, x, DOOR.top / 2 + 0.03, -3.82, black, 0.01));
   box(back, DOOR.x1 - DOOR.x0 + 0.18, 0.1, 0.42, DOOR_X, DOOR.top + 0.04, -3.82, black, 0.01);
-  box(back, 2.1, 0.09, 0.95, DOOR_X, DOOR.top + 0.28, -4.4, black);
-  backGlow.add(place(softBox(1.96, 0.025, 0.03, 0.008, 1), DOOR_X, DOOR.top + 0.22, -4.83), tint(TEAM_HEX.orange, 2));
-  [-0.92, 1.16].forEach((x) => {
+  box(back, 1.7, 0.09, 0.95, DOOR_X, DOOR.top + 0.28, -4.4, black); // clear of the blank room (x0 0.95)
+  backGlow.add(place(softBox(1.6, 0.025, 0.03, 0.008, 1), DOOR_X, DOOR.top + 0.22, -4.83), tint(TEAM_HEX.orange, 2));
+  [-0.92, 0.82].forEach((x) => { // east lamp west of the blank room
     box(back, 0.1, 0.34, 0.12, x, 1.85, -4.04, black);
     backGlow.add(place(new THREE.SphereGeometry(0.075, 12, 10), x, 1.85, -4.14), tint(0xffb066, 1.6));
   });
@@ -518,7 +518,7 @@ export function buildBackyard(): BackyardHandle {
 
   // ---------- the sign, on the house and on the far fence ----------
   const signArt = paintGameSign();
-  const signMap = bakeBackyardCanvasTexture(signArt, 512);
+  const signMap = bakeBackyardCanvasTexture(signArt, 4096);
   const signMat = new THREE.MeshStandardMaterial({ map: signMap, emissive: 0xffffff, emissiveMap: signMap, emissiveIntensity: 0.5, roughness: 0.45 });
   signMat.addEventListener('dispose', () => {
     signMap.dispose();

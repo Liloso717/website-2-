@@ -7,7 +7,7 @@
 export type HouseMenuId =
   | 'smooth' | 'sofa' | 'ledge' | 'billboard'
   | 'bookme' | 'calendar' | 'map' | 'globe' | 'closet' | 'museum' | 'library' | 'bio' | 'pc'
-  | 'shop' | 'logistics' | 'lookbook' | 'radio' | 'ipod' | 'cave' | 'dive' | 'donut' | 'gym' | 'pool'
+  | 'shop' | 'blankRoom' | 'lookbook' | 'radio' | 'ipod' | 'cave' | 'dive' | 'donut' | 'gym' | 'pool'
   | 'river' | 'runway' | 'daybed' | 'fire' | 'field'
   | 'newsletter' | 'bitcoin' | 'garage' | 'clock';
 
@@ -45,7 +45,7 @@ export const HOUSE_MENU: HouseMenuSection[] = [
     title: 'First floor',
     items: [
       { id: 'shop', name: 'Showroom', note: 'Official merch on the rack' },
-      { id: 'logistics', name: 'Logistics', note: 'Printful Shopify merch racks, packing & delivery' },
+      { id: 'blankRoom', name: 'Blank Room', note: 'Empty room behind the showroom' },
       { id: 'lookbook', name: 'Lookbook', note: 'Flip through the magazine' },
       { id: 'clock', name: 'Shop clock', note: 'Nashville time and live site visits' },
       { id: 'radio', name: 'Radio', note: 'AM/FM, his songs' },

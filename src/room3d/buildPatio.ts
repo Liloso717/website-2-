@@ -59,7 +59,7 @@ export const PATIO_SOLID: [number, number, number, number][] = [
   [DAYBED.x - 1.05, DAYBED.x + 1.05, DAYBED.z - 0.6, DAYBED.z + 0.55],
   [-7.1, -6.05, -6.45, -4.9], // loungers either side of it
   [-2.7, -1.85, -6.45, -4.9],
-  [2.6, 6.7, -7.95, -6.7], // bar and kitchen (shifted south for logistics annex)
+  [2.6, 6.7, -7.95, -6.7], // bar and kitchen (shifted south for blank room annex)
   [2.95, 5.35, -8.55, -8.1], // stools
   [FIRE.x - 0.62, FIRE.x + 0.62, FIRE.z - 0.62, FIRE.z + 0.62],
   [2.2, 6.6, -11.75, -10.75], // sofa, back and side
@@ -393,8 +393,8 @@ export function buildPatio(): PatioHandle {
     solid.add(place(new THREE.SphereGeometry(0.04, 10, 8), x + (k ? -0.3 : 0.3), 2.52, z - 0.35), gold);
   });
 
-  // ---------- bar and grill, south of the logistics annex ----------
-  // (shifted south 2026-12-31: logistics took the back-of-showroom strip)
+  // ---------- bar and grill, south of the blank room annex ----------
+  // (shifted south 2026-12-31: the blank room took the back-of-showroom strip)
   const barX = 4.15;
   box(3.1, 0.92, 0.5, barX, 0.52, -7.75, stone, 0.02);
   for (let i = 0; i < 21; i++) box(0.09, 0.84, 0.03, barX - 1.45 + i * 0.145, 0.5, -8.01, teak, 0.01);

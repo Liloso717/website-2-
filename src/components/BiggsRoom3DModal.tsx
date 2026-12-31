@@ -1957,9 +1957,9 @@ export function BiggsRoom3DModal({
       villa?.goToRoof('sit');
     } else if (id === 'ledge' || id === 'garage') {
       handleGoTo(id);
-    } else if (id === 'logistics') {
+    } else if (id === 'blankRoom') {
       setActivityMode('showroom');
-      villa?.goToLogistics();
+      villa?.goToBlankRoom();
     } else if (id === 'clock') {
       setActivityMode('showroom');
       villa?.goToClock();

@@ -104,14 +104,14 @@ function printed(w: number, h: number, draw: (ctx: CanvasRenderingContext2D, w: 
       dt.generateMipmaps = true;
       dt.minFilter = THREE.LinearMipmapLinearFilter;
       dt.magFilter = THREE.LinearFilter;
-      dt.anisotropy = 2;
+      dt.anisotropy = 4;
       dt.needsUpdate = true;
       return dt;
     }
   }
   const map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace;
-  map.anisotropy = isMobile ? 2 : 8;
+  map.anisotropy = isMobile ? 4 : 8;
   map.addEventListener('dispose', () => releaseCanvas(canvas));
   return map;
 }
@@ -621,7 +621,7 @@ export function buildUgcStudio(mats: StudioMaterials, _reel: VideoReelHandle): U
   // =========================================================
   // GYM: clean wall design, a treadmill and a dumbbell bigger than he is wide
   // (Mike: only 2 mirrors in the house — closet, bed ceiling;
-  // the showroom mirror became the logistics doorway, and the
+  // the showroom mirror became the blank room doorway, and the
   // giant VIP wall mirror came out; framed
   // see-through teal epoxy tiger panels stand where it was)
   // =========================================================

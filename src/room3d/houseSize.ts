@@ -79,7 +79,7 @@ export interface Opening {
 /** Windows in the back wall, looking out at the pool, the stage and the field */
 export const BACK_WINDOWS: Record<'shop' | 'studio' | 'landing', Opening> = {
   /** Up over the lockers */
-  shop: { x0: 0.95, x1: 5.45, y0: 2.45, y1: 3.04 }, // sill clears the logistics doorway head (2.35)
+  shop: { x0: 0.95, x1: 5.45, y0: 2.45, y1: 3.04 }, // sill clears the blank room doorway head (2.35)
   /** Over the indoor pool, onto the outdoor one */
   studio: { x0: -6.35, x1: -4.42, y0: 0.95, y1: 2.12 },
   /** At the top of the stairs */
@@ -129,8 +129,6 @@ export const ROOF = {
  * and the stools. He stands between the stools, at `standX`, with the menu on the counter next to him.
  */
 export const BAR = { x: 4.62, z: 3.7, long: 2.5, top: 1.08, back: 5.5, stoolX: 3.98, stools: [2.86, 4.56], standX: 3.86, menuZ: 3.28 };
-/** Biggs's pool table, moved onto the front-west half of the rooftop patio across from the hydration bar */
-export const ROOF_POOL_TABLE = { x: 2.30, z: 3.70, w: 1.36, d: 2.50 };
 
 /** The glass case with his jewelry in it, out in the middle of the shop */
 export const JEWELRY_CASE = { x: 2.3, z: 3.0 };
