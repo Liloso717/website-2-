@@ -12,6 +12,45 @@ import { groundShapes, RIVER } from './buildRiver';
 import { buildCoatedLogo } from './buildStorefrontSign';
 import { softBox } from './softBox';
 import { createEpoxyFloorBacking, createEpoxyTigerFloor } from './marble';
+import { extractCanvasRgbaAndRelease, isMobileOrLowMemDevice, releaseCanvas } from '../dressup/utils/mobilePerf';
+
+function bakeBackyardCanvasTexture(canvas: HTMLCanvasElement, maxMobileDim: number): THREE.Texture {
+  const isMobile = isMobileOrLowMemDevice();
+  if (isMobile) {
+    let source = canvas;
+    const largest = Math.max(canvas.width, canvas.height);
+    if (largest > maxMobileDim) {
+      const scale = maxMobileDim / largest;
+      const small = document.createElement('canvas');
+      small.width = Math.max(1, Math.round(canvas.width * scale));
+      small.height = Math.max(1, Math.round(canvas.height * scale));
+      const ctx = small.getContext('2d', { willReadFrequently: true }) || small.getContext('2d');
+      if (ctx) {
+        ctx.drawImage(canvas, 0, 0, small.width, small.height);
+        releaseCanvas(canvas);
+        source = small;
+      } else {
+        releaseCanvas(small);
+      }
+    }
+    const baked = extractCanvasRgbaAndRelease(source);
+    if (baked) {
+      const dt = new THREE.DataTexture(baked.data, baked.width, baked.height, THREE.RGBAFormat, THREE.UnsignedByteType);
+      dt.colorSpace = THREE.SRGBColorSpace;
+      dt.flipY = true;
+      dt.generateMipmaps = true;
+      dt.minFilter = THREE.LinearMipmapLinearFilter;
+      dt.magFilter = THREE.LinearFilter;
+      dt.anisotropy = 2;
+      dt.needsUpdate = true;
+      return dt;
+    }
+  }
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.anisotropy = isMobile ? 2 : 4;
+  return map;
+}
 
 /** The game in the yard, by the name its gate is tapped under */
 export const SQUAD_BATTLE = 'Star Struck';
@@ -226,13 +265,11 @@ export function buildBackyard(): BackyardHandle {
   strip(0.1, l + 0.1, YARD.x1 + 0.01, (YARD.z0 + YARD.z1) / 2);
   strip(w + 0.12, 0.1, (YARD.x0 + YARD.x1) / 2, YARD.z0 - 0.01);
   const art = paintGround();
-  const map = new THREE.CanvasTexture(art);
-  map.colorSpace = THREE.SRGBColorSpace;
-  map.anisotropy = 4;
+  const map = bakeBackyardCanvasTexture(art, 512);
   const groundMat = new THREE.MeshStandardMaterial({ map, roughness: 0.94, alphaTest: 0.5 });
   groundMat.addEventListener('dispose', () => {
     map.dispose();
-    art.width = art.height = 0;
+    releaseCanvas(art);
   });
   // A rounded rectangle in shape space (x, -z), like groundShapes uses
   const roundedRect = (x0: number, x1: number, z0: number, z1: number, r: number) => {
@@ -481,13 +518,11 @@ export function buildBackyard(): BackyardHandle {
 
   // ---------- the sign, on the house and on the far fence ----------
   const signArt = paintGameSign();
-  const signMap = new THREE.CanvasTexture(signArt);
-  signMap.colorSpace = THREE.SRGBColorSpace;
-  signMap.anisotropy = 4;
+  const signMap = bakeBackyardCanvasTexture(signArt, 512);
   const signMat = new THREE.MeshStandardMaterial({ map: signMap, emissive: 0xffffff, emissiveMap: signMap, emissiveIntensity: 0.5, roughness: 0.45 });
   signMat.addEventListener('dispose', () => {
     signMap.dispose();
-    signArt.width = signArt.height = 0;
+    releaseCanvas(signArt);
   });
   // Beside the landing window, so it doesn't block it
   box(back, 3.1, 0.66, 0.08, 2.75, 5.05, WALL_Z - 0.06, black);

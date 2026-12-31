@@ -5,7 +5,7 @@
 
 import * as THREE from 'three';
 import { createGltfLoader } from '../utils/gltfLoader';
-import { isMobileOrLowMemDevice } from '../dressup/utils/mobilePerf';
+import { extractCanvasRgbaAndRelease, isMobileOrLowMemDevice, releaseCanvas } from '../dressup/utils/mobilePerf';
 import { DEEPER } from './houseSize';
 import { lightForGallery } from './galleryLight';
 import { extractDetailedCars, type DetailedDriveCar } from './detailedCars';
@@ -78,7 +78,55 @@ export interface DetailedRoomsHandle {
  */
 export function detailedRooms({ parent, standIns, shared, onReady, driveCars }: DetailedRoomsOptions): DetailedRoomsHandle {
   const isMobile = isMobileOrLowMemDevice();
-  const anisotropy = isMobile ? 4 : 8;
+  const anisotropy = isMobile ? 2 : 8;
+  const mobileCapTexture = (tex: THREE.Texture | null | undefined, maxSize: number): THREE.Texture | null | undefined => {
+    if (!tex) return tex;
+    tex.anisotropy = anisotropy;
+    if (!isMobile) return tex;
+    const img = tex.image as (HTMLImageElement | ImageBitmap | HTMLCanvasElement | undefined);
+    if (!img) return tex;
+    const w = (img as HTMLImageElement).naturalWidth || img.width || 0;
+    const h = (img as HTMLImageElement).naturalHeight || img.height || 0;
+    const largest = Math.max(w, h);
+    if (!largest || largest <= maxSize) return tex;
+    const scale = maxSize / largest;
+    const nw = Math.max(1, Math.round(w * scale));
+    const nh = Math.max(1, Math.round(h * scale));
+    const canvas = document.createElement('canvas');
+    canvas.width = nw;
+    canvas.height = nh;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true }) || canvas.getContext('2d');
+    if (!ctx) {
+      releaseCanvas(canvas);
+      return tex;
+    }
+    ctx.drawImage(img as CanvasImageSource, 0, 0, nw, nh);
+    if (typeof (img as ImageBitmap).close === 'function') {
+      try {
+        (img as ImageBitmap).close();
+      } catch {
+        // Ignore already-closed ImageBitmap
+      }
+    }
+    const baked = extractCanvasRgbaAndRelease(canvas);
+    if (!baked) return tex;
+    const dt = new THREE.DataTexture(baked.data, baked.width, baked.height, THREE.RGBAFormat, THREE.UnsignedByteType);
+    dt.colorSpace = tex.colorSpace;
+    dt.flipY = tex.flipY;
+    dt.wrapS = tex.wrapS;
+    dt.wrapT = tex.wrapT;
+    dt.repeat.copy(tex.repeat);
+    dt.offset.copy(tex.offset);
+    dt.rotation = tex.rotation;
+    dt.center.copy(tex.center);
+    dt.generateMipmaps = true;
+    dt.minFilter = THREE.LinearMipmapLinearFilter;
+    dt.magFilter = THREE.LinearFilter;
+    dt.anisotropy = anisotropy;
+    dt.needsUpdate = true;
+    tex.dispose();
+    return dt;
+  };
   let disposed = false;
   let mobileLoading = false;
   const mobileQueue: (typeof areas)[number][] = [];
@@ -257,11 +305,11 @@ export function detailedRooms({ parent, standIns, shared, onReady, driveCars }: 
             mesh.material = other;
           } else if (!dressedMats.has(own)) {
             dressedMats.add(own);
-            if (own.map) own.map.anisotropy = anisotropy;
-            if (own.normalMap) own.normalMap.anisotropy = anisotropy;
-            if (own.roughnessMap) own.roughnessMap.anisotropy = anisotropy;
-            if (own.metalnessMap) own.metalnessMap.anisotropy = anisotropy;
-            if (own.aoMap) own.aoMap.anisotropy = anisotropy;
+            if (own.map) own.map = mobileCapTexture(own.map, 512) ?? own.map;
+            if (own.normalMap) own.normalMap = mobileCapTexture(own.normalMap, 256) ?? own.normalMap;
+            if (own.roughnessMap) own.roughnessMap = mobileCapTexture(own.roughnessMap, 256) ?? own.roughnessMap;
+            if (own.metalnessMap) own.metalnessMap = mobileCapTexture(own.metalnessMap, 256) ?? own.metalnessMap;
+            if (own.aoMap) own.aoMap = mobileCapTexture(own.aoMap, 256) ?? own.aoMap;
             if (own.name === 'gloss') {
               own.roughness = Math.min(own.roughness ?? 0.2, 0.12);
               own.envMapIntensity = 1.25;

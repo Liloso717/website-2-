@@ -11,7 +11,8 @@ import {
 } from '../three/itemModels3D';
 import { preloadBlenderPieces } from '../three/blenderPieces';
 import { isPaintedOnModel } from '../utils/merchOnModel';
-import { isMobileOrLowMemDevice, releaseCanvas } from '../utils/mobilePerf';
+import { detectSoftwareWebGL, isMobileOrLowMemDevice, releaseCanvas } from '../utils/mobilePerf';
+import { createSafeWebGLRenderer } from '../../utils/safeWebGL';
 import { ItemArtwork } from './ItemArtwork';
 import { getMerchFitBox } from '../utils/merchFit';
 import {
@@ -44,32 +45,7 @@ const CAMERA_FOV = 28;
 const CAMERA_Z = 16;
 const HALF_TAN_FOV = Math.tan((CAMERA_FOV * Math.PI) / 360);
 
-let _cachedSoftwareWebGL: boolean | null = null;
-
-function detectSoftwareWebGL(): boolean {
-  if (_cachedSoftwareWebGL !== null) return _cachedSoftwareWebGL;
-  try {
-    const probeCanvas = document.createElement('canvas');
-    const probeGl =
-      probeCanvas.getContext('webgl2') || probeCanvas.getContext('webgl');
-    if (!probeGl) {
-      _cachedSoftwareWebGL = true;
-      return true;
-    }
-    const ext = probeGl.getExtension('WEBGL_debug_renderer_info');
-    const rendererStr = ext
-      ? String(probeGl.getParameter(ext.UNMASKED_RENDERER_WEBGL) || '')
-      : '';
-    probeCanvas.width = 0;
-    probeCanvas.height = 0;
-    _cachedSoftwareWebGL =
-      /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(rendererStr);
-    return _cachedSoftwareWebGL;
-  } catch {
-    _cachedSoftwareWebGL = true;
-    return true;
-  }
-}
+// Shared GPU probe imported from ../utils/mobilePerf (avoids burning extra WebGL contexts)
 
 /**
  * Live transparent overlay that renders equipped non-flat-lay wardrobe assets
@@ -185,15 +161,13 @@ export const Stage3DItemsOverlay: React.FC<Stage3DItemsOverlayProps> = ({
     const isMobile = isMobileOrLowMemDevice();
     const isLowPowerGl = isSoftwareGl || isMobile;
 
-    let renderer: THREE.WebGLRenderer;
-    try {
-      renderer = new THREE.WebGLRenderer({
-        alpha: true,
-        antialias: !isLowPowerGl,
-        preserveDrawingBuffer: !isMobile,
-        powerPreference: 'low-power',
-      });
-    } catch {
+    const renderer = createSafeWebGLRenderer({
+      alpha: true,
+      antialias: !isLowPowerGl,
+      preserveDrawingBuffer: !isMobile,
+      powerPreference: 'low-power',
+    });
+    if (!renderer) {
       setUse2DFallback(true);
       return;
     }

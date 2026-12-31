@@ -87,8 +87,8 @@ void main() {
  * is redrawn at a time, and only while it's in view and big enough to see something in.
  */
 export function createMirrors(specs: MirrorSpec[], { renderer, scene, isMobile, tidy }: MirrorsOptions): MirrorsHandle {
-  // Tall enough that a mirror filling a phone screen still looks like glass, not a thumbnail
-  const tall = isMobile ? 512 : 640;
+  // Lean 320px target on phones prevents tiled-GPU VRAM spikes while keeping reflections crisp
+  const tall = isMobile ? 320 : 640;
   const floats = renderer.extensions.has('EXT_color_buffer_half_float') || renderer.extensions.has('EXT_color_buffer_float');
   const view = new THREE.PerspectiveCamera();
   view.matrixAutoUpdate = false;
@@ -125,26 +125,25 @@ export function createMirrors(specs: MirrorSpec[], { renderer, scene, isMobile, 
     return {
       mesh,
       uniforms,
-      wide: Math.max(192, wide),
+      wide: Math.max(160, wide),
       middle: new THREE.Vector3((x0 + x1) / 2, (y0 + y1) / 2, z),
       corners: [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(([x, y]) => new THREE.Vector3(x, y, z).applyMatrix4(mesh.matrixWorld)),
       target: null as THREE.WebGLRenderTarget | null,
+      targetVerified: false,
       age: -1.5, // first reflection waits ~1.5s: boot frames compile shaders instead
       unseen: 0,
     };
   });
   type Mirror = (typeof mirrors)[number];
 
-  // Render-target fallback ladder. HalfFloat + MSAA + mipmaps is the full-quality
-  // picture, but some phone/old-Mac GPUs report the extension yet give an
-  // incomplete framebuffer for that combo — which used to leave a black mirror
-  // with ready=1. Probe completeness on the first draw and step down a rung
-  // (same 512/640 resolution throughout) until the target actually works.
-  let targetLevel = floats ? 0 : 1;
+  // Render-target fallback ladder. Desktop uses HalfFloat + MSAA + mipmaps when supported.
+  // Mobile starts directly at UnsignedByte without MSAA/mipmaps to prevent HalfFloat+MSAA
+  // framebuffer OOM and WebGL context loss on iOS WebKit and low-RAM mobile GPUs.
+  let targetLevel = isMobile ? 2 : floats ? 0 : 1;
   const makeTarget = (wide: number) => {
     const target = new THREE.WebGLRenderTarget(wide, tall, {
       type: targetLevel === 0 ? THREE.HalfFloatType : THREE.UnsignedByteType,
-      samples: targetLevel < 2 ? (isMobile ? 2 : 4) : 0,
+      samples: targetLevel < 2 ? (isMobile ? 0 : 4) : 0,
     });
     target.texture.generateMipmaps = targetLevel < 2;
     target.texture.minFilter = targetLevel < 2 ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter;
@@ -155,6 +154,7 @@ export function createMirrors(specs: MirrorSpec[], { renderer, scene, isMobile, 
   const forget = (mirror: Mirror) => {
     mirror.target?.dispose();
     mirror.target = null;
+    mirror.targetVerified = false;
     mirror.uniforms.picture.value = null;
     mirror.uniforms.ready.value = 0;
     mirror.age = 9;
@@ -237,20 +237,28 @@ export function createMirrors(specs: MirrorSpec[], { renderer, scene, isMobile, 
     renderer.shadowMap.needsUpdate = false;
     try {
       if (renderer.getContext().isContextLost()) return;
-      // Bind and prove the framebuffer is complete; step down the ladder and
-      // retry in the same draw rather than showing a black/incomplete picture
-      const gl = renderer.getContext();
-      for (;;) {
-        renderer.setRenderTarget(mirror.target);
-        if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE) break;
-        if (targetLevel >= 2) {
-          forget(mirror); // plain silver glass shows instead of black
-          return;
+      // Bind and prove the framebuffer is complete once per allocated target;
+      // avoids per-frame GPU pipeline flushes from repeated checkFramebufferStatus calls.
+      if (!mirror.targetVerified) {
+        const gl = renderer.getContext();
+        for (;;) {
+          renderer.setRenderTarget(mirror.target);
+          if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE) {
+            mirror.targetVerified = true;
+            break;
+          }
+          if (targetLevel >= 2) {
+            forget(mirror); // plain silver glass shows instead of black
+            return;
+          }
+          targetLevel += 1;
+          for (const other of mirrors) if (other !== mirror && other.target) forget(other);
+          mirror.target?.dispose();
+          mirror.target = makeTarget(mirror.wide);
+          mirror.targetVerified = false;
         }
-        targetLevel += 1;
-        for (const other of mirrors) if (other !== mirror && other.target) forget(other);
-        mirror.target?.dispose();
-        mirror.target = makeTarget(mirror.wide);
+      } else {
+        renderer.setRenderTarget(mirror.target);
       }
       renderer.clear();
       renderer.render(scene, view);

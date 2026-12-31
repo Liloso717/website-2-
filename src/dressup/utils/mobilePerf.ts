@@ -115,6 +115,38 @@ export function safeAddMediaQueryListener(
 }
 
 let cachedGpuProbe: { isSoftware: boolean; isWeak: boolean } | null = null;
+let webglContextBlocked = false;
+
+export function isWebGLContextBlocked(): boolean {
+  return webglContextBlocked;
+}
+
+export function setWebGLContextBlocked(blocked: boolean): void {
+  webglContextBlocked = blocked;
+}
+
+export function recordGpuCapabilitiesFromContext(
+  gl: WebGLRenderingContext | WebGL2RenderingContext
+): { isSoftware: boolean; isWeak: boolean } {
+  if (cachedGpuProbe !== null) return cachedGpuProbe;
+  try {
+    const ext = gl.getExtension('WEBGL_debug_renderer_info');
+    const gpu = String(gl.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER) || '');
+    const maxTex = Number(gl.getParameter(gl.MAX_TEXTURE_SIZE) || 0);
+    const isSoftware = /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu);
+    const isWeak =
+      isSoftware ||
+      /Intel.*HD Graphics (3000|4000|5000|5100|5200|5300|5500|6000|6100|6200|6300)|Intel.*Iris.*(5100|6100)|GeForce (GT|GTX) (6[0-9]0M?|7[0-4]0M?)|Radeon HD (5|6)[0-9]{3}|Radeon R5/i.test(
+        gpu
+      ) ||
+      (maxTex > 0 && maxTex <= 8192);
+    cachedGpuProbe = { isSoftware, isWeak };
+    return cachedGpuProbe;
+  } catch {
+    cachedGpuProbe = { isSoftware: false, isWeak: false };
+    return cachedGpuProbe;
+  }
+}
 
 /**
  * Probes WebGL renderer capabilities at most ONCE per page load (skipping mobile
@@ -127,6 +159,9 @@ function probeGpuCapabilities(): { isSoftware: boolean; isWeak: boolean } {
     cachedGpuProbe = { isSoftware: false, isWeak: false };
     return cachedGpuProbe;
   }
+  if (webglContextBlocked) {
+    return { isSoftware: true, isWeak: true };
+  }
   try {
     // Phones & tablets run native mobile GPUs — never burn a WebGL context probing them
     if (isIOSDevice() || /iPhone|iPad|iPod|Android/i.test(navigator.userAgent || '')) {
@@ -136,25 +171,28 @@ function probeGpuCapabilities(): { isSoftware: boolean; isWeak: boolean } {
     const probe = document.createElement('canvas');
     probe.width = 1;
     probe.height = 1;
-    const gl = (probe.getContext('webgl2') || probe.getContext('webgl')) as WebGLRenderingContext | null;
+    let creationError = '';
+    const onError = (e: Event) => {
+      e.preventDefault();
+      creationError = (e as { statusMessage?: string }).statusMessage || 'blocked';
+    };
+    probe.addEventListener('webglcontextcreationerror', onError, false);
+    const gl = (probe.getContext('webgl2', { failIfMajorPerformanceCaveat: false }) ||
+      probe.getContext('webgl', { failIfMajorPerformanceCaveat: false })) as WebGLRenderingContext | null;
+    probe.removeEventListener('webglcontextcreationerror', onError, false);
     if (!gl) {
+      if (/blocked|context loss/i.test(creationError)) {
+        webglContextBlocked = true;
+      }
+      probe.width = 0;
+      probe.height = 0;
       cachedGpuProbe = { isSoftware: true, isWeak: true };
       return cachedGpuProbe;
     }
-    const ext = gl.getExtension('WEBGL_debug_renderer_info');
-    const gpu = String(gl.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER) || '');
-    const maxTex = Number(gl.getParameter(gl.MAX_TEXTURE_SIZE) || 0);
+    const result = recordGpuCapabilitiesFromContext(gl);
     probe.width = 0;
     probe.height = 0;
-    const isSoftware = /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu);
-    const isWeak =
-      isSoftware ||
-      /Intel.*HD Graphics (3000|4000|5000|5100|5200|5300|5500|6000|6100|6200|6300)|Intel.*Iris.*(5100|6100)|GeForce (GT|GTX) (6[0-9]0M?|7[0-4]0M?)|Radeon HD (5|6)[0-9]{3}|Radeon R5/i.test(
-        gpu
-      ) ||
-      (maxTex > 0 && maxTex <= 8192);
-    cachedGpuProbe = { isSoftware, isWeak };
-    return cachedGpuProbe;
+    return result;
   } catch {
     cachedGpuProbe = { isSoftware: true, isWeak: true };
     return cachedGpuProbe;

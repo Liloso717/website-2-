@@ -74,7 +74,7 @@ export interface DrawnSurface {
 /** A flat surface painted on a canvas: signs, screens and title cards. Reads the same in any light. */
 export function drawnSurface(width: number, height: number, transparent = false): DrawnSurface {
   const isMobile = isMobileOrLowMemDevice();
-  const maxDim = isMobile ? 768 : 2048;
+  const maxDim = isMobile ? 512 : 2048;
   const largest = Math.max(width, height);
   const scale = largest > maxDim ? maxDim / largest : 1;
   const targetW = Math.max(1, Math.round(width * scale));
@@ -126,6 +126,20 @@ export function drawnSurface(width: number, height: number, transparent = false)
         ctx.restore();
         const baked = extractCanvasRgbaAndRelease(canvas);
         if (!baked) return;
+        // Reuse the existing DataTexture buffer in-place on repaints (gauges, nav, clock)
+        // to avoid GPU texture allocation/disposal thrashing and material recompilation.
+        if (
+          activeMap instanceof THREE.DataTexture &&
+          activeMap.image &&
+          activeMap.image.width === baked.width &&
+          activeMap.image.height === baked.height &&
+          activeMap.image.data &&
+          activeMap.image.data.length === baked.data.length
+        ) {
+          activeMap.image.data.set(baked.data);
+          activeMap.needsUpdate = true;
+          return;
+        }
         const nextMap = new THREE.DataTexture(
           baked.data,
           baked.width,
@@ -138,7 +152,7 @@ export function drawnSurface(width: number, height: number, transparent = false)
         nextMap.generateMipmaps = true;
         nextMap.minFilter = THREE.LinearMipmapLinearFilter;
         nextMap.magFilter = THREE.LinearFilter;
-        nextMap.anisotropy = 4;
+        nextMap.anisotropy = 2;
         nextMap.needsUpdate = true;
         const prevMap = activeMap;
         activeMap = nextMap;

@@ -4783,6 +4783,7 @@ export default function App() {
         isMobileScreen={isMobileScreen}
         mobileVideoReady={mobileVideoReady}
         videoActive={videoActive}
+        suspended={activeModal === 'room' || activeModal === 'shop'}
         initialAngleDeg={HERO_START_ANGLE_DEG}
         zoomScale={heroZoom}
         onSeeked={handleSeeked}
@@ -4791,14 +4792,16 @@ export default function App() {
         onVideoPlaying={handleHeroVideoPlaying}
       />
 
-      {/* VOLUMETRIC STUDIO KEY-LIGHT RIG */}
-      <div
-        className="fixed inset-0 pointer-events-none lighting-luxe"
-        style={{ zIndex: 0 }}
-      />
-
-      {/* SUBTLE EDITORIAL VIGNETTE */}
-      <div className="fixed inset-0 pointer-events-none editorial-vignette" style={{ zIndex: 0 }} />
+      {/* VOLUMETRIC STUDIO KEY-LIGHT RIG & EDITORIAL VIGNETTE (unmounted behind fullscreen 3D WebGL views) */}
+      {activeModal !== 'room' && activeModal !== 'shop' && (
+        <>
+          <div
+            className="fixed inset-0 pointer-events-none lighting-luxe"
+            style={{ zIndex: 0 }}
+          />
+          <div className="fixed inset-0 pointer-events-none editorial-vignette" style={{ zIndex: 0 }} />
+        </>
+      )}
 
       {/* PAPARAZZI CAM FLASHING LIGHTS & MECHANICAL SHUTTER ON HERO */}
       <HeroPaparazziOverlay

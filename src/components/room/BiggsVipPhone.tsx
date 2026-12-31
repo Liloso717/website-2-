@@ -174,7 +174,7 @@ export const BiggsVipPhone: React.FC<{
         type="button"
         onClick={() => tap('stats')}
         aria-label="Open energy and wins"
-        className="mt-3 w-full rounded-2xl border border-[#D8B15A]/45 bg-black/45 px-3 py-2.5 text-left backdrop-blur-[2px] active:scale-[0.99] cursor-pointer"
+        className="mt-3 w-full rounded-2xl border border-[#D8B15A]/45 bg-black/70 px-3 py-2.5 text-left active:scale-[0.99] cursor-pointer"
       >
         <span className="flex items-center gap-2 text-[11px] font-black tracking-wide">
           <Crown className="h-4 w-4 text-[#F4D482]" />

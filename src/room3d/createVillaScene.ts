@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { createSafeWebGLRenderer } from '../utils/safeWebGL';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { folderTabs } from './buildBookingFolder';
@@ -1382,22 +1383,17 @@ export async function createVillaScene(options: VillaSceneOptions): Promise<Vill
   // =========================================================
   // RENDERER, SCENE, DUAL CAMERAS (ORTHO 3RD + PERSPECTIVE 1ST/2ND)
   // =========================================================
-  let renderer: THREE.WebGLRenderer;
-  try {
-    renderer = new THREE.WebGLRenderer({
-      // MSAA is one of the priciest things a phone GPU can be asked for, and the pixel
-      // ratio below already smooths edges — desktop keeps antialiasing, phones skip it
-      antialias: !isWeakGpu && !isMobile,
-      alpha: true, // the TVs are windows onto the player, which plays behind all this
-      powerPreference: isMobile || isWeakGpu ? 'default' : 'high-performance',
-    });
-  } catch {
-    renderer = new THREE.WebGLRenderer({
-      antialias: false,
-      alpha: true,
-      powerPreference: 'default',
-    });
+  const createdRenderer = createSafeWebGLRenderer({
+    // MSAA is one of the priciest things a phone GPU can be asked for, and the pixel
+    // ratio below already smooths edges — desktop keeps antialiasing, phones skip it
+    antialias: !isWeakGpu && !isMobile,
+    alpha: true, // the TVs are windows onto the player, which plays behind all this
+    powerPreference: isMobile || isWeakGpu ? 'default' : 'high-performance',
+  });
+  if (!createdRenderer) {
+    throw new Error('WebGL unavailable');
   }
+  const renderer: THREE.WebGLRenderer = createdRenderer;
   // Suppress false-positive "Shader Error 0 / 1282 - VALIDATE_STATUS false" console
   // noise when a browser/GPU evicts or loses the WebGL context mid-frame (all logs empty);
   // real GLSL compile/link errors with non-empty logs still report normally.
@@ -1427,7 +1423,7 @@ export async function createVillaScene(options: VillaSceneOptions): Promise<Vill
     isWeakGpu
       ? [1, 0.85, 0.7]
       : isMobile
-      ? [1.2, 1.05, 0.9, 0.75]
+      ? [1.1, 0.95, 0.85, 0.7]
       : [1.75, 1.4, 1.15, 1]
   ).map((q) => Math.min(screenRatio, q));
   let quality = loadQuality(RATIO_STEPS.length);
@@ -1651,7 +1647,7 @@ export async function createVillaScene(options: VillaSceneOptions): Promise<Vill
   const sunLight = new THREE.DirectionalLight(0xfff8ec, 2.1);
   sunLight.position.set(-9, 19, 14);
   sunLight.castShadow = true;
-  const shadowRes = isWeakGpu ? 512 : isMobile ? 1024 : 2048;
+  const shadowRes = isWeakGpu || isMobile ? 512 : 2048;
   sunLight.shadow.mapSize.set(shadowRes, shadowRes);
   sunLight.shadow.camera.left = -12;
   sunLight.shadow.camera.right = 12;
@@ -11164,11 +11160,11 @@ export async function createVillaScene(options: VillaSceneOptions): Promise<Vill
       villa.cornerTv.setPaused(true);
       reelCheck = 0;
       stopLoop();
-      // Free the mirrors' memory while another full-screen view (e.g. Dress-Up) is on top
+      // Free mirror & drawing-buffer memory while another full-screen view (e.g. Dress-Up) is on top
       mirrors.release();
       if (!contextLost && !docHidden && !renderer.getContext().isContextLost()) {
-        renderer.setPixelRatio(isMobile ? 0.5 : 0.75);
-        renderer.render(scene, isPerspectivePov() ? fpCamera : camera);
+        renderer.setPixelRatio(isMobile ? 0.25 : 0.5);
+        renderer.clear();
       }
     } else if (!isLoopHalted()) {
       villa.cornerTv.setPaused(false);

@@ -16,7 +16,8 @@ import {
   paintPolySleeveBackCanvas,
   paintPolySleeveFrontCanvas,
 } from '../utils/garmentSleeveCanvas';
-import { isMobileOrLowMemDevice, releaseCanvas } from '../utils/mobilePerf';
+import { detectSoftwareWebGL, isMobileOrLowMemDevice, releaseCanvas } from '../utils/mobilePerf';
+import { createSafeWebGLRenderer } from '../../utils/safeWebGL';
 import { createAfterDraw } from '../../utils/glFrameSync';
 
 export type RackZoomFocus = 'sleeve' | 'tag';
@@ -68,31 +69,7 @@ const _camPosTarget = new THREE.Vector3();
 const _camLookCurrent = new THREE.Vector3(0, 1.72, 0);
 const _camLookTarget = new THREE.Vector3(0, 1.72, 0);
 
-let _cachedRackSoftwareGl: boolean | null = null;
-
-function detectSoftwareWebGL(): boolean {
-  if (_cachedRackSoftwareGl !== null) return _cachedRackSoftwareGl;
-  try {
-    const c = document.createElement('canvas');
-    const gl = c.getContext('webgl2') || c.getContext('webgl');
-    if (!gl) {
-      _cachedRackSoftwareGl = true;
-      return true;
-    }
-    const ext = gl.getExtension('WEBGL_debug_renderer_info');
-    const gpu = String(
-      gl.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER) || ''
-    );
-    c.width = 0;
-    c.height = 0;
-    _cachedRackSoftwareGl =
-      /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu);
-    return _cachedRackSoftwareGl;
-  } catch {
-    _cachedRackSoftwareGl = true;
-    return true;
-  }
-}
+// Shared GPU probe imported from ../utils/mobilePerf (avoids burning extra WebGL contexts)
 
 /**
  * Evaluates a point & tangent on the overhead oval dry-cleaning conveyor track
@@ -593,14 +570,12 @@ export const DryCleaningRack3D: React.FC<DryCleaningRack3DProps> = ({
       '(prefers-reduced-motion: reduce)'
     ).matches;
 
-    let renderer: THREE.WebGLRenderer;
-    try {
-      renderer = new THREE.WebGLRenderer({
-        alpha: true,
-        antialias: !isLowPowerGl,
-        powerPreference: 'low-power',
-      });
-    } catch {
+    const renderer = createSafeWebGLRenderer({
+      alpha: true,
+      antialias: !isLowPowerGl,
+      powerPreference: 'low-power',
+    });
+    if (!renderer) {
       setContextLost(true);
       return;
     }

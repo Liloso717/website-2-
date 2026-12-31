@@ -14,7 +14,7 @@ import { softBox } from './softBox';
 import type { StudioSet } from './types';
 import type { VideoReelHandle } from './videoReel';
 import { BODY, drawnSurface, HEADING, loadPicture, siteFonts } from './wallPictures';
-import { isMobileOrLowMemDevice, releaseCanvas } from '../dressup/utils/mobilePerf';
+import { extractCanvasRgbaAndRelease, isMobileOrLowMemDevice, releaseCanvas } from '../dressup/utils/mobilePerf';
 import { createEpoxyFloorBacking, createEpoxyTigerFloor, createEpoxyTigerWall } from './marble';
 
 interface StudioMaterials {
@@ -90,14 +90,28 @@ function printed(w: number, h: number, draw: (ctx: CanvasRenderingContext2D, w: 
   const canvas = document.createElement('canvas');
   canvas.width = Math.max(1, Math.round(w * scale));
   canvas.height = Math.max(1, Math.round(h * scale));
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d', isMobile ? { willReadFrequently: true } : undefined) || canvas.getContext('2d');
   if (ctx) {
     if (scale !== 1) ctx.setTransform(scale, 0, 0, scale, 0, 0);
     draw(ctx, w, h);
   }
+  if (isMobile) {
+    const baked = extractCanvasRgbaAndRelease(canvas);
+    if (baked) {
+      const dt = new THREE.DataTexture(baked.data, baked.width, baked.height, THREE.RGBAFormat, THREE.UnsignedByteType);
+      dt.colorSpace = THREE.SRGBColorSpace;
+      dt.flipY = true;
+      dt.generateMipmaps = true;
+      dt.minFilter = THREE.LinearMipmapLinearFilter;
+      dt.magFilter = THREE.LinearFilter;
+      dt.anisotropy = 2;
+      dt.needsUpdate = true;
+      return dt;
+    }
+  }
   const map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace;
-  map.anisotropy = isMobile ? 4 : 8;
+  map.anisotropy = isMobile ? 2 : 8;
   map.addEventListener('dispose', () => releaseCanvas(canvas));
   return map;
 }

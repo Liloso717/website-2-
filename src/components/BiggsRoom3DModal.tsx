@@ -39,6 +39,7 @@ import {
   createVillaScene,
   type VillaSceneController,
 } from '../room3d/createVillaScene';
+import { setWebGLContextBlocked } from '../dressup/utils/mobilePerf';
 import type {
   BiggsActivityMode,
   BiggsOutfitId,
@@ -2381,7 +2382,10 @@ export function BiggsRoom3DModal({
             <div className="flex items-center justify-center gap-2 pt-1">
               {contextLossCountRef.current < 2 && (<button
                 type="button"
-                onClick={() => setWebglRetrySeq((n) => n + 1)}
+                onClick={() => {
+                  setWebGLContextBlocked(false);
+                  setWebglRetrySeq((n) => n + 1);
+                }}
                 className="min-h-[44px] px-4 py-2 rounded-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-extrabold cursor-pointer transition-colors"
               >
                 Retry 3D View

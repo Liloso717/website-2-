@@ -62,6 +62,7 @@ interface HeroTurntableStageProps {
   isMobileScreen: boolean;
   mobileVideoReady: boolean;
   videoActive: boolean;
+  suspended?: boolean;
   initialAngleDeg?: number;
   zoomScale?: number;
   onSeeked: () => void;
@@ -300,6 +301,7 @@ export const HeroTurntableStage = React.memo(
       isMobileScreen,
       mobileVideoReady,
       videoActive,
+      suspended = false,
       initialAngleDeg = HERO_START_ANGLE_DEG,
       onSeeked,
       onVideoMetadata,
@@ -483,10 +485,20 @@ export const HeroTurntableStage = React.memo(
       return () => document.removeEventListener('visibilitychange', onVisibilityChange);
     }, [videoSrc, showVideoElement, videoRef]);
 
+    useEffect(() => {
+      if (!suspended) return;
+      const video = videoRef.current;
+      if (video && !video.paused) {
+        try {
+          video.pause();
+        } catch {}
+      }
+    }, [suspended, videoRef]);
+
     return (
       <div
         className="fixed inset-0 pointer-events-none hero-rotation-stage flex items-center justify-center bg-black"
-        style={{ zIndex: 0 }}
+        style={{ zIndex: 0, display: suspended ? 'none' : undefined }}
       >
 
         {/* Exact 1080:1608 aspect-locked 8K studio stage with clean headroom below TopHeader */}

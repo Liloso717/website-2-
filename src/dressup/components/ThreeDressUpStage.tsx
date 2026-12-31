@@ -25,7 +25,8 @@ import {
   createAvatarPBRReliefMaterial,
 } from '../three/avatarReliefGeometry';
 import { isFlatLayPiece } from '../utils/flatLayExtractor';
-import { isMobileOrLowMemDevice, releaseCanvas } from '../utils/mobilePerf';
+import { detectSoftwareWebGL, isMobileOrLowMemDevice, releaseCanvas } from '../utils/mobilePerf';
+import { createSafeWebGLRenderer } from '../../utils/safeWebGL';
 import { StudioLightingState } from '../utils/studioLighting';
 import {
   motionPhase,
@@ -170,32 +171,7 @@ const _box = new THREE.Box3();
 const _size = new THREE.Vector3();
 const _center = new THREE.Vector3();
 
-let _cachedSoftwareWebGL: boolean | null = null;
-
-function detectSoftwareWebGL(): boolean {
-  if (_cachedSoftwareWebGL !== null) return _cachedSoftwareWebGL;
-  try {
-    const probeCanvas = document.createElement('canvas');
-    const probeGl =
-      probeCanvas.getContext('webgl2') || probeCanvas.getContext('webgl');
-    if (!probeGl) {
-      _cachedSoftwareWebGL = true;
-      return true;
-    }
-    const ext = probeGl.getExtension('WEBGL_debug_renderer_info');
-    const rendererStr = ext
-      ? String(probeGl.getParameter(ext.UNMASKED_RENDERER_WEBGL) || '')
-      : '';
-    probeCanvas.width = 0;
-    probeCanvas.height = 0;
-    _cachedSoftwareWebGL =
-      /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(rendererStr);
-    return _cachedSoftwareWebGL;
-  } catch {
-    _cachedSoftwareWebGL = true;
-    return true;
-  }
-}
+// Shared GPU probe imported from ../utils/mobilePerf (avoids burning extra WebGL contexts)
 
 function buildCycloramaGeometry(): THREE.PlaneGeometry {
   const segX = 24;
@@ -809,15 +785,13 @@ export const ThreeDressUpStage: React.FC<ThreeDressUpStageProps> = ({
     const isMobile = isMobileOrLowMemDevice();
     const isLowPowerGl = isSoftwareGl || isMobile;
 
-    let renderer: THREE.WebGLRenderer;
-    try {
-      renderer = new THREE.WebGLRenderer({
-        alpha: true,
-        antialias: !isLowPowerGl,
-        preserveDrawingBuffer: true,
-        powerPreference: isMobile ? 'default' : 'high-performance',
-      });
-    } catch {
+    const renderer = createSafeWebGLRenderer({
+      alpha: true,
+      antialias: !isLowPowerGl,
+      preserveDrawingBuffer: true,
+      powerPreference: isMobile ? 'default' : 'high-performance',
+    });
+    if (!renderer) {
       onWebGLUnavailable?.();
       return;
     }

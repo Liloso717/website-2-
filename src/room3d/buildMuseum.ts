@@ -241,7 +241,7 @@ export function buildMuseum(mats: MuseumMaterials, covers: VideoCoversHandle, re
   const exhibits: MuseumHandle['exhibits'] = [];
   const mounts: Quad[] = [];
   const photoCards: Quad[] = [];
-  const hanging: { url: string; material: THREE.MeshBasicMaterial }[] = [];
+  const hanging: { url: string; material: THREE.MeshBasicMaterial; isAtlas?: boolean }[] = [];
 
   // Photos: black frame with a gold lip, white mount, brass picture light and a title card
   PHOTOS.forEach(({ item, url, title, size: [w, h], at, turn }, i) => {
@@ -275,7 +275,7 @@ export function buildMuseum(mats: MuseumMaterials, covers: VideoCoversHandle, re
 
   // The art wall: slim gold frames, hung close together. All the pictures are one thing to draw.
   const artPicture = new THREE.MeshBasicMaterial({ color: 0xd9d3c6, toneMapped: false });
-  hanging.push({ url: ART_WALL_PICTURE, material: artPicture });
+  hanging.push({ url: ART_WALL_PICTURE, material: artPicture, isAtlas: true });
   group.add(
     quads(
       artPicture,
@@ -619,7 +619,9 @@ export function buildMuseum(mats: MuseumMaterials, covers: VideoCoversHandle, re
                 finish();
                 return;
               }
-              const maxDim = 4096; // full-res artwork (Mike: no graphics downgrades); DataTexture still frees the canvas
+              // Cap mobile wall-frame DataTextures (512 single frame, 1024 packed 25-tile atlas)
+              // to prevent >150MB RGBA OOM crashes on phones while keeping framed artwork sharp.
+              const maxDim = item.isAtlas ? 1024 : 512;
               const nw = img.naturalWidth || img.width || 1;
               const nh = img.naturalHeight || img.height || 1;
               const scale = Math.min(1, maxDim / Math.max(nw, nh));

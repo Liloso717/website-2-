@@ -447,13 +447,13 @@ export function createVillaTextures(isMobile = false): VillaTextures {
   const biggsNeonSign = track(toStaticTexture(signCanvas, isMobile, true, aniso));
 
   // 9. Studio PC Monitor Screen Texture — High-Res Live WClubBiggs VIP Social Desktop App
-  const [monCanvas, monCtx] = makeCanvas(1024, 576, hiResScale);
-  monCtx.scale(2, 2); // Crisp 2x retina drawing in 512x288 logical coordinates (1.5x on mobile)
+  const [monCanvas, monCtx] = makeCanvas(1024, 576, isMobile ? 0.5 : 1);
+  monCtx.scale(2, 2); // Crisp drawing in 512x288 logical coordinates (1x on mobile, 2x on desktop)
   drawPcFeed(monCtx, [], []);
 
   const monitorScreen = track(new THREE.CanvasTexture(monCanvas));
   monitorScreen.colorSpace = THREE.SRGBColorSpace;
-  monitorScreen.anisotropy = aniso;
+  monitorScreen.anisotropy = isMobile ? 2 : aniso;
   monitorScreen.needsUpdate = true;
 
   // 10. Outfit 1 (IMG_4644): Teal Zebra-Striped Shorts Texture

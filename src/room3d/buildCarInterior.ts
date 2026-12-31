@@ -1338,21 +1338,28 @@ export function buildCarInterior(kind: CarInteriorKind): CarInteriorHandle {
   });
 
   // =========================================================
-  // 10. LIVE STATE UPDATER (Dirty-checked — zero per-frame canvas thrashing)
+  // 10. LIVE STATE UPDATER (Dirty-checked + throttled — zero per-frame canvas thrashing)
   // =========================================================
+  const isMobileDash = typeof window !== 'undefined' && (window.innerWidth <= 900 || (navigator.maxTouchPoints ?? 0) > 1);
+  const clusterIntervalMs = isMobileDash ? 160 : 80;
+  const radioIntervalMs = isMobileDash ? 220 : 100;
   let lastClusterKey = '';
+  let lastClusterPaintAt = -1e9;
   let lastRadioKey = '';
+  let lastRadioPaintAt = -1e9;
   let lastNight: boolean | null = null;
 
   const update = (state: CarInteriorUpdateState) => {
+    const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
     const roundedMph = Math.round(state.mph);
-    const quantRpm = Math.round(Math.max(600, Math.min(layout.maxRpm, state.rpm)) / 25) * 25;
+    const quantRpm = Math.round(Math.max(600, Math.min(layout.maxRpm, state.rpm)) / 50) * 50;
     const gear = state.mph < -0.5 ? 'R' : Math.abs(state.mph) < 0.5 ? 'P' : 'D';
     const nightFlag = state.isNight ? 1 : 0;
 
     const clusterKey = `${roundedMph}|${quantRpm}|${gear}|${nightFlag}`;
-    if (clusterKey !== lastClusterKey) {
+    if (clusterKey !== lastClusterKey && (lastClusterKey === '' || now - lastClusterPaintAt >= clusterIntervalMs)) {
       lastClusterKey = clusterKey;
+      lastClusterPaintAt = now;
       paintCluster(clusterSurface, kind, layout, roundedMph, quantRpm, gear, state.isNight);
     }
 
@@ -1360,8 +1367,9 @@ export function buildCarInterior(kind: CarInteriorKind): CarInteriorHandle {
     const radioKey = nav
       ? `nav|${nav.route.destination.id}|${nav.instruction}|${Math.round(nav.instructionIn / 10)}|${Math.round(nav.remaining / 25)}|${Math.round(nav.x / 6)}|${Math.round(nav.z / 6)}|${Math.round(nav.yaw / 0.12)}|${state.stationName ?? ''}|${state.radioPlaying ? 1 : 0}|${nightFlag}`
       : `${state.stationName ?? ''}|${state.stationDial ?? ''}|${state.stationColor ?? ''}|${state.radioPlaying ? 1 : 0}|${nightFlag}`;
-    if (radioKey !== lastRadioKey) {
+    if (radioKey !== lastRadioKey && (lastRadioKey === '' || now - lastRadioPaintAt >= radioIntervalMs)) {
       lastRadioKey = radioKey;
+      lastRadioPaintAt = now;
       if (nav) {
         paintNavScreen(radioSurface, layout, nav, state.stationName, state.radioPlaying, state.isNight);
       } else paintRadioScreen(

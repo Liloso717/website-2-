@@ -17,6 +17,7 @@ import {
 } from '../utils/merchCutouts';
 import { createAfterDraw } from '../../utils/glFrameSync';
 import { isMobileOrLowMemDevice } from '../utils/mobilePerf';
+import { createSafeWebGLRenderer } from '../../utils/safeWebGL';
 
 interface PrintfulGarmentViewer3DProps {
   item: WardrobeItem;
@@ -384,14 +385,12 @@ export const PrintfulGarmentViewer3D: React.FC<PrintfulGarmentViewer3DProps> = (
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
     const isMobile = isMobileOrLowMemDevice();
-    let renderer: THREE.WebGLRenderer;
-    try {
-      renderer = new THREE.WebGLRenderer({
-        antialias: !isMobile,
-        alpha: true,
-        powerPreference: isMobile ? 'default' : 'high-performance',
-      });
-    } catch {
+    const renderer = createSafeWebGLRenderer({
+      antialias: !isMobile,
+      alpha: true,
+      powerPreference: isMobile ? 'default' : 'high-performance',
+    });
+    if (!renderer) {
       setWebglFailed(true);
       return;
     }

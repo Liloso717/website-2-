@@ -11,6 +11,7 @@ import { createMerchDresser, getWearableMerch, saveFit, type MerchDresser } from
 import { useShopCatalog } from '../../services/shopifyShop';
 import { BIGGS_3D_CANVAS } from '../utils/figureSnapshot';
 import { detectSoftwareWebGL, isMobileOrLowMemDevice, releaseCanvas } from '../utils/mobilePerf';
+import { createSafeWebGLRenderer } from '../../utils/safeWebGL';
 import { createPoser, type Poser } from '../utils/poses3D';
 import type { EquippedItem, ModelPoseId } from '../types/wardrobe';
 
@@ -71,15 +72,13 @@ export const Biggs3DStage: React.FC<Biggs3DStageProps> = ({
     if (!mount) return;
     const isMobile = isMobileOrLowMemDevice();
     const isSoftware = detectSoftwareWebGL();
-    let renderer: THREE.WebGLRenderer;
-    try {
-      renderer = new THREE.WebGLRenderer({
-        alpha: true,
-        antialias: !isSoftware && !isMobile,
-        preserveDrawingBuffer: true,
-        powerPreference: isMobile ? 'default' : 'high-performance',
-      });
-    } catch {
+    const renderer = createSafeWebGLRenderer({
+      alpha: true,
+      antialias: !isSoftware && !isMobile,
+      preserveDrawingBuffer: true,
+      powerPreference: isMobile ? 'default' : 'high-performance',
+    });
+    if (!renderer) {
       onUnavailable();
       return;
     }

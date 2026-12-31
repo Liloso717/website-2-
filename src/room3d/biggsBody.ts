@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { createGltfLoader } from '../utils/gltfLoader';
-import { isMobileOrLowMemDevice, releaseCanvas } from '../dressup/utils/mobilePerf';
+import { extractCanvasRgbaAndRelease, isMobileOrLowMemDevice, releaseCanvas } from '../dressup/utils/mobilePerf';
 
 /**
  * Biggs's sculpted 3D body, made from his own picture and fitted to the joints in buildCharacter.ts by
@@ -55,26 +55,27 @@ function shrinkTextureIfNeeded(
   tex: THREE.Texture | null | undefined,
   maxSize: number,
   anisotropy: number,
+  isMobile: boolean,
   createdCanvases: HTMLCanvasElement[]
-): void {
-  if (!tex) return;
+): THREE.Texture | null | undefined {
+  if (!tex) return tex;
   tex.anisotropy = Math.min(tex.anisotropy || anisotropy, anisotropy);
   const img = tex.image as (HTMLImageElement | ImageBitmap | HTMLCanvasElement | undefined);
-  if (!img) return;
+  if (!img) return tex;
   const w = (img as HTMLImageElement).naturalWidth || img.width || 0;
   const h = (img as HTMLImageElement).naturalHeight || img.height || 0;
   const largest = Math.max(w, h);
-  if (!largest || largest <= maxSize) return;
+  if (!largest || largest <= maxSize) return tex;
   const scale = maxSize / largest;
   const nw = Math.max(1, Math.round(w * scale));
   const nh = Math.max(1, Math.round(h * scale));
   const canvas = document.createElement('canvas');
   canvas.width = nw;
   canvas.height = nh;
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d', isMobile ? { willReadFrequently: true } : undefined) || canvas.getContext('2d');
   if (!ctx) {
     releaseCanvas(canvas);
-    return;
+    return tex;
   }
   ctx.drawImage(img as CanvasImageSource, 0, 0, nw, nh);
   if (typeof (img as ImageBitmap).close === 'function') {
@@ -84,9 +85,31 @@ function shrinkTextureIfNeeded(
       // Ignore already-closed ImageBitmap
     }
   }
+  if (isMobile) {
+    const baked = extractCanvasRgbaAndRelease(canvas);
+    if (baked) {
+      const dt = new THREE.DataTexture(baked.data, baked.width, baked.height, THREE.RGBAFormat, THREE.UnsignedByteType);
+      dt.colorSpace = tex.colorSpace;
+      dt.flipY = tex.flipY;
+      dt.wrapS = tex.wrapS;
+      dt.wrapT = tex.wrapT;
+      dt.repeat.copy(tex.repeat);
+      dt.offset.copy(tex.offset);
+      dt.rotation = tex.rotation;
+      dt.center.copy(tex.center);
+      dt.generateMipmaps = true;
+      dt.minFilter = THREE.LinearMipmapLinearFilter;
+      dt.magFilter = THREE.LinearFilter;
+      dt.anisotropy = anisotropy;
+      dt.needsUpdate = true;
+      tex.dispose();
+      return dt;
+    }
+  }
   tex.image = canvas;
   tex.needsUpdate = true;
   createdCanvases.push(canvas);
+  return tex;
 }
 
 function collectMaterialTextures(mat: THREE.Material): (THREE.Texture | null | undefined)[] {
@@ -101,9 +124,9 @@ export function loadBiggsBody(
   options?: LoadBiggsBodyOptions
 ): Promise<BiggsBody | null> {
   const isMobile = isMobileOrLowMemDevice();
-  const maxColorSize = options?.maxTextureSize ?? (isMobile ? 1024 : 2048);
-  const maxDataSize = Math.min(maxColorSize, isMobile ? 512 : 1024);
-  const anisotropy = isMobile ? 4 : 8;
+  const maxColorSize = options?.maxTextureSize ?? (isMobile ? 512 : 2048);
+  const maxDataSize = Math.min(maxColorSize, isMobile ? 256 : 1024);
+  const anisotropy = isMobile ? 2 : 8;
 
   return new Promise((resolve) => {
     createGltfLoader().load(
@@ -160,13 +183,20 @@ export function loadBiggsBody(
                 sm.envMapIntensity = 1.0;
               }
               if (sm.map && !resizedTextures.has(sm.map)) {
-                resizedTextures.add(sm.map);
-                shrinkTextureIfNeeded(sm.map, maxColorSize, anisotropy, createdCanvases);
+                const nextTex = shrinkTextureIfNeeded(sm.map, maxColorSize, anisotropy, isMobile, createdCanvases);
+                if (nextTex) {
+                  sm.map = nextTex;
+                  resizedTextures.add(nextTex);
+                }
               }
-              [sm.normalMap, sm.roughnessMap, sm.metalnessMap, sm.aoMap, sm.emissiveMap].forEach((tex) => {
+              (['normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'emissiveMap'] as const).forEach((slot) => {
+                const tex = sm[slot];
                 if (tex && !resizedTextures.has(tex)) {
-                  resizedTextures.add(tex);
-                  shrinkTextureIfNeeded(tex, maxDataSize, anisotropy, createdCanvases);
+                  const nextTex = shrinkTextureIfNeeded(tex, maxDataSize, anisotropy, isMobile, createdCanvases);
+                  if (nextTex) {
+                    sm[slot] = nextTex;
+                    resizedTextures.add(nextTex);
+                  }
                 }
               });
             });

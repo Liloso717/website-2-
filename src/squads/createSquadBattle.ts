@@ -5,6 +5,7 @@
 
 import * as THREE from 'three';
 import { detectSoftwareWebGL, isMobileOrLowMemDevice, releaseCanvas } from '../dressup/utils/mobilePerf';
+import { createSafeWebGLRenderer } from '../utils/safeWebGL';
 import { buildArena, FIELD } from './arena';
 import { createFieldNav } from './fieldNav';
 import { loadFighterKit, type FighterKit, type FighterModel, type Team } from './fighters';
@@ -109,7 +110,10 @@ const turnTo = (from: number, to: number, k: number) => from + Math.atan2(Math.s
 export function createSquadBattle({ container, onHud, onCall, onHaptic }: SquadBattleOptions): SquadBattle {
   const lite = isMobileOrLowMemDevice();
   const software = detectSoftwareWebGL();
-  const renderer = new THREE.WebGLRenderer({ antialias: !software, alpha: false, powerPreference: lite ? 'default' : 'high-performance' });
+  const renderer = createSafeWebGLRenderer({ antialias: !software, alpha: false, powerPreference: lite ? 'default' : 'high-performance' });
+  if (!renderer) {
+    throw new Error('WebGL unavailable');
+  }
   const canvas = renderer.domElement;
   canvas.style.display = 'block';
   canvas.setAttribute('aria-hidden', 'true');

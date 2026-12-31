@@ -8,6 +8,7 @@ import {
 } from './itemModels3D';
 import { blenderPiecesReady, preloadBlenderPieces } from './blenderPieces';
 import { isMobileOrLowMemDevice, releaseCanvas } from '../utils/mobilePerf';
+import { createSafeWebGLRenderer } from '../../utils/safeWebGL';
 
 /**
  * Shared singleton offscreen Three.js Studio Renderer that snapshots each of the
@@ -71,12 +72,13 @@ function ensureStudioRenderer(): {
   try {
     const isMobile = isMobileOrLowMemDevice();
     const thumbSize = isMobile ? 160 : 256;
-    const renderer = new THREE.WebGLRenderer({
+    const renderer = createSafeWebGLRenderer({
       antialias: !isMobile,
       alpha: true,
       preserveDrawingBuffer: true,
       powerPreference: 'low-power',
     });
+    if (!renderer) return null;
     renderer.setSize(thumbSize, thumbSize);
     renderer.setPixelRatio(1);
     renderer.outputColorSpace = THREE.SRGBColorSpace;

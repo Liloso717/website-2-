@@ -8,7 +8,7 @@ import { Joiner, leaves, place, seeded, tint, type Tint } from '../squads/shapes
 import { buildHydrationBar } from './buildHydrationBar';
 import { buildAquarium } from './buildAquarium';
 import { buildRoofPond } from './buildRoofPond';
-import { ROOF, LEDGE } from './houseSize';
+import { ROOF, LEDGE, ROOF_POOL_TABLE } from './houseSize';
 import { createEpoxyTigerRoofFloor } from './marble';
 import { buildCoatedLogo } from './buildStorefrontSign';
 import { softBox } from './softBox';
@@ -107,6 +107,30 @@ export function buildRoofDeck(): RoofDeckHandle {
   top.add(ledge);
   const bar = buildHydrationBar();
   top.add(bar);
+
+  // Pool table on the front-west half of the rooftop patio, across from the hydration bar
+  const walnut = tint(0x6a452b);
+  const pool = new Joiner();
+  const { x: tableX, z: tableZ } = ROOF_POOL_TABLE;
+  [-0.95, 0.95].forEach((dz) => [-0.48, 0.48].forEach((dx) => box(pool, 0.16, 0.62, 0.16, tableX + dx, Y + 0.31, tableZ + dz, ink, 0.02)));
+  box(pool, 1.36, 0.2, 2.5, tableX, Y + 0.7, tableZ, walnut, 0.04);
+  box(pool, 1.1, 0.02, 2.24, tableX, Y + 0.808, tableZ, tint(0x0f7f78), 0);
+  // Cushions, with gaps for the pockets
+  [-0.6, 0.6].forEach((dx) => [-0.58, 0.58].forEach((dz) => box(pool, 0.1, 0.08, 1.02, tableX + dx, Y + 0.84, tableZ + dz, walnut, 0.02)));
+  [-1.17, 1.17].forEach((dz) => box(pool, 1.0, 0.08, 0.1, tableX, Y + 0.84, tableZ + dz, walnut, 0.02));
+  [-0.56, 0.56].forEach((dx) => [-1.13, 0, 1.13].forEach((dz) => pool.add(place(new THREE.CylinderGeometry(0.062, 0.062, 0.012, 18), tableX + dx, Y + 0.822, tableZ + dz), ink)));
+  // Balls racked, and the cue ball waiting
+  const ballColors = [0xf4b93a, 0x2456c9, 0xd83a34, 0x6b2fa8, 0xe2622a, 0x1c7a45, 0x7a2230, 0x16181d, 0xf4b93a, 0x2456c9];
+  let ballIdx = 0;
+  for (let r = 0; r < 4; r++)
+    for (let c = 0; c <= r; c++) pool.add(place(new THREE.SphereGeometry(0.036, 14, 10), tableX + (c - r / 2) * 0.074, Y + 0.854, tableZ - 0.5 - r * 0.065), tint(ballColors[ballIdx++]));
+  pool.add(place(new THREE.SphereGeometry(0.036, 14, 10), tableX + 0.06, Y + 0.854, tableZ + 0.62), tint(0xffffff));
+  // A cue lying across the corner
+  pool.add(place(new THREE.CylinderGeometry(0.008, 0.015, 1.4, 10).rotateX(Math.PI / 2).rotateY(0.35), tableX + 0.3, Y + 0.9, tableZ + 0.35), tint(0xe0b878));
+  const poolMesh = new THREE.Mesh(pool.build(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, metalness: 0.04 }));
+  poolMesh.name = 'rooftop pool table';
+  poolMesh.castShadow = poolMesh.receiveShadow = true;
+  top.add(poolMesh);
 
   // A round table with a flame in the middle
   const tz = sz - 1.35;

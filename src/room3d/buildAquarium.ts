@@ -1565,27 +1565,32 @@ export function buildAquarium(): { museum: THREE.Group; biggs: THREE.Group; pill
   const lookScratch = new THREE.Vector3();
   const speciesMeshes = [...new Set(fish.map((f) => f.mesh))];
   const centre = new THREE.Vector3(CX, 5.2, 0.4);
+  const swimIntervalMs = typeof window !== 'undefined' && (window.innerWidth <= 900 || (navigator.maxTouchPoints ?? 0) > 1) ? 50 : 33;
   let last = 0;
   let lastT = performance.now() / 1000;
+  let flakesDirty = true;
   const swim = (camera: THREE.PerspectiveCamera) => {
     const now = performance.now();
-    if (now - last < 33) return;
+    if (now - last < swimIntervalMs) return;
     const t = now / 1000;
     const dt = Math.min(0.1, t - lastT);
     last = now;
     lastT = t;
     if (camera.position.distanceTo(centre) > 22) return;
     const eating = t - fed < MEAL;
-    flakes.forEach((f, i) => {
-      if (!eating) f.live = false;
-      if (f.live) f.pos.y = Math.max(f.floor, f.pos.y - 0.045 * dt);
-      dummy.position.copy(f.pos);
-      dummy.rotation.set(0, i + t, 0);
-      dummy.scale.setScalar(f.live ? 1 : 0);
-      dummy.updateMatrix();
-      flakeMesh.setMatrixAt(i, dummy.matrix);
-    });
-    flakeMesh.instanceMatrix.needsUpdate = true;
+    if (eating || flakesDirty) {
+      flakes.forEach((f, i) => {
+        if (!eating) f.live = false;
+        if (f.live) f.pos.y = Math.max(f.floor, f.pos.y - 0.045 * dt);
+        dummy.position.copy(f.pos);
+        dummy.rotation.set(0, i + t, 0);
+        dummy.scale.setScalar(f.live ? 1 : 0);
+        dummy.updateMatrix();
+        flakeMesh.setMatrixAt(i, dummy.matrix);
+      });
+      flakeMesh.instanceMatrix.needsUpdate = true;
+      flakesDirty = eating;
+    }
 
     fish.forEach((f) => {
       // Pick a goal: nearest live flake while feeding, else wander —

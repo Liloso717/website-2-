@@ -8,6 +8,47 @@ import { buildBiggsJoints } from '../../room3d/biggsBody';
 import { getWearableMerch, makeLooseMerch, type MerchPart } from '../../room3d/biggsMerch';
 import { getShopCatalog } from '../../services/shopifyShop';
 import { detectSoftwareWebGL, isMobileOrLowMemDevice, releaseCanvas } from './mobilePerf';
+import { createSafeWebGLRenderer } from '../../utils/safeWebGL';
+
+let sharedMerchRenderer: THREE.WebGLRenderer | null = null;
+let merchRendererIdleTimer: number | null = null;
+
+function disposeSharedMerchRenderer(): void {
+  if (merchRendererIdleTimer !== null) {
+    window.clearTimeout(merchRendererIdleTimer);
+    merchRendererIdleTimer = null;
+  }
+  if (sharedMerchRenderer) {
+    const canvas = sharedMerchRenderer.domElement;
+    sharedMerchRenderer.dispose();
+    releaseCanvas(canvas);
+    sharedMerchRenderer = null;
+  }
+}
+
+function getSharedMerchRenderer(): THREE.WebGLRenderer | null {
+  if (merchRendererIdleTimer !== null) {
+    window.clearTimeout(merchRendererIdleTimer);
+    merchRendererIdleTimer = null;
+  }
+  if (sharedMerchRenderer) {
+    const gl = sharedMerchRenderer.getContext();
+    if (gl && !gl.isContextLost()) return sharedMerchRenderer;
+    disposeSharedMerchRenderer();
+  }
+  sharedMerchRenderer = createSafeWebGLRenderer({
+    alpha: true,
+    antialias: !detectSoftwareWebGL(),
+    preserveDrawingBuffer: true,
+    powerPreference: 'low-power',
+  });
+  return sharedMerchRenderer;
+}
+
+function scheduleMerchRendererIdleDispose(): void {
+  if (merchRendererIdleTimer !== null) window.clearTimeout(merchRendererIdleTimer);
+  merchRendererIdleTimer = window.setTimeout(disposeSharedMerchRenderer, 12000);
+}
 
 /**
  * Pictures of a shop piece as it's worn, from the front, back and both sides (and with his arms out for shirts), for the flat model pictures
@@ -148,14 +189,12 @@ async function takePictures(itemId: string): Promise<MerchViews | null> {
   const isMobile = isMobileOrLowMemDevice();
   const perMetre = isTop ? (isMobile ? 380 : 560) : isMobile ? 440 : 640;
   const h = Math.round((frame.top - frame.bottom) * perMetre);
-  let renderer: THREE.WebGLRenderer | null = null;
+  const renderer = getSharedMerchRenderer();
+  if (!renderer) {
+    merch.dispose();
+    return null;
+  }
   try {
-    renderer = new THREE.WebGLRenderer({
-      alpha: true,
-      antialias: !detectSoftwareWebGL(),
-      preserveDrawingBuffer: true,
-      powerPreference: 'low-power',
-    });
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.setPixelRatio(1);
     const scene = new THREE.Scene();
@@ -222,12 +261,12 @@ async function takePictures(itemId: string): Promise<MerchViews | null> {
     }
     return { part: item.part, piece: item.piece, ...frame, tposeHalf: TPOSE_HALF, pictures, sleeves };
   } catch {
+    disposeSharedMerchRenderer();
     return null;
   } finally {
     merch.dispose();
-    if (renderer) {
-      renderer.dispose();
-      releaseCanvas(renderer.domElement);
+    if (sharedMerchRenderer) {
+      scheduleMerchRendererIdleDispose();
     }
   }
 }

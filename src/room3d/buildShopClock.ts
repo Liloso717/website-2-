@@ -157,6 +157,7 @@ export function buildShopClock(): ShopClockHandle {
     // Without time zones it shows theirs
   }
 
+  let lastBoardPaintMs = 0;
   return {
     group,
     moving: [hours, minutes, seconds],
@@ -176,7 +177,11 @@ export function buildShopClock(): ShopClockHandle {
       if (visits === null || shown === visits) return;
       const left = visits - shown;
       shown = Math.abs(left) < 0.02 ? visits : left < 0 ? visits : shown + Math.min(left, dt * Math.max(1.3, left * 1.6));
-      paintBoard();
+      const nowMs = performance.now();
+      if (shown === visits || nowMs - lastBoardPaintMs >= 110) {
+        lastBoardPaintMs = nowMs;
+        paintBoard();
+      }
     },
   };
 }
