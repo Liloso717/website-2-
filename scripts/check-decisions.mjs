@@ -88,7 +88,7 @@ present('src/room3d/buildAquarium.ts', /boundingSphere = new THREE\.Sphere/, 'Aq
 // in well under a second instead of cooking at full ratio.
 present('src/room3d/buildSkyline.ts', /splitCityCells\(land\)/, 'City meshes stay split into frustum-cullable cells');
 present('src/room3d/buildSkyline.ts', /splitCityCells\(below\)/, 'River reflection stays cell-split');
-present('src/room3d/city/buildTraffic.ts', /meshes\[k\]\.count = slots\[k\]/, 'Traffic submits active cars only, pooled cars cost zero vertices');
+present('src/room3d/city/buildTraffic.ts', /b\.mesh\.count = b\.slot/, 'Traffic submits active cars only, pooled cars cost zero vertices');
 present('src/room3d/createVillaScene.ts', /slowFor > 0\.6/, 'Adaptive sharpness steps down fast when frames skip');
 
 // iPod stays in, inside the 3D house. Spotify radio/GTA stations
@@ -256,6 +256,25 @@ present('src/components/LiveCalendarModal.tsx', /WorldBookingMap/, 'Tour map sta
   present('src/room3d/createVillaScene.ts', /currentFloor !== 'stairs'/, 'No sitting on the stairs');
   present('src/room3d/seats.ts', /Sit on the sofa/, 'Normal sofa seats stay');
   present('src/room3d/seats.ts', /Sit in the armchair/, 'Normal chair seats stay');
+}
+
+// Slow-again levers (Mike 2026-12-31): chunked build, intent prefetch,
+// serialized GLBs, gamma-2 epoxy, bucketed traffic, memoized room props.
+{
+  present('src/room3d/createVillaScene.ts', /export async function createVillaScene/, 'Scene build stays chunked/async');
+  present('src/room3d/createVillaScene.ts', /yieldBuild/, 'Build yields keep spinner alive');
+  present('src/app/lazyComponents.ts', /preloadBiggsRoom/, 'House intent prefetch stays');
+  present('src/components/home/HeroRunway.tsx', /onPointerDown=\{preloadBiggsRoom\}/, 'Hero house button prefetches on press');
+  present('src/room3d/detailedRooms.ts', /showroom: '\/assets\/villa\/showroom\.glb/, 'Showroom GLB queues first');
+  check(!/mobileLoading && entry\.area !== 'outside'/.test(files.find((f) => f.path === 'src/room3d/detailedRooms.ts')?.text ?? ''), 'Outside GLB stays serialized (no queue bypass)');
+  present('src/room3d/createVillaScene.ts', /loft: cutawayEnabled \|\| loftInView\(\)/, 'Loft GLB gated to upstairs/view');
+  present('src/room3d/marble.ts', /GAMMA_LUT/, 'Epoxy gamma-2 pre-decode stays');
+  check(!/pow\(\(c \+ 0\.055\) \/ 1\.055, vec3/.test(files.find((f) => f.path === 'src/room3d/marble.ts')?.text ?? ''), 'Epoxy shader pow decode stays removed');
+  present('src/room3d/city/buildTraffic.ts', /noCellSplit = true/, 'Traffic buckets protected from static cell-split');
+  present('src/room3d/city/buildTraffic.ts', /weldGeometry/, 'Traffic geometry weld stays');
+  present('src/App.tsx', /roomRuntimeSync = useMemo/, 'Room runtimeSync stays memoized');
+  present('src/App.tsx', /roomAudio = useMemo/, 'Room audio stays memoized');
+  present('src/room3d/nashvilleSky.ts', /nashvilleFormatter/, 'Nashville formatter stays hoisted');
 }
 
 // VIP rename stays

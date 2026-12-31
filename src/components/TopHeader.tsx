@@ -26,6 +26,7 @@ import { ModalType } from '../types';
 import { DEFAULT_SOUNDCLOUD_CATALOG_COUNT } from '../data/featuredTrackStub';
 import { ToyIconPlate, ToyTone } from './ToyIconPlate';
 import { PWAInstallButton } from './PWAInstallButton';
+import { preloadBiggsRoom } from '../app/lazyComponents';
 
 interface TopHeaderProps {
   mobileMenuOpen: boolean;
@@ -189,6 +190,9 @@ export const TopHeader = React.memo(function TopHeader({
           type="button"
           title="Thewclubbiggs® — Open 3D House"
           className="flex min-h-[44px] items-center gap-1.5 sm:gap-2 cursor-pointer group min-w-0 flex-1 overflow-hidden bg-transparent border-0 py-0.5 px-0 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E5C158] rounded-full"
+          onPointerDown={preloadBiggsRoom}
+          onMouseEnter={preloadBiggsRoom}
+          onFocus={preloadBiggsRoom}
           onClick={() => onNavigate('room')}
         >
           <span className="w-6 h-6 sm:w-7 sm:h-7 rounded-full overflow-hidden border border-[#E5C158]/55 shrink-0 group-hover:scale-105 transition-transform">
@@ -339,6 +343,9 @@ export const TopHeader = React.memo(function TopHeader({
                       key={id}
                       type="button"
                       role="menuitem"
+                      onPointerDown={id === 'room' ? preloadBiggsRoom : undefined}
+                      onMouseEnter={id === 'room' ? preloadBiggsRoom : undefined}
+                      onFocus={id === 'room' ? preloadBiggsRoom : undefined}
                       onClick={() => {
                         setMobileMenuOpen(false);
                         onNavigate(id);

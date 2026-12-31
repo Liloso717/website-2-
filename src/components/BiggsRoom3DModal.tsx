@@ -1290,11 +1290,12 @@ export function BiggsRoom3DModal({
     // and a frozen black screen reads as a crash.
     setSceneReady(false);
     let innerCleanup: (() => void) | undefined;
-    const initScene = () => {
+    let cancelled = false;
+    const initScene = async (): Promise<(() => void) | undefined> => {
     setWebglUnavailable(false);
     let ctrl: VillaSceneController;
     try {
-      ctrl = createVillaScene({
+      ctrl = await createVillaScene({
       container,
       initialOutfit: outfit,
       initialActivity: activityMode,
@@ -1613,8 +1614,12 @@ export function BiggsRoom3DModal({
       },
     });
     } catch {
-      setWebglUnavailable(true);
-      return;
+      if (!cancelled) setWebglUnavailable(true);
+      return undefined;
+    }
+    if (cancelled) {
+      ctrl.dispose();
+      return undefined;
     }
     controllerRef.current = ctrl;
     ctrl.setLightingRemote(loadLightingRemote());
@@ -1680,13 +1685,27 @@ export function BiggsRoom3DModal({
     let startTimer = 0;
     const startRaf = window.requestAnimationFrame(() => {
       startTimer = window.setTimeout(() => {
-        innerCleanup = initScene();
-        // Let the first frames (shader compile + texture upload) happen
-        // under the loading overlay, not as a hitch on first input.
-        requestAnimationFrame(() => requestAnimationFrame(() => setSceneReady(true)));
+        void initScene()
+          .then((cleanup) => {
+            if (cancelled) {
+              cleanup?.();
+              return;
+            }
+            innerCleanup = cleanup;
+            if (!cleanup) return;
+            // Let the first frames (shader compile + texture upload) happen
+            // under the loading overlay, not as a hitch on first input.
+            requestAnimationFrame(() => requestAnimationFrame(() => {
+              if (!cancelled) setSceneReady(true);
+            }));
+          })
+          .catch(() => {
+            if (!cancelled) setWebglUnavailable(true);
+          });
       }, weakGpu ? 120 : 30);
     });
     return () => {
+      cancelled = true;
       window.cancelAnimationFrame(startRaf);
       window.clearTimeout(startTimer);
       innerCleanup?.();

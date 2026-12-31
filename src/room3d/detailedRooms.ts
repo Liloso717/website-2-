@@ -12,10 +12,12 @@ import { extractDetailedCars, type DetailedDriveCar } from './detailedCars';
 import { joinPieces, TAP_ONLY_LAYER, type JoinedPieces } from './staticBatch';
 
 // Modelled in Blender, packed by the scripts in scripts/house. Bump ?v= whenever one is rebuilt.
+// Queue order is priority order on mobile: the room Biggs starts in first,
+// detailed cars (outside) next, loft only when he heads upstairs.
 const FILES = {
-  loft: '/assets/villa/furniture.glb?v=4',
   showroom: '/assets/villa/showroom.glb?v=8',
   outside: '/assets/villa/outside.glb?v=5',
+  loft: '/assets/villa/furniture.glb?v=4',
   studio: '/assets/villa/studio.glb?v=9',
   museum: '/assets/villa/museum.glb?v=3',
 };
@@ -206,7 +208,7 @@ export function detailedRooms({ parent, standIns, shared, onReady, driveCars }: 
     while (mobileQueue.length > 0 && !disposed) {
       const next = mobileQueue.shift()!;
       if (next.scene) continue;
-      if (!next.want && next.area !== 'outside') {
+      if (!next.want) {
         next.asked = false;
         continue;
       }
@@ -299,8 +301,10 @@ export function detailedRooms({ parent, standIns, shared, onReady, driveCars }: 
 
   const fetchArea = (entry: (typeof areas)[number]) => {
     entry.asked = true;
-    // Detailed cars (outside) never queue behind a room load — Mike: detailed cars stay detailed
-    if (isMobile && mobileLoading && entry.area !== 'outside') {
+    // One GLB parse at a time on mobile, outside included: parallel meshopt
+    // decodes + texture uploads were a boot hitch. Queue order (showroom,
+    // outside, loft…) keeps detailed cars second, still detailed on arrival.
+    if (isMobile && mobileLoading) {
       if (!mobileQueue.includes(entry)) mobileQueue.push(entry);
       return;
     }

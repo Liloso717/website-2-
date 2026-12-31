@@ -112,6 +112,8 @@ export const CityMiniMap = React.memo(function CityMiniMap({
     let raf = 0;
     let last = 0;
     let lastDrawKey = '';
+    let lastRoutePoints: unknown = null;
+    let lastRouteKey = '';
     const isMobile = isMobileOrLowMemDevice();
     const minInterval = expanded ? (isMobile ? 120 : 50) : isMobile ? 250 : 120;
 
@@ -127,12 +129,18 @@ export const CityMiniMap = React.memo(function CityMiniMap({
       // Route fingerprint, not just its length: a reroute with the same
       // point count must still repaint the line
       const rp = hud.routePoints;
-      const routeKey = rp.length
-        ? `${rp.length}:${rp
-            .filter((_, i) => i % Math.max(1, Math.floor(rp.length / 6)) === 0 || i === rp.length - 1)
-            .map((p) => `${Math.round(p[0])},${Math.round(p[1])}`)
-            .join(';')}`
-        : '';
+      // Route points are identity-cached scene-side: only rebuild the
+      // fingerprint when the array itself changes.
+      if (rp !== lastRoutePoints) {
+        lastRoutePoints = rp;
+        lastRouteKey = rp.length
+          ? `${rp.length}:${rp
+              .filter((_, i) => i % Math.max(1, Math.floor(rp.length / 6)) === 0 || i === rp.length - 1)
+              .map((p) => `${Math.round(p[0])},${Math.round(p[1])}`)
+              .join(';')}`
+          : '';
+      }
+      const routeKey = lastRouteKey;
       const drawKey = expanded
         ? `E|${Math.round(hud.x * 2)}|${Math.round(hud.z * 2)}|${Math.round(hud.yaw * 20)}|${hud.destinationId ?? ''}|${routeKey}|${hud.isNight ? 1 : 0}|${wp ? `${Math.round(wp[0])},${Math.round(wp[1])}` : ''}|${Math.round(view.centre[0])},${Math.round(view.centre[1])},${Math.round(view.span)}`
         : `M|${Math.round(hud.x * 2)}|${Math.round(hud.z * 2)}|${Math.round(hud.yaw * 20)}|${hud.destinationId ?? ''}|${routeKey}|${hud.isNight ? 1 : 0}|${hud.inCity ? 1 : 0}`;

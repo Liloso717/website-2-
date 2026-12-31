@@ -71,14 +71,23 @@ const rad = (deg: number) => (deg * Math.PI) / 180;
 const deg = (r: number) => (r * 180) / Math.PI;
 
 /** Nashville wall-clock parts for a moment, wherever the visitor is. */
-export function nashvilleClockParts(date: Date): { hour: number; minute: number; label: string } {
+const nashvilleFormatter = (() => {
   try {
-    const parts = new Intl.DateTimeFormat('en-US', {
+    return new Intl.DateTimeFormat('en-US', {
       timeZone: NASHVILLE_TZ,
       hour: 'numeric',
       minute: '2-digit',
       hour12: true,
-    }).formatToParts(date);
+    });
+  } catch {
+    return null;
+  }
+})();
+
+export function nashvilleClockParts(date: Date): { hour: number; minute: number; label: string } {
+  try {
+    if (!nashvilleFormatter) throw new Error('no formatter');
+    const parts = nashvilleFormatter.formatToParts(date);
     const get = (type: string) => parts.find((p) => p.type === type)?.value ?? '';
     let hour = Number(get('hour')) % 12;
     if (/pm/i.test(get('dayPeriod'))) hour += 12;

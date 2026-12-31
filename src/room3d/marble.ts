@@ -20,6 +20,30 @@ const getPourSize = () => 512;
 /** How much floor one pour of the texture covers, in metres */
 const SPAN = 11;
 
+/**
+ * Gamma-2 pre-decode: textures store sqrt(sRGB-decoded) bytes, so the shader
+ * decode is one multiply (c*c) instead of pow(vec3) per sample per layer.
+ * Round-trip error ≤0.65 LSB over all 256 values — same colour, cheaper pixel.
+ * (Storing linear in 8-bit would crush the dark teal; hardware SRGB8 is the
+ * brown-on-2012-Mac path; half-float filtering is an extension risk.)
+ */
+const GAMMA_LUT = (() => {
+  const lut = new Uint8Array(256);
+  for (let v = 0; v < 256; v++) {
+    const c = v / 255;
+    const lin = c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+    lut[v] = Math.round(255 * Math.sqrt(lin));
+  }
+  return lut;
+})();
+const gammaEncodeBytes = (data: Uint8Array | Uint8ClampedArray) => {
+  for (let i = 0; i < data.length; i += 4) {
+    data[i] = GAMMA_LUT[data[i]];
+    data[i + 1] = GAMMA_LUT[data[i + 1]];
+    data[i + 2] = GAMMA_LUT[data[i + 2]];
+  }
+};
+
 export interface MarbleFloors {
   /** The epoxy floor, house-wide */
   white: THREE.Material;
@@ -143,6 +167,7 @@ function pourEpoxy(): THREE.DataTexture {
       data[o + 3] = 255;
     }
   }
+  gammaEncodeBytes(data);
   const texture = new THREE.DataTexture(data, size, size, THREE.RGBAFormat, THREE.UnsignedByteType);
   // Match CanvasTexture orientation and mipmapped filtering without holding any 2D canvas IOSurface
   texture.flipY = true;
@@ -169,7 +194,7 @@ function pourEpoxy(): THREE.DataTexture {
  */
 const DECODE = `
   vec3 epoxyDecode(vec3 c) {
-    return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c));
+    return c * c;
   }`;
 
 /** The pour is made once per live scene and shared by the floors and the walls */
@@ -352,7 +377,7 @@ function acquireStripesUniform(): { value: THREE.Texture } {
     const blank = document.createElement('canvas');
     blank.width = blank.height = 1;
     const blankCtx = blank.getContext('2d')!;
-    blankCtx.fillStyle = '#33afb7';
+    blankCtx.fillStyle = '#2ea7af'; // gamma-2 encoded #33afb7 (see GAMMA_LUT)
     blankCtx.fillRect(0, 0, 1, 1);
     sharedStripesBlankCanvas = blank;
     const blankTex = new THREE.CanvasTexture(blank);
@@ -370,12 +395,35 @@ function acquireStripesUniform(): { value: THREE.Texture } {
           tex.dispose();
           return;
         }
-        // Hand-decoded in the shader like the pour (see DECODE)
-        tex.colorSpace = THREE.NoColorSpace;
-        tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-        tex.anisotropy = 8;
+        // Gamma-2 pre-decode like the pour (see GAMMA_LUT): one LUT pass at
+        // load, then the shader decode is c*c instead of pow per pixel.
+        const img = tex.image as { width: number; height: number };
+        const canvas = document.createElement('canvas');
+        canvas.width = img.width;
+        canvas.height = img.height;
+        const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
+        ctx.drawImage(img as CanvasImageSource, 0, 0);
+        const pixels = ctx.getImageData(0, 0, img.width, img.height);
+        gammaEncodeBytes(pixels.data);
+        const decoded = new THREE.DataTexture(
+          new Uint8Array(pixels.data),
+          img.width,
+          img.height,
+          THREE.RGBAFormat,
+          THREE.UnsignedByteType
+        );
+        decoded.flipY = true;
+        decoded.generateMipmaps = true;
+        decoded.minFilter = THREE.LinearMipmapLinearFilter;
+        decoded.magFilter = THREE.LinearFilter;
+        decoded.colorSpace = THREE.NoColorSpace;
+        decoded.wrapS = decoded.wrapT = THREE.RepeatWrapping;
+        decoded.anisotropy = 8;
+        decoded.needsUpdate = true;
+        releaseCanvas(canvas);
+        tex.dispose();
         const prev = targetUniform.value;
-        targetUniform.value = tex;
+        targetUniform.value = decoded;
         prev.dispose();
         if (sharedStripesBlankCanvas) {
           releaseCanvas(sharedStripesBlankCanvas);

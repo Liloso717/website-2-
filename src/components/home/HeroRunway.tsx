@@ -4,6 +4,7 @@ import { ArrowRight, Building2, Check } from 'lucide-react';
 import { BIZ_CONTACT } from '../../services/community';
 import type { ModalType } from '../../types';
 import { HeroTypewriterText } from '../HeroTypewriterText';
+import { preloadBiggsRoom } from '../../app/lazyComponents';
 
 export interface HeroRunwayProps {
   copiedKey: string | null;
@@ -128,6 +129,9 @@ export function HeroRunway({
           >
             <button
               type="button"
+              onPointerDown={preloadBiggsRoom}
+              onMouseEnter={preloadBiggsRoom}
+              onFocus={preloadBiggsRoom}
               onClick={() => {
                 setOpenBagDrawerOnShop(false);
                 handleNavClick('room');
