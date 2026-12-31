@@ -51,6 +51,10 @@ export interface VipLoungeHandle {
   interactable: THREE.Group;
   /** Warm emissive materials (LED strips, lantern, pendant diffusers) for day/night control */
   glowMaterials: THREE.MeshStandardMaterial[];
+  /** Centre banquette seat: flips forward/down into the secret attic passage (tappable) */
+  flipCouch: THREE.Group;
+  /** Flip the couch 0 upright .. 1 flipped down into the shaft */
+  setFlip: (t: number) => void;
 }
 
 /**
@@ -495,7 +499,6 @@ export function buildVipLounge(mats: VipLoungeMaterials): VipLoungeHandle {
       box(2.34, 0.175, 0.68, 3.84, Y + 0.183, -1.02, deepTeal, 0.022);
       // Plush cream tufted seat cushions — exact top at Y + 0.41 = 4.05m!
       box(0.75, 0.14, 0.52, 3.13, Y + 0.34, -0.94, cream, 0.052);
-      box(0.84, 0.14, 0.52, 3.94, Y + 0.34, -0.94, cream, 0.052);
       box(0.54, 0.14, 0.52, 4.65, Y + 0.34, -0.94, cream, 0.052);
       // North backrest frame + 8 channel-tufted vertical bolsters
       box(2.26, 0.66, 0.15, 3.88, Y + 0.60, -1.29, deepTeal, 0.036);
@@ -506,7 +509,6 @@ export function buildVipLounge(mats: VipLoungeMaterials): VipLoungeHandle {
       box(0.12, 0.34, 0.68, 2.70, Y + 0.44, -1.02, deepTeal, 0.038);
       // Accent throw pillows along North run
       box(0.28, 0.26, 0.12, 2.86, Y + 0.53, -1.09, terracotta, 0.052, 0.36);
-      box(0.27, 0.24, 0.11, 3.55, Y + 0.52, -1.11, brass, 0.05, -0.14);
       box(0.28, 0.26, 0.12, 4.66, Y + 0.53, -1.08, aquaTeal, 0.052, -0.35);
     },
     { solid: true, mat: velvet, to: interactable }
@@ -900,6 +902,41 @@ export function buildVipLounge(mats: VipLoungeMaterials): VipLoungeHandle {
     box(0.035, 0.006, 1.7, 2.72 + 0.445, U + 0.014, z1 + 0.85, brass, 0);
   }, { solid: false, mat: metal, cast: false });
 
+  // =========================================================
+  // VIP FLIP COUCH: centre seat flips forward/down, opening the
+  // secret passage shaft to the attic. Code-gated; VIP members
+  // get the code. Red carpet / lounge look unchanged; the couch
+  // returns upright after Biggs rides it through.
+  // =========================================================
+  const flipCouch = new THREE.Group();
+  flipCouch.name = 'VIP flip couch';
+  flipCouch.userData.noJoin = true; // animated flip
+  flipCouch.userData.navPassable = true;
+  flipCouch.position.set(3.94, Y + 0.27, -0.68); // hinge on the seat's front edge
+  piece(
+    (box) => {
+      box(0.84, 0.14, 0.52, 0, 0.07, -0.26, cream, 0.052); // seat cushion
+      box(0.84, 0.2, 0.62, 0, -0.08, -0.28, deepTeal, 0.022); // seat deck under it
+      [-0.27, 0, 0.27].forEach((dx, i) => box(0.245, 0.54, 0.068, dx, 0.38, -0.525, i % 2 ? jewelTeal : deepTeal, 0.028)); // back bolsters
+      box(0.27, 0.24, 0.11, -0.39, 0.25, -0.43, brass, 0.05, -0.14); // throw pillow
+      box(0.86, 0.035, 0.05, 0, -0.19, -0.02, brass, 0.006); // gold hinge bar
+    },
+    { solid: false, mat: velvet, to: flipCouch }
+  );
+  // Code pad on the couch's east end (glowing keys)
+  piece(
+    (box) => {
+      box(0.16, 0.05, 0.24, 0.52, 0.02, -0.2, brass, 0.008);
+      box(0.13, 0.055, 0.2, 0.52, 0.035, -0.2, tint(0x1b1f26), 0.006);
+    },
+    { solid: false, mat: metal, to: flipCouch }
+  );
+  interactable.add(flipCouch);
+  const setFlip = (t: number) => {
+    flipCouch.rotation.x = -THREE.MathUtils.clamp(t, 0, 1) * Math.PI;
+  };
+  setFlip(0);
+
   // Move the whole lounge onto the rooftop deck (north end); pendants stay off (no ceiling up there)
   group.position.set(VIP_OFFSET.x, VIP_OFFSET.y, VIP_OFFSET.z);
   overhead.clear();
@@ -912,5 +949,5 @@ export function buildVipLounge(mats: VipLoungeMaterials): VipLoungeHandle {
     paintMedallion();
   });
 
-  return { group, overhead, obstacles, interactable, glowMaterials };
+  return { group, overhead, obstacles, interactable, glowMaterials, flipCouch, setFlip };
 }

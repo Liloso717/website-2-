@@ -76,6 +76,8 @@ import { VillaTopHud } from './room/VillaTopHud';
 import { VillaJoystick } from './room/VillaJoystick';
 import { VillaHudDock } from './room/VillaHudDock';
 import { LightingRemote } from './room/LightingRemote';
+import { AtticCodePad } from './room/AtticCodePad';
+import { atticUnlockedThisSession } from '../services/atticCode';
 import {
   loadLightingRemote,
   saveLightingRemote,
@@ -841,6 +843,7 @@ export function BiggsRoom3DModal({
   // House lighting remote: lights on/off per room, saved on this device
   const [lighting, setLighting] = useState<LightingRemoteState>(loadLightingRemote);
   const [lightingOpen, setLightingOpen] = useState(false);
+  const [atticCodeFrom, setAtticCodeFrom] = useState<'room' | 'couch' | null>(null);
   const handleLightingChange = useCallback((next: LightingRemoteState) => {
     setLighting(next);
     saveLightingRemote(next);
@@ -1455,6 +1458,13 @@ export function BiggsRoom3DModal({
         setActiveAudioDevice(null);
         setBiggsMenu(null);
         setHouseMenuOpen(true);
+      },
+      onOpenAtticCode: (from) => {
+        onTriggerHaptic?.(8);
+        playIpodSound('select');
+        setBiggsMenu(null);
+        if (atticUnlockedThisSession()) controllerRef.current?.enterAttic(from);
+        else setAtticCodeFrom(from);
       },
       onOpenLibrary: (index) => {
         onTriggerHaptic?.(8);
@@ -3144,6 +3154,19 @@ export function BiggsRoom3DModal({
                 </div>
               );
             })()}
+            {atticCodeFrom && (
+              <AtticCodePad
+                from={atticCodeFrom}
+                onTriggerHaptic={onTriggerHaptic}
+                onClose={() => setAtticCodeFrom(null)}
+                onUnlock={() => {
+                  const from = atticCodeFrom;
+                  setAtticCodeFrom(null);
+                  pushToast('Code accepted — secret attic open');
+                  controllerRef.current?.enterAttic(from);
+                }}
+              />
+            )}
             {lightingOpen && !awayFromHouse && !snapshot.driving && (
               <LightingRemote
                 state={lighting}
