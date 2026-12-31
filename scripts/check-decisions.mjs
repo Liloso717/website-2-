@@ -49,6 +49,11 @@ absent(/musicPhone|music-phone|music phone/i, 'Music phone stays out');
 // and GPS routing to walk/drive; stairs and the car elevator stay.
 absent(/TeleportSheet|TELEPORT_DESTINATIONS|teleportTo|onTeleport/, 'Teleport places stay removed');
 absent(/⚡ Teleport|Teleport destinations/, 'Teleport buttons stay removed');
+// Red marker removed (Mike 2026-12-30): no Marker HUD button, draw bar,
+// stroke system, or held marker. Prop/feed/map markers are a different
+// thing and stay.
+absent(/RedMarkerBar|redMarkerDraw|createRedMarkerSystem|setMarkerState|setMarkerAim|undoMarkerStroke|clearMarkerStrokes|onMarkerCountChange/, 'Red marker stays removed');
+absent(/showMarker|markerOpen|onToggleMarker|red marker/i, 'Marker button stays removed');
 // (Scoped to the AI-chat copy in server.ts: ClassicIpodPlayer's own comments
 // still call its in-house open state a floating widget, which is fine.)
 {
