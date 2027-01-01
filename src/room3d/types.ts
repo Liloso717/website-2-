@@ -158,12 +158,10 @@ export interface RoomSceneStateSnapshot {
   tryingOnItemId?: string | null;
   focusedPropLabel?: string | null;
   isDancing?: boolean;
-  /** Chauffeur car he's riding passenger in, or null on foot */
-  passengerRide?: { kind: 'uber' | 'bus'; destName: string } | null;
   driving?: { name: string; speedMph: number; driverPov?: boolean } | null;
   /** On foot at Nashville street level (free-roam map + orbit apply) */
   cityWalk?: boolean;
-  /** In a car, on the car elevator, or out in Nashville — the house TV remote and its sound stay in the house */
+  /** In a car or out in Nashville — the house TV remote and its sound stay in the house */
   awayFromHouse?: boolean;
 }
 

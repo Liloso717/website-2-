@@ -38,6 +38,21 @@ import jewelRingUrl from '../assets/images/art/jewel-ring.webp';
 import jewelWatchUrl from '../assets/images/art/jewel-watch.webp';
 // Byte-identical duplicate removed for a lighter repo; public copy is canonical.
 const markUrl = '/assets/aistudio/HUyqsQnXwAEdS4F_a06d8460.webp';
+const casinoCashUrl = '/assets/aistudio/IMG_0740_9703559c.jpeg';
+const boardroomUrl = '/assets/aistudio/temp_image_209A0C9C-96B0-4974-81B6-EB93BBDFBD7B_8da75d00.jpeg';
+// Real-life human Biggs IRL photos for the 2F Museum walls
+const irlChildhoodUrl = '/assets/aistudio/IMG_4375_2f1f7a27.jpeg';
+const irlGraduationUrl = '/assets/aistudio/IMG_1617_ac3c0f1b.jpeg';
+const irlOceanUrl = '/assets/aistudio/IMG_4869_d628a7ee.png';
+const irlSkylineWindowUrl = '/assets/aistudio/IMG_3721_39caa1ce.jpeg';
+const irlGulchSkylineUrl = '/assets/aistudio/IMG_3523_f7a743dc.jpeg';
+const irlGulchWSignUrl = '/assets/aistudio/IMG_3524_2014f502.jpeg';
+const irlGulchRailingUrl = '/assets/aistudio/IMG_3521_4f52bcd5.jpeg';
+const irlGulchProfileUrl = '/assets/aistudio/IMG_3519_6bd3298f.jpeg';
+const irlGulchStanceUrl = '/assets/aistudio/IMG_3520_d4b41395.jpeg';
+const irlDaybedLoungeUrl = '/assets/aistudio/IMG_3237_3ed8b92b.jpeg';
+const irlBroadwayCrosswalkUrl = '/assets/aistudio/Untitled-4_9ac06774.jpeg';
+const irlBroadwayNightUrl = '/assets/aistudio/Untitled-2_1f69db95.jpeg';
 import monochromeUrl from '../assets/images/villa_photo_monochrome.webp';
 import onsetUrl from '../assets/images/villa_photo_onset.webp';
 import portraitUrl from '../assets/images/villa_photo_portrait.webp';
@@ -52,24 +67,43 @@ export interface MuseumPhotoSpec {
   size: [number, number];
   at: [number, number, number];
   turn: number;
-  /** Part of the art wall: where it is in ART_WALL_PICTURE (left, top, right, bottom, from 0 to 1) */
+  /** Part of the IRL gallery wall: where it sits in IRL_WALL_PICTURE (left, top, right, bottom, 0..1) */
   crop?: [number, number, number, number];
 }
 
-/** Everything on the art wall in one picture, so it's one thing to load and draw. In row order. */
-export const ART_WALL_PICTURE = '/assets/villa/art-wall.webp?v=2';
+export type ArtBookChapter =
+  | 'Executive & High-Stakes'
+  | 'Character & Figure Art'
+  | '3D Lookbook Renders'
+  | 'Marks & Logos';
+
+export interface ArtBookPiece {
+  item: string;
+  url: string;
+  title: string;
+  chapter: ArtBookChapter;
+  note: string;
+}
+
+/** All 14 IRL Biggs wall photos packed in one crisp atlas for a single 3D draw call & light GPU memory. */
+export const IRL_WALL_PICTURE = '/assets/villa/irl-photos-wall.webp?v=3';
 
 const BACK_Z = -3.61;
 const LEFT_X = -6.665;
 const FACING_RIGHT = Math.PI / 2;
 
-/** Single source of truth for both the 3D 2F Museum frames and the in-room Exhibit Lightbox */
+/**
+ * Single source of truth for the 2F Museum Photo Gallery walls & in-room Photo Viewer.
+ * Contains ONLY real-life (IRL) human Biggs photography — cartoon/3D character art lives
+ * separately inside BIGGS_ART_BOOK (the Biggs Art Photo Book).
+ */
 export const MUSEUM_PHOTOS: MuseumPhotoSpec[] = [
+  // Back wall hero IRL frames (first 3 align with museum.glb stand-in frames)
   {
     item: 'studio-photo-1',
     url: sessionUrl,
-    title: 'Nashville Studio Session',
-    note: 'Official Lookbook',
+    title: 'Broadway Night — Green Knit Set',
+    note: 'Biggs IRL · Nashville',
     size: [0.62, 0.93],
     at: [-6.14, 5.02, BACK_Z],
     turn: 0,
@@ -77,8 +111,8 @@ export const MUSEUM_PHOTOS: MuseumPhotoSpec[] = [
   {
     item: 'studio-photo-2',
     url: portraitUrl,
-    title: 'Cultural Imprint Portrait',
-    note: 'Editorial Visual',
+    title: 'Lower Broadway Walk',
+    note: 'Biggs IRL · Nashville',
     size: [0.9, 1.35],
     at: [-5.08, 5.1, BACK_Z],
     turn: 0,
@@ -86,307 +120,389 @@ export const MUSEUM_PHOTOS: MuseumPhotoSpec[] = [
   {
     item: 'studio-photo-4',
     url: onsetUrl,
-    title: 'On-Set Studio Capture',
-    note: 'Nashville',
+    title: 'Shades & Scarf Close-Up',
+    note: 'Biggs IRL · Nashville',
     size: [0.66, 0.88],
     at: [-4.02, 5.02, BACK_Z],
     turn: 0,
   },
-  // Rehung on the library back wall: they used to hang on the divider
-  // glass, covering Mike's big fishtank (and the gallery beyond it)
-  ...(
-    [
-      ['lookbook-tiger-hoodie', tigerHoodieUrl, 'Tiger Hoodie', 'W Club Lookbook'],
-      ['lookbook-snake-fur', snakeFurUrl, 'Snake Print and Fur', 'W Club Lookbook'],
-    ] as const
-  ).map(
-    ([item, url, title, note], i): MuseumPhotoSpec => ({
-      item,
-      url,
-      title,
-      note,
-      size: [0.78, 1.04],
-      at: [-3.42, 5.1, [1.6, 2.3][i]],
-      turn: -Math.PI / 2,
-    })
-  ),
-  // The five that hung on the freestanding lookbook wall Mike had removed
-  // from the museum entrance, rehung on the room's own surfaces: two on
-  // the library's back, one in the gap on the side wall, two on the
-  // front glass and library back. Same frames, titles and tapping.
-  ...(
-    [
-      // On the library's back, facing into the museum
-      ['lookbook-race-crosswalk', raceCrosswalkUrl, 'Race Jacket Crosswalk', [0.66, 0.88], [-3.42, 5.1, 3.0], -Math.PI / 2],
-      ['lookbook-suit-necklace', suitNecklaceUrl, 'Brown Suit and Pendant', [0.66, 0.88], [-3.42, 5.1, 4.0], -Math.PI / 2],
-      // On the library back too, clear of the tank glass
-      ['lookbook-tan-shirt', tanShirtUrl, 'Fedora and Tan Shirt', [0.6, 0.8], [-3.42, 5.1, 4.7], -Math.PI / 2],
-      // On the front glass
-      ['lookbook-tiger-details', tigerDetailsUrl, 'Teal Tiger, Every Angle', [0.7, 0.74], [-2.72, 5.1, 5.7], Math.PI],
-      ['lookbook-suv', suvUrl, 'Suit Up in the SUV', [0.7, 0.39], [-1.68, 5.1, 5.7], Math.PI],
-    ] as const
-  ).map(
-    ([item, url, title, size, at, turn]): MuseumPhotoSpec => ({
-      item,
-      url,
-      title,
-      note: 'W Club Lookbook',
-      size: [size[0], size[1]],
-      at: [at[0], at[1], at[2]],
-      turn,
-    })
-  ),
-  // The art wall, written by scripts/house/hang_art_wall.py
+  // Left gallery wall: 2 rows × 7 columns of real-life human Biggs IRL photos
+  // Row 0 (top, y = 5.62)
   {
-    item: 'art-peace-suit',
-    url: peaceSuitUrl,
-    title: 'Peace Sign in Houndstooth',
-    note: 'Biggs Art Gallery',
-    size: [0.371, 0.557],
-    at: [LEFT_X, 5.921, 0.094],
+    item: 'irl-childhood-throwback',
+    url: irlChildhoodUrl,
+    title: 'Day One Strong',
+    note: 'Biggs IRL · Throwback',
+    size: [0.326, 0.58],
+    at: [LEFT_X, 5.62, 0.02],
     turn: FACING_RIGHT,
-    crop: [0.0002, 0.0003, 0.1248, 0.2643],
+    crop: [0.012, 0.0061, 0.1321, 0.4961],
   },
   {
-    item: 'art-diamond-shades',
-    url: diamondShadesUrl,
-    title: 'Diamond Biggs Logo',
-    note: 'Biggs Art Gallery',
-    size: [0.602, 0.557],
-    at: [LEFT_X, 5.921, -0.473],
+    item: 'irl-graduation-portrait',
+    url: irlGraduationUrl,
+    title: 'High School Graduation',
+    note: 'Biggs IRL · Milestone',
+    size: [0.39, 0.58],
+    at: [LEFT_X, 5.62, -0.46],
     turn: FACING_RIGHT,
-    crop: [0.1282, 0.0003, 0.3303, 0.2643],
+    crop: [0.1453, 0.014, 0.2844, 0.4883],
   },
   {
-    item: 'art-money-dance',
-    url: moneyDanceUrl,
-    title: 'Money Dance',
-    note: 'Biggs Art Gallery',
-    size: [0.371, 0.557],
-    at: [LEFT_X, 5.921, -1.040],
+    item: 'irl-ocean-waves',
+    url: irlOceanUrl,
+    title: 'Ocean Shore Waves',
+    note: 'Biggs IRL',
+    size: [0.41, 0.547],
+    at: [LEFT_X, 5.62, -0.94],
     turn: FACING_RIGHT,
-    crop: [0.3337, 0.0003, 0.4583, 0.2643],
+    crop: [0.2878, 0.0385, 0.427, 0.4637],
   },
   {
-    item: 'art-green-leather',
-    url: greenLeatherUrl,
-    title: 'Green Leather on the Stool',
-    note: 'Biggs Art Gallery',
-    size: [0.462, 0.557],
-    at: [LEFT_X, 5.921, -1.536],
+    item: 'irl-skyline-window',
+    url: irlSkylineWindowUrl,
+    title: 'Skyline Window View',
+    note: 'Biggs IRL',
+    size: [0.41, 0.547],
+    at: [LEFT_X, 5.62, -1.42],
     turn: FACING_RIGHT,
-    crop: [0.4617, 0.0003, 0.6165, 0.2643],
+    crop: [0.4304, 0.0385, 0.5696, 0.4626],
   },
   {
-    item: 'studio-photo-3',
-    url: monochromeUrl,
-    title: 'After-Hours Monochrome',
-    note: 'Photo Frame',
-    size: [0.371, 0.557],
-    at: [LEFT_X, 5.921, -2.033],
+    item: 'irl-gulch-skyline',
+    url: irlGulchSkylineUrl,
+    title: 'Gulch Balcony Overlook',
+    note: 'Biggs IRL · Nashville',
+    size: [0.41, 0.547],
+    at: [LEFT_X, 5.62, -1.9],
     turn: FACING_RIGHT,
-    crop: [0.6199, 0.0003, 0.7444, 0.2643],
+    crop: [0.573, 0.0385, 0.7122, 0.4626],
   },
   {
-    item: 'art-pink-point',
-    url: pinkPointUrl,
-    title: 'Color Pop Pose',
-    note: 'Biggs Art Gallery',
-    size: [0.371, 0.557],
-    at: [LEFT_X, 5.921, -2.484],
+    item: 'irl-gulch-w-sign',
+    url: irlGulchWSignUrl,
+    title: 'Gulch Balcony W Sign',
+    note: 'Biggs IRL · Nashville',
+    size: [0.41, 0.547],
+    at: [LEFT_X, 5.62, -2.38],
     turn: FACING_RIGHT,
-    crop: [0.7478, 0.0003, 0.8723, 0.2643],
+    crop: [0.7156, 0.0385, 0.8547, 0.4626],
   },
   {
-    item: 'art-twin-suits',
-    url: twinSuitsUrl,
-    title: 'Two Biggs, Two Suits',
-    note: 'Biggs Art Gallery',
-    size: [0.370, 0.557],
-    at: [LEFT_X, 5.921, -2.935],
+    item: 'irl-gulch-railing',
+    url: irlGulchRailingUrl,
+    title: 'Gulch Glass Railing',
+    note: 'Biggs IRL · Nashville',
+    size: [0.41, 0.547],
+    at: [LEFT_X, 5.62, -2.86],
     turn: FACING_RIGHT,
-    crop: [0.8757, 0.0003, 0.9998, 0.2643],
+    crop: [0.8582, 0.0385, 0.9973, 0.4626],
+  },
+  // Row 1 (bottom, y = 4.78)
+  {
+    item: 'irl-gulch-profile',
+    url: irlGulchProfileUrl,
+    title: 'Gulch Balcony Profile',
+    note: 'Biggs IRL · Nashville',
+    size: [0.41, 0.547],
+    at: [LEFT_X, 4.78, 0.02],
+    turn: FACING_RIGHT,
+    crop: [0.0027, 0.5363, 0.1418, 0.9604],
   },
   {
-    item: 'museum-crew',
-    url: crewUrl,
-    title: 'Seven Biggs on the Crosswalk',
-    note: 'Biggs Museum',
-    size: [0.393, 0.524],
-    at: [LEFT_X, 5.299, 0.083],
+    item: 'irl-gulch-stance',
+    url: irlGulchStanceUrl,
+    title: 'Gulch Balcony Stance',
+    note: 'Biggs IRL · Nashville',
+    size: [0.41, 0.547],
+    at: [LEFT_X, 4.78, -0.46],
     turn: FACING_RIGHT,
-    crop: [0.0002, 0.2691, 0.1262, 0.5062],
+    crop: [0.1453, 0.5363, 0.2844, 0.9604],
   },
   {
-    item: 'museum-flame-sheet',
-    url: flameSheetUrl,
-    title: '717 Flame Set, All Around',
-    note: 'Biggs Museum',
-    size: [0.931, 0.524],
-    at: [LEFT_X, 5.299, -0.659],
+    item: 'irl-daybed-lounge',
+    url: irlDaybedLoungeUrl,
+    title: 'Daybed Lounge',
+    note: 'Biggs IRL',
+    size: [0.41, 0.547],
+    at: [LEFT_X, 4.78, -0.94],
     turn: FACING_RIGHT,
-    crop: [0.1296, 0.2691, 0.4285, 0.5062],
+    crop: [0.2878, 0.5363, 0.427, 0.9604],
   },
   {
     item: 'museum-rooftop',
     url: rooftopUrl,
     title: 'Nashville Rooftop',
-    note: 'Biggs Museum',
-    size: [0.431, 0.524],
-    at: [LEFT_X, 5.299, -1.420],
+    note: 'Biggs IRL · Nashville',
+    size: [0.41, 0.499],
+    at: [LEFT_X, 4.78, -1.42],
     turn: FACING_RIGHT,
-    crop: [0.4319, 0.2691, 0.5696, 0.5062],
+    crop: [0.4304, 0.5552, 0.5696, 0.9425],
   },
   {
-    item: 'museum-tsu-sheet',
-    url: tsuSheetUrl,
-    title: 'Tennessee State 615 Set',
-    note: 'Biggs Museum',
-    size: [0.931, 0.524],
-    at: [LEFT_X, 5.299, -2.181],
+    item: 'studio-photo-3',
+    url: monochromeUrl,
+    title: 'After-Hours on Broadway',
+    note: 'Biggs IRL · Nashville',
+    size: [0.387, 0.58],
+    at: [LEFT_X, 4.78, -1.9],
     turn: FACING_RIGHT,
-    crop: [0.5730, 0.2691, 0.8718, 0.5062],
+    crop: [0.573, 0.5095, 0.7122, 0.9872],
   },
   {
-    // Page 29, moved out of the lookbook to hang here in the museum
-    item: 'museum-tiger-airport',
-    url: tigerAirportUrl,
-    title: 'Teal Tiger Travel Fit',
-    note: 'Biggs Museum',
-    size: [0.393, 0.524],
-    at: [LEFT_X, 5.299, -2.923],
+    item: 'irl-broadway-crosswalk',
+    url: irlBroadwayCrosswalkUrl,
+    title: 'Broadway Crosswalk Night',
+    note: 'Biggs IRL · Nashville',
+    size: [0.387, 0.58],
+    at: [LEFT_X, 4.78, -2.38],
     turn: FACING_RIGHT,
-    crop: [0.8752, 0.2691, 0.9998, 0.5062],
+    crop: [0.7156, 0.5095, 0.8547, 0.9872],
   },
   {
-    item: 'museum-flame-airport',
-    url: flameAirportUrl,
-    title: '717 Flame Set at the Airport',
-    note: 'Biggs Museum',
-    size: [0.382, 0.509],
-    at: [LEFT_X, 4.700, 0.089],
+    item: 'irl-broadway-night',
+    url: irlBroadwayNightUrl,
+    title: 'Bridgestone Arena Night',
+    note: 'Biggs IRL · Nashville',
+    size: [0.387, 0.58],
+    at: [LEFT_X, 4.78, -2.86],
     turn: FACING_RIGHT,
-    crop: [0.0002, 0.5110, 0.1248, 0.7460],
+    crop: [0.8582, 0.5095, 0.9973, 0.9872],
+  },
+];
+
+/**
+ * Biggs Art Photo Book: all 32 cartoon, 3D character, and illustrated Biggs artworks,
+ * kept completely separate from the human IRL museum walls.
+ */
+export const BIGGS_ART_BOOK: ArtBookPiece[] = [
+  // Executive & High-Stakes
+  {
+    item: 'art-casino-cash',
+    url: casinoCashUrl,
+    title: 'High-Stakes Poker Table',
+    chapter: 'Executive & High-Stakes',
+    note: 'Biggs Art Book',
   },
   {
-    item: 'museum-tsu-cap-sheet',
-    url: tsuCapSheetUrl,
-    title: 'Tennessee State 615, With the Cap',
-    note: 'Biggs Museum',
-    size: [0.904, 0.509],
-    at: [LEFT_X, 4.700, -0.634],
-    turn: FACING_RIGHT,
-    crop: [0.1282, 0.5110, 0.4246, 0.7460],
-  },
-  {
-    item: 'museum-black-white',
-    url: blackWhiteUrl,
-    title: 'Black Long Sleeve, White Denim',
-    note: 'Biggs Museum',
-    size: [0.382, 0.509],
-    at: [LEFT_X, 4.700, -1.357],
-    turn: FACING_RIGHT,
-    crop: [0.4280, 0.5110, 0.5525, 0.7460],
+    item: 'art-executive-boardroom',
+    url: boardroomUrl,
+    title: 'TheWclubbiggs Executive Boardroom',
+    chapter: 'Executive & High-Stakes',
+    note: 'Biggs Art Book',
   },
   {
     item: 'art-blue-money',
     url: blueMoneyUrl,
     title: 'Blue Money',
-    note: 'Biggs Art Gallery',
-    size: [0.569, 0.509],
-    at: [LEFT_X, 4.700, -1.913],
-    turn: FACING_RIGHT,
-    crop: [0.5559, 0.5110, 0.7424, 0.7460],
-  },
-  {
-    item: 'museum-figure',
-    url: figureUrl,
-    title: 'Biggs, the Figure',
-    note: 'Biggs Museum',
-    size: [0.382, 0.509],
-    at: [LEFT_X, 4.700, -2.468],
-    turn: FACING_RIGHT,
-    crop: [0.7458, 0.5110, 0.8704, 0.7460],
-  },
-  {
-    item: 'art-on-the-mic',
-    url: onTheMicUrl,
-    title: 'On the Mic',
-    note: 'Biggs Art Gallery',
-    size: [0.381, 0.509],
-    at: [LEFT_X, 4.700, -2.930],
-    turn: FACING_RIGHT,
-    crop: [0.8738, 0.5110, 0.9983, 0.7460],
+    chapter: 'Executive & High-Stakes',
+    note: 'Biggs Art Book',
   },
   {
     item: 'art-cash-run',
     url: cashRunUrl,
     title: 'Cash Run',
-    note: 'Biggs Art Gallery',
-    size: [0.352, 0.525],
-    at: [LEFT_X, 4.101, 0.104],
-    turn: FACING_RIGHT,
-    crop: [0.0002, 0.7509, 0.1184, 0.9997],
+    chapter: 'Executive & High-Stakes',
+    note: 'Biggs Art Book',
   },
   {
-    item: 'art-figure-set',
-    url: figureSetUrl,
-    title: 'Biggs Figure Set',
-    note: 'Biggs Art Gallery',
-    size: [0.525, 0.525],
-    at: [LEFT_X, 4.101, -0.415],
-    turn: FACING_RIGHT,
-    crop: [0.1218, 0.7509, 0.2981, 0.9997],
-  },
-  {
-    item: 'studio-photo-6',
-    url: turntableUrl,
-    title: '360° Turntable Hero Still',
-    note: 'Interactive Visual',
-    size: [0.353, 0.525],
-    at: [LEFT_X, 4.101, -0.934],
-    turn: FACING_RIGHT,
-    crop: [0.3015, 0.7509, 0.4197, 0.9997],
+    item: 'art-money-dance',
+    url: moneyDanceUrl,
+    title: 'Money Dance',
+    chapter: 'Executive & High-Stakes',
+    note: 'Biggs Art Book',
   },
   {
     item: 'art-car-lift',
     url: carLiftUrl,
     title: 'Lifting the Whip',
-    note: 'Biggs Art Gallery',
-    size: [0.420, 0.525],
-    at: [LEFT_X, 4.101, -1.401],
-    turn: FACING_RIGHT,
-    crop: [0.4231, 0.7509, 0.5642, 0.9997],
+    chapter: 'Executive & High-Stakes',
+    note: 'Biggs Art Book',
+  },
+  {
+    item: 'lookbook-suv',
+    url: suvUrl,
+    title: 'Suit Up in the SUV',
+    chapter: 'Executive & High-Stakes',
+    note: 'Biggs Art Book',
+  },
+  {
+    item: 'art-twin-suits',
+    url: twinSuitsUrl,
+    title: 'Two Biggs, Two Suits',
+    chapter: 'Executive & High-Stakes',
+    note: 'Biggs Art Book',
+  },
+  // Character & Figure Art
+  {
+    item: 'art-peace-suit',
+    url: peaceSuitUrl,
+    title: 'Peace Sign in Houndstooth',
+    chapter: 'Character & Figure Art',
+    note: 'Biggs Art Book',
   },
   {
     item: 'art-rock-on',
     url: rockOnUrl,
     title: 'Rock On in Houndstooth',
-    note: 'Biggs Art Gallery',
-    size: [0.350, 0.525],
-    at: [LEFT_X, 4.101, -1.866],
-    turn: FACING_RIGHT,
-    crop: [0.5676, 0.7509, 0.6848, 0.9997],
+    chapter: 'Character & Figure Art',
+    note: 'Biggs Art Book',
+  },
+  {
+    item: 'art-green-leather',
+    url: greenLeatherUrl,
+    title: 'Green Leather on the Stool',
+    chapter: 'Character & Figure Art',
+    note: 'Biggs Art Book',
+  },
+  {
+    item: 'art-pink-point',
+    url: pinkPointUrl,
+    title: 'Color Pop Pose',
+    chapter: 'Character & Figure Art',
+    note: 'Biggs Art Book',
+  },
+  {
+    item: 'art-on-the-mic',
+    url: onTheMicUrl,
+    title: 'On the Mic',
+    chapter: 'Character & Figure Art',
+    note: 'Biggs Art Book',
+  },
+  {
+    item: 'museum-figure',
+    url: figureUrl,
+    title: 'Biggs, the Figure',
+    chapter: 'Character & Figure Art',
+    note: 'Biggs Art Book',
+  },
+  {
+    item: 'art-figure-set',
+    url: figureSetUrl,
+    title: 'Biggs Figure Set',
+    chapter: 'Character & Figure Art',
+    note: 'Biggs Art Book',
+  },
+  {
+    item: 'studio-photo-6',
+    url: turntableUrl,
+    title: '360° Turntable Hero Still',
+    chapter: 'Character & Figure Art',
+    note: 'Biggs Art Book',
+  },
+  {
+    item: 'museum-crew',
+    url: crewUrl,
+    title: 'Seven Biggs on the Crosswalk',
+    chapter: 'Character & Figure Art',
+    note: 'Biggs Art Book',
+  },
+  // 3D Lookbook Renders
+  {
+    item: 'museum-flame-sheet',
+    url: flameSheetUrl,
+    title: '717 Flame Set, All Around',
+    chapter: '3D Lookbook Renders',
+    note: 'W Club 3D Lookbook',
+  },
+  {
+    item: 'museum-flame-airport',
+    url: flameAirportUrl,
+    title: '717 Flame Set at the Airport',
+    chapter: '3D Lookbook Renders',
+    note: 'W Club 3D Lookbook',
+  },
+  {
+    item: 'museum-tsu-sheet',
+    url: tsuSheetUrl,
+    title: 'Tennessee State 615 Set',
+    chapter: '3D Lookbook Renders',
+    note: 'W Club 3D Lookbook',
+  },
+  {
+    item: 'museum-tsu-cap-sheet',
+    url: tsuCapSheetUrl,
+    title: 'Tennessee State 615, With the Cap',
+    chapter: '3D Lookbook Renders',
+    note: 'W Club 3D Lookbook',
+  },
+  {
+    item: 'museum-tiger-airport',
+    url: tigerAirportUrl,
+    title: 'Teal Tiger Travel Fit',
+    chapter: '3D Lookbook Renders',
+    note: 'W Club 3D Lookbook',
+  },
+  {
+    item: 'lookbook-tiger-details',
+    url: tigerDetailsUrl,
+    title: 'Teal Tiger, Every Angle',
+    chapter: '3D Lookbook Renders',
+    note: 'W Club 3D Lookbook',
+  },
+  {
+    item: 'lookbook-tiger-hoodie',
+    url: tigerHoodieUrl,
+    title: 'Tiger Hoodie',
+    chapter: '3D Lookbook Renders',
+    note: 'W Club 3D Lookbook',
+  },
+  {
+    item: 'lookbook-snake-fur',
+    url: snakeFurUrl,
+    title: 'Snake Print and Fur',
+    chapter: '3D Lookbook Renders',
+    note: 'W Club 3D Lookbook',
+  },
+  {
+    item: 'lookbook-race-crosswalk',
+    url: raceCrosswalkUrl,
+    title: 'Race Jacket Crosswalk',
+    chapter: '3D Lookbook Renders',
+    note: 'W Club 3D Lookbook',
+  },
+  {
+    item: 'lookbook-suit-necklace',
+    url: suitNecklaceUrl,
+    title: 'Brown Suit and Pendant',
+    chapter: '3D Lookbook Renders',
+    note: 'W Club 3D Lookbook',
+  },
+  {
+    item: 'lookbook-tan-shirt',
+    url: tanShirtUrl,
+    title: 'Fedora and Tan Shirt',
+    chapter: '3D Lookbook Renders',
+    note: 'W Club 3D Lookbook',
+  },
+  {
+    item: 'museum-black-white',
+    url: blackWhiteUrl,
+    title: 'Black Long Sleeve, White Denim',
+    chapter: '3D Lookbook Renders',
+    note: 'W Club 3D Lookbook',
+  },
+  // Marks & Logos
+  {
+    item: 'art-diamond-shades',
+    url: diamondShadesUrl,
+    title: 'Diamond Biggs Logo',
+    chapter: 'Marks & Logos',
+    note: 'Official Artwork',
   },
   {
     item: 'art-diamond-smile',
     url: diamondSmileUrl,
     title: 'Diamond Biggs Logo, Smiling',
-    note: 'Biggs Art Gallery',
-    size: [0.567, 0.525],
-    at: [LEFT_X, 4.101, -2.405],
-    turn: FACING_RIGHT,
-    crop: [0.6882, 0.7509, 0.8787, 0.9997],
+    chapter: 'Marks & Logos',
+    note: 'Official Artwork',
   },
   {
     item: 'studio-photo-5',
     url: markUrl,
     title: 'Thewclubbiggs Signature Mark',
+    chapter: 'Marks & Logos',
     note: 'Official Artwork',
-    size: [0.352, 0.525],
-    at: [LEFT_X, 4.101, -2.944],
-    turn: FACING_RIGHT,
-    crop: [0.8821, 0.7509, 0.9998, 0.9997],
   },
 ];
 
@@ -403,7 +519,7 @@ export type VillaExhibitSelection =
       kind: 'photo';
       itemId: string;
       title: string;
-      /** Which set to look through. The museum's pictures by default. */
+      /** Which set to look through. The museum's IRL pictures by default. */
       from?: 'jewelry';
     }
   | {

@@ -3,13 +3,33 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-/** A YouTube video, as it hangs on a wall in the villa */
+/** A video hanging on a wall in the villa (either a local IRL museum clip or a YouTube video) */
 export interface WallVideo {
   id: string;
   title: string;
   note: string;
   coverUrl: string;
+  /** Direct local video file URL (played via HTML5 <video> instead of YouTube iframe) */
+  videoUrl?: string;
 }
+
+/** Real-life human Biggs IRL clips featured front-and-center on the 2F Museum Video Wall */
+export const IRL_MUSEUM_VIDEOS: WallVideo[] = [
+  {
+    id: 'irl-video-batman-tower',
+    title: 'Downtown Nashville Tower',
+    note: 'Biggs IRL Video',
+    coverUrl: '/assets/villa/irl-video-batman-tower.webp',
+    videoUrl: '/assets/aistudio/16f09a75c0494db8a5f368d4fa37f1f2_285167fc.mov',
+  },
+  {
+    id: 'irl-video-skyline-twilight',
+    title: 'Skyline Window Twilight',
+    note: 'Biggs IRL Video',
+    coverUrl: '/assets/villa/irl-video-skyline-twilight.webp',
+    videoUrl: '/assets/aistudio/bb1598610347490cac4df3cfeed77049_4d138849.mov',
+  },
+];
 
 /** YouTube titles are packed with search words. This is what a museum card would call it. */
 function cardTitle(title: string): string {
@@ -25,16 +45,19 @@ function cardTitle(title: string): string {
   return topic ?? title.trim().split(/\s+/).slice(0, 3).join(' ');
 }
 
-/** The newest videos on the channel, or none if the feed can't be reached. */
+/** The museum's IRL videos first, followed by the newest YouTube videos on the channel. */
 export async function fetchWallVideos(count: number): Promise<WallVideo[]> {
+  const local = IRL_MUSEUM_VIDEOS.slice(0, count);
+  const remaining = Math.max(0, count - local.length);
+  if (remaining === 0) return local;
   try {
     const res = await fetch('/api/media-feed');
-    if (!res.ok) return [];
+    if (!res.ok) return local;
     const videos = (await res.json())?.youtube?.videos;
-    if (!Array.isArray(videos)) return [];
-    return videos
+    if (!Array.isArray(videos)) return local;
+    const remote = videos
       .filter((v) => typeof v?.id === 'string')
-      .slice(0, count)
+      .slice(0, remaining)
       .map((v) => ({
         id: v.id,
         title: cardTitle(String(v.title ?? '')),
@@ -42,7 +65,8 @@ export async function fetchWallVideos(count: number): Promise<WallVideo[]> {
         // Through our own server, because a 3D screen can't show a picture from another site
         coverUrl: `/api/youtube-cover/${encodeURIComponent(v.id)}`,
       }));
+    return [...local, ...remote];
   } catch {
-    return [];
+    return local;
   }
 }

@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { YARD_EDGE_Z, YARD_SOLID } from './buildBackyard';
 import { BLANK_ROOM_SOLID } from './buildBlankRoom';
-import { BACK_WAY, BOWL, TRAP_DOOR, CLOSET, DEEPER, DIVE, FRONT_DOOR, FRONT_POTS, GARAGE, HALL, HALL_DOORWAY, LANDING_DOORWAY, LANDING_WAY, ROOF, BAR, BILLBOARD, STAIRS, STAIRWELL, TALL_HALL, TRUCK } from './houseSize';
+import { BACK_WAY, BOWL, TRAP_DOOR, CLOSET, DEEPER, DIVE, FRONT_DOOR, FRONT_POTS, GARAGE, HALL, HALL_DOORWAY, LANDING_DOORWAY, LANDING_WAY, ROOF, ROOF_POOL_TABLE, BAR, BILLBOARD, STAIRS, STAIRWELL, TALL_HALL, TRUCK } from './houseSize';
 
 /**
  * Finds a way across a floor without walking through the furniture. Each floor is a small grid;
@@ -73,7 +73,6 @@ const SOLID: Record<NavFloor, [number, number, number, number][]> = {
     [4.9, 7, 5.3 + DEEPER, 6.5 + DEEPER],
     ...YARD_SOLID, // back wall (blank room doorway open), and the cover in the yard
     ...BLANK_ROOM_SOLID, // blank room walls only — empty inside
-    [5.02, 5.58, -1.46, -0.34], // cheese crackers display, showroom east wall
     // Beyond the grounds is void, and the garage's west wall
     [-12.5, -11.72, -40, 7.38],
     [7.02, 7.4, -40, 11.7],
@@ -114,6 +113,8 @@ const SOLID: Record<NavFloor, [number, number, number, number][]> = {
     [BAR.x - 0.36, 5.9, BAR.z - BAR.long / 2 - 0.1, BAR.z + BAR.long / 2 + 0.1],
     ...BAR.stools.map((z): [number, number, number, number] => [BAR.stoolX - 0.16, BAR.stoolX + 0.3, z - 0.18, z + 0.18]),
     [BAR.back - 0.25, 5.9, BAR.z - BAR.long / 2 - 0.65, BAR.z + BAR.long / 2 + 0.65],
+    // Rooftop pool table, across from the hydration bar
+    [ROOF_POOL_TABLE.x - ROOF_POOL_TABLE.w / 2, ROOF_POOL_TABLE.x + ROOF_POOL_TABLE.w / 2, ROOF_POOL_TABLE.z - ROOF_POOL_TABLE.d / 2, ROOF_POOL_TABLE.z + ROOF_POOL_TABLE.d / 2],
     // The billboard, at its angle
     ...[-1.5, -1, -0.5, 0, 0.5, 1, 1.5].map((along): [number, number, number, number] => {
       const x = BILLBOARD.x + Math.cos(BILLBOARD.turn) * along;

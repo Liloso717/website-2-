@@ -39,13 +39,17 @@ export function createVideoCovers(): VideoCoversHandle {
         ctx.fillRect(x, 0, CELL_W, CELL_H);
         const mid = x + CELL_W / 2;
         if (img) {
-          // YouTube frames a tall video inside a 4:3 cover: keep the tall middle
-          const tall = document.createElement('canvas');
-          tall.width = Math.round((img.height * CELL_W) / CELL_H);
-          tall.height = img.height;
-          tall.getContext('2d')?.drawImage(img, -(img.width - tall.width) / 2, 0);
-          drawCover(ctx, tall, x, 0, CELL_W, CELL_H);
-          tall.width = tall.height = 0;
+          if (img.width <= img.height) {
+            drawCover(ctx, img, x, 0, CELL_W, CELL_H);
+          } else {
+            // YouTube frames a tall video inside a 4:3 cover: keep the tall middle
+            const tall = document.createElement('canvas');
+            tall.width = Math.round((img.height * CELL_W) / CELL_H);
+            tall.height = img.height;
+            tall.getContext('2d')?.drawImage(img, -(img.width - tall.width) / 2, 0);
+            drawCover(ctx, tall, x, 0, CELL_W, CELL_H);
+            tall.width = tall.height = 0;
+          }
         } else if (seal) {
           ctx.beginPath();
           ctx.arc(mid, CELL_H * 0.42, 92, 0, Math.PI * 2);

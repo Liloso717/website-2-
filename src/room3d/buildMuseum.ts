@@ -5,7 +5,7 @@
 
 import * as THREE from 'three';
 import type { WallVideo } from '../services/villaMedia';
-import { ART_WALL_PICTURE, MUSEUM_PHOTOS } from './museumCatalog';
+import { IRL_WALL_PICTURE, MUSEUM_PHOTOS } from './museumCatalog';
 import { DEEPER, DIVE, LANDING_DOORWAY, LANDING_WAY } from './houseSize';
 import { standIn } from './detailedRooms';
 import { GALLERY_LAMPS, lightForGallery } from './galleryLight';
@@ -52,8 +52,10 @@ export interface MuseumHandle {
   exhibits: MuseumExhibitEntry[];
   /** Tappable benches so Biggs can walk over and sit to admire the gallery */
   benches: MuseumBenchEntry[];
-  /** Benches, rope posts, the chain and the plant, to walk around */
+  /** Benches, rope posts, the chain, Art Book stand, and the plant, to walk around */
   obstacles: THREE.Object3D[];
+  /** Tappable museum lectern holding the Biggs Art Photo Book (cartoon & 3D character art) */
+  artBookStand: THREE.Group;
   /** Loads the photos. Kept back so the rest of the house appears first. */
   hangPhotos: () => void;
   setVideos: (videos: WallVideo[]) => void;
@@ -63,9 +65,9 @@ const FLOOR_Y = 3.6;
 const BACK_Z = -3.61;
 const RIGHT_X = -0.85;
 const FACING_LEFT = -Math.PI / 2;
-/** The big framed ones on the back wall, and the wall of art beside them */
+/** The hero framed IRL photos on the back wall, and the 12-photo IRL gallery wall beside them */
 const PHOTOS = MUSEUM_PHOTOS.filter((photo) => !photo.crop);
-const ART = MUSEUM_PHOTOS.filter((photo) => photo.crop);
+const IRL_WALL = MUSEUM_PHOTOS.filter((photo) => photo.crop);
 
 /** The first screen plays the reel; the rest show the newest videos, in order */
 const SCREENS: { size: [number, number]; at: [number, number, number]; turn: number }[] = [
@@ -273,16 +275,16 @@ export function buildMuseum(mats: MuseumMaterials, covers: VideoCoversHandle, re
     exhibits.push({ object: frame, label: title, item, kind: 'photo' });
   });
 
-  // The art wall: slim gold frames, hung close together. All the pictures are one thing to draw.
-  const artPicture = new THREE.MeshBasicMaterial({ color: 0xd9d3c6, toneMapped: false });
-  hanging.push({ url: ART_WALL_PICTURE, material: artPicture, isAtlas: true });
+  // The Biggs IRL Photos wall: slim gold & black frames on the left wall, one batched texture & draw call.
+  const irlWallPicture = new THREE.MeshBasicMaterial({ color: 0xd9d3c6, toneMapped: false });
+  hanging.push({ url: IRL_WALL_PICTURE, material: irlWallPicture, isAtlas: true });
   group.add(
     quads(
-      artPicture,
-      ART.map(({ size: [width, height], at, turn, crop }) => ({ width, height, at: onWall(at, turn, 0, 0, 0.034), crop }))
+      irlWallPicture,
+      IRL_WALL.map(({ size: [width, height], at, turn, crop }) => ({ width, height, at: onWall(at, turn, 0, 0, 0.034), crop }))
     )
   );
-  ART.forEach(({ item, title, size: [w, h], at, turn }) => {
+  IRL_WALL.forEach(({ item, title, size: [w, h], at, turn }) => {
     const frame = new THREE.Group();
     frame.position.set(...at);
     frame.rotation.y = turn;
@@ -403,7 +405,7 @@ export function buildMuseum(mats: MuseumMaterials, covers: VideoCoversHandle, re
       ctx.fillText('Videos', 12, 288, 1000);
       ctx.font = `800 104px ${HEADING}`;
       ctx.textAlign = 'center';
-      ctx.fillText('Biggs Art Gallery', 512, 480, 1000);
+      ctx.fillText('Biggs IRL Photos', 512, 480, 1000);
     });
   group.add(
     quads(sign.material, [
@@ -412,10 +414,70 @@ export function buildMuseum(mats: MuseumMaterials, covers: VideoCoversHandle, re
       { width: 1.6, height: 0.3, at: onWall([-6.665, 6.37, -1.42], Math.PI / 2, 0, 0, 0.004), crop: [0, 2 / 3, 1, 1] },
     ])
   );
+
+  // Hardcover Biggs Art Photo Book resting on a walnut & gold museum reading lectern.
+  // Keeps all cartoon / 3D character art in a tactile photo book, separate from the IRL artist walls.
+  const artBookStand = new THREE.Group();
+  artBookStand.position.set(-5.08, FLOOR_Y, -0.25);
+  artBookStand.rotation.y = 0.2;
+  group.add(artBookStand);
+  // Plinth base + gold collar + fluted column + upper collar
+  box(0.46, 0.05, 0.38, mats.black, 0, 0.025, 0, artBookStand);
+  box(0.36, 0.028, 0.3, mats.gold, 0, 0.064, 0, artBookStand);
+  box(0.14, 0.88, 0.14, mats.walnut, 0, 0.515, 0, artBookStand);
+  box(0.22, 0.032, 0.2, mats.gold, 0, 0.965, 0, artBookStand);
+  // Angled lectern top & book cradle
+  const lectern = new THREE.Group();
+  lectern.position.set(0, 1.02, 0);
+  lectern.rotation.x = 0.42;
+  artBookStand.add(lectern);
+  box(0.54, 0.034, 0.4, mats.walnut, 0, 0, 0, lectern);
+  box(0.54, 0.03, 0.024, mats.gold, 0, 0.028, 0.188, lectern);
+  // Hardcover Biggs Art Photo Book (black cloth cover, cream gilded page block, gold spine & cover foil)
+  box(0.33, 0.044, 0.27, mats.black, 0, 0.04, -0.005, lectern);
+  const pageBlockMat = new THREE.MeshStandardMaterial({ color: 0xebe2ce, roughness: 0.78 });
+  lightForGallery(pageBlockMat);
+  box(0.305, 0.032, 0.252, pageBlockMat, 0.006, 0.04, -0.005, lectern);
+  box(0.026, 0.048, 0.274, mats.gold, -0.156, 0.04, -0.005, lectern);
+  const bookCover = drawnSurface(512, 640);
+  const paintBookCover = () =>
+    bookCover.paint((ctx) => {
+      ctx.fillStyle = '#091416';
+      ctx.fillRect(0, 0, 512, 640);
+      ctx.strokeStyle = '#d8b15a';
+      ctx.lineWidth = 10;
+      ctx.strokeRect(24, 24, 464, 592);
+      ctx.lineWidth = 2;
+      ctx.strokeRect(42, 42, 428, 556);
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#d8b15a';
+      ctx.font = `700 28px ${BODY}`;
+      ctx.fillText('THE W CLUB EDITION', 256, 118);
+      ctx.fillStyle = '#f8e6b4';
+      ctx.font = `800 84px ${HEADING}`;
+      ctx.fillText('BIGGS', 256, 252);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = `800 50px ${HEADING}`;
+      ctx.fillText('ART PHOTO', 256, 344);
+      ctx.fillText('BOOK', 256, 404);
+      ctx.fillStyle = '#d8b15a';
+      ctx.fillRect(156, 462, 200, 3);
+      ctx.fillStyle = '#b7d6d8';
+      ctx.font = `600 24px ${BODY}`;
+      ctx.fillText('32 CHARACTER & 3D WORKS', 256, 516);
+      ctx.fillStyle = '#d8b15a';
+      ctx.font = `700 22px ${BODY}`;
+      ctx.fillText('TAP TO FLIP THROUGH', 256, 560);
+    });
+  const coverMesh = add(new THREE.PlaneGeometry(0.285, 0.245), bookCover.material, 0.008, 0.064, -0.005, lectern);
+  coverMesh.rotation.x = -Math.PI / 2;
+
   const paintWords = () => {
     paintPhotoCards();
     paintScreenCards();
     paintSign();
+    paintBookCover();
   };
   paintWords();
   void siteFonts().then(paintWords);
@@ -423,7 +485,7 @@ export function buildMuseum(mats: MuseumMaterials, covers: VideoCoversHandle, re
   // No freestanding wall at the entrance — Mike had it removed, and its
   // five pictures rehung on the library back, side wall and front glass
   // (see museumCatalog). The entry sightline stays open.
-  const obstacles: THREE.Object3D[] = [];
+  const obstacles: THREE.Object3D[] = [artBookStand];
 
   // Benches (also tappable so Biggs can sit and admire the photo or video gallery)
   const benches: MuseumBenchEntry[] = [];
@@ -512,14 +574,10 @@ export function buildMuseum(mats: MuseumMaterials, covers: VideoCoversHandle, re
       });
     }
   });
-  // The other two walls have their own
+  // Track rails for the IRL left wall and south video wall
   box(0.04, 0.035, 3.1, mats.black, -5.28, 6.5, -1.42).castShadow = false;
   box(0.04, 0.035, 1.75, mats.black, -1.97, 6.5, -1.43).castShadow = false;
-  box(0.04, 0.035, 5.1, mats.black, -2.17, 6.5, 2.95).castShadow = false;
-  // Tracks for the rehung pictures: side wall, library back, front glass
-  box(0.04, 0.035, 2.6, mats.black, -1.55, 6.5, 1.6).castShadow = false;
-  box(0.04, 0.035, 3.6, mats.black, -4.7, 6.5, 3.15).castShadow = false; // library-back picture track, incl. rehung lookbook pictures
-  box(2.2, 0.035, 0.04, mats.black, -2.2, 6.5, 4.55).castShadow = false;
+  box(0.04, 0.035, 2.3, mats.black, -1.95, 6.5, 6.0).castShadow = false;
   const down = new THREE.Vector3(0, -1, 0);
   const beams: Quad[] = [];
   GALLERY_LAMPS.forEach(({ from, to, spread, wall }) => {
@@ -584,6 +642,7 @@ export function buildMuseum(mats: MuseumMaterials, covers: VideoCoversHandle, re
     exhibits,
     benches,
     obstacles,
+    artBookStand,
     hangPhotos: () => {
       if (hung) return;
       hung = true;
@@ -695,7 +754,7 @@ export function buildMuseum(mats: MuseumMaterials, covers: VideoCoversHandle, re
       videos = next.slice(0, COVER_COUNT);
       covers.setVideos(videos);
       paintScreenCards();
-      exhibits.slice(PHOTOS.length + ART.length + 1).forEach((exhibit, i) => {
+      exhibits.slice(PHOTOS.length + IRL_WALL.length + 1).forEach((exhibit, i) => {
         const video = videos[i];
         exhibit.item = video?.id ?? '';
         exhibit.label = video?.title || 'Museum Video';

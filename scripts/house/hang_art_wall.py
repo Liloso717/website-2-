@@ -24,6 +24,7 @@ ROWS = [
         ('museum-crew', 'crewUrl', LOOK + 'crew', 'Seven Biggs on the Crosswalk', NEW),
         ('museum-flame-sheet', 'flameSheetUrl', LOOK + 'flame-turn', '717 Flame Set, All Around', NEW),
         ('museum-rooftop', 'rooftopUrl', ART + 'rooftop', 'Nashville Rooftop', NEW),
+        ('art-casino-cash', 'casinoCashUrl', 'public/assets/aistudio/IMG_0740_9703559c.jpeg', 'High-Stakes Poker Table', G),
         ('museum-tsu-sheet', 'tsuSheetUrl', ART + 'tsu-sheet', 'Tennessee State 615 Set', NEW),
         ('museum-tiger-airport', 'tigerAirportUrl', LOOK + 'tiger-airport', 'Teal Tiger Travel Fit', NEW),
     ],
@@ -31,6 +32,7 @@ ROWS = [
         ('museum-flame-airport', 'flameAirportUrl', LOOK + 'flame-airport', '717 Flame Set at the Airport', NEW),
         ('museum-tsu-cap-sheet', 'tsuCapSheetUrl', ART + 'tsu-cap-sheet', 'Tennessee State 615, With the Cap', NEW),
         ('museum-black-white', 'blackWhiteUrl', LOOK + 'black-white', 'Black Long Sleeve, White Denim', NEW),
+        ('art-executive-boardroom', 'boardroomUrl', 'public/assets/aistudio/temp_image_209A0C9C-96B0-4974-81B6-EB93BBDFBD7B_8da75d00.jpeg', 'TheWclubbiggs Executive Boardroom', G, (0, 160, 768, 1184)),
         ('art-blue-money', 'blueMoneyUrl', ART + 'blue-money', 'Blue Money', G),
         ('museum-figure', 'figureUrl', LOOK + 'figure', 'Biggs, the Figure', NEW),
         ('art-on-the-mic', 'onTheMicUrl', ART + 'on-the-mic', 'On the Mic', G),
@@ -49,10 +51,17 @@ WIDE, GAP, DOWN = 3.4, 0.08, 0.082  # metres
 LEFT_Z, TOP_Y = 0.28, 6.2
 PX, SEAM = 2048, 6
 
-files = [f for row in ROWS for _, _, f, _, _ in row]
+files = [spec[2] for row in ROWS for spec in row]
 assert len(files) == len(set(files)), 'A picture is on the wall twice'
 
-rows = [[(spec, Image.open(spec[2] + '.webp').convert('RGB')) for spec in row] for row in ROWS]
+
+def load_art(spec):
+    path = spec[2] if spec[2].endswith(('.webp', '.jpeg', '.jpg', '.png')) else spec[2] + '.webp'
+    im = Image.open(path).convert('RGB')
+    return im.crop(spec[5]) if len(spec) > 5 else im
+
+
+rows = [[(spec[:5], load_art(spec)) for spec in row] for row in ROWS]
 strips, places, top = [], [], TOP_Y
 for row in rows:
     shapes = [im.width / im.height for _, im in row]

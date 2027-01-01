@@ -22,8 +22,6 @@ export interface GalleryLamp {
 }
 
 const LAMP_Y = 6.36;
-/** Lookbook pictures on the library back wall (rehung off the tank glass) */
-export const LIBRARY_PICTURES_Z = [1.6, 2.3, 3.0, 4.0, 4.7];
 const back = (x: number, y: number, spread: number, power: number, fromX = x): GalleryLamp => ({
   from: [fromX, LAMP_Y, -2.4],
   to: [x, y, -3.61],
@@ -33,7 +31,7 @@ const back = (x: number, y: number, spread: number, power: number, fromX = x): G
 });
 
 export const GALLERY_LAMPS: GalleryLamp[] = [
-  // Photos
+  // Back wall IRL Photos
   back(-6.14, 5.2, 0.3, 1),
   back(-5.08, 5.3, 0.4, 1.15),
   back(-4.02, 5.2, 0.3, 1),
@@ -41,11 +39,11 @@ export const GALLERY_LAMPS: GalleryLamp[] = [
   back(-2.97, 5.2, 0.3, 1.3),
   back(-2.12, 5.3, 0.4, 1.5),
   back(-1.27, 5.2, 0.3, 1.3),
-  // Biggs Art Gallery
+  // Left wall: Biggs IRL Photos
   ...[-2.6, -1.42, -0.24].map(
-    (z): GalleryLamp => ({ from: [-5.3, LAMP_Y, z], to: [-6.665, 5.3, z], spread: 0.46, power: 1.05, wall: 'art' })
+    (z): GalleryLamp => ({ from: [-5.3, LAMP_Y, z], to: [-6.665, 5.2, z], spread: 0.48, power: 1.15, wall: 'art' })
   ),
-  // Videos rehung on the clean south divider wall (off the fishtank glass)
+  // Videos on the clean south divider wall (off the fishtank glass)
   ...[
     [5.25, 5.55],
     [6.0, 6.27],
@@ -53,13 +51,8 @@ export const GALLERY_LAMPS: GalleryLamp[] = [
   ].map(
     ([fromZ, z]): GalleryLamp => ({ from: [-1.95, LAMP_Y, fromZ], to: [-0.85, 5.2, z], spread: 0.32, power: 1.3, wall: 'side' })
   ),
-  // Library back pictures, incl. the three rehung off the tank glass
-  ...LIBRARY_PICTURES_Z.map(
-    (z): GalleryLamp => ({ from: [-4.7, LAMP_Y, z], to: [-3.42, 5.1, z], spread: 0.37, power: 1.55, wall: 'front' })
-  ),
-  ...[-2.72, -1.68].map(
-    (x): GalleryLamp => ({ from: [x, LAMP_Y, 4.55], to: [x, 5.1, 5.7], spread: 0.37, power: 1.55, wall: 'front' })
-  ),
+  // Overhead accent spotlight on the Biggs Art Photo Book lectern
+  { from: [-5.08, LAMP_Y, -0.25], to: [-5.08, 4.62, -0.25], spread: 0.38, power: 1.35, wall: 'art' },
 ];
 
 const glsl = (n: number) => n.toFixed(4);

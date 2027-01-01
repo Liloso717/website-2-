@@ -18,7 +18,6 @@ import {
   CITY_GRID_O,
   CITY_GRID_R,
   CITY_REGIONS,
-  ELEVATOR,
   isCityDrivable,
   toCity,
   toState,
@@ -177,8 +176,6 @@ function streetName(a: Spot, b: Spot): string | null {
   if (Math.min(a[0], b[0]) >= 930 && Math.max(a[1], b[1]) < -120) return 'Airport Drive';
   if (dr < 1 && d0 > 1) return AVENUE_NAMES[Math.round(a[0])] ?? null;
   if (d0 < 1 && dr > 1) return CROSS_NAMES[Math.round(a[1])] ?? null;
-  // The elevator tunnel / riverfront connector
-  if (Math.abs(a[0] - 9.28) < 1 && Math.abs(b[0] - 9.28) < 1) return 'the garage elevator';
   if (Math.abs(a[1] - 24) < 1 && Math.abs(b[1] - 24) < 1) return 'Riverfront Drive';
   return null;
 }
@@ -1030,7 +1027,7 @@ export function routeProgress(
     turn = 0;
   }
   if (fromState.y >= -10 && !arrived) {
-    instruction = 'Ride the garage elevator down';
+    instruction = `Head to ${route.destination.name}`;
     instructionIn = remaining;
     turn = 0;
   }
@@ -1038,6 +1035,3 @@ export function routeProgress(
 }
 
 export { fmtDist as formatNavDistance };
-
-/** The elevator platform in city coordinates, for map drawing */
-export const ELEVATOR_CITY: Spot = [-ELEVATOR.x, ELEVATOR.z - 6];

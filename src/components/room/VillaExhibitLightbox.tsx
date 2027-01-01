@@ -5,6 +5,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  BookOpen,
   ChevronLeft,
   ChevronRight,
   ExternalLink,
@@ -24,6 +25,7 @@ interface VillaExhibitLightboxProps {
   wallVideos: WallVideo[];
   onClose: () => void;
   onOpenFullVisuals?: (itemId?: string) => void;
+  onOpenArtBook?: () => void;
   onTriggerHaptic?: (ms?: number) => void;
 }
 
@@ -33,6 +35,7 @@ interface CinemaChannel {
   note: string;
   isReel: boolean;
   coverUrl: string;
+  videoUrl?: string;
 }
 
 /**
@@ -45,6 +48,7 @@ export const VillaExhibitLightbox = React.memo(function VillaExhibitLightbox({
   wallVideos,
   onClose,
   onOpenFullVisuals,
+  onOpenArtBook,
   onTriggerHaptic,
 }: VillaExhibitLightboxProps) {
   const isJewelry = selection.kind === 'photo' && selection.from === 'jewelry';
@@ -73,6 +77,7 @@ export const VillaExhibitLightbox = React.memo(function VillaExhibitLightbox({
         note: v.note,
         isReel: false,
         coverUrl: v.coverUrl,
+        videoUrl: v.videoUrl,
       });
     });
     return list;
@@ -273,14 +278,14 @@ export const VillaExhibitLightbox = React.memo(function VillaExhibitLightbox({
               referrerPolicy="no-referrer"
               className="max-h-[54dvh] sm:max-h-[58dvh] max-w-full w-auto h-auto object-contain rounded-lg border border-white/10 shadow-[0_14px_36px_rgba(0,0,0,0.55)]"
             />
-          ) : activeChannel.isReel ? (
+          ) : activeChannel.isReel || activeChannel.videoUrl ? (
             <video
-              key="villa-reveal-reel"
-              src={REEL_VIDEO_URL}
-              poster={posterUrl}
+              key={activeChannel.id}
+              src={activeChannel.videoUrl ?? REEL_VIDEO_URL}
+              poster={activeChannel.coverUrl || posterUrl}
               controls
               autoPlay
-              muted
+              muted={activeChannel.isReel}
               loop
               playsInline
               className="max-h-[54dvh] sm:max-h-[58dvh] max-w-full rounded-lg border border-white/10 bg-black shadow-[0_14px_36px_rgba(0,0,0,0.55)]"
@@ -379,29 +384,43 @@ export const VillaExhibitLightbox = React.memo(function VillaExhibitLightbox({
           </div>
 
           <div className="flex items-center justify-between gap-2">
-            {onOpenFullVisuals ? (
-              <button
-                type="button"
-                onClick={() => {
-                  onTriggerHaptic?.(8);
-                  onOpenFullVisuals(
-                    mode === 'photo'
-                      ? activePhoto.item.startsWith('studio-photo') // the art and jewelry are only in the house
-                        ? activePhoto.item
-                        : undefined
-                      : activeChannel.isReel
-                      ? undefined
-                      : activeChannel.id
-                  );
-                }}
-                className="min-h-[44px] sm:min-h-[38px] px-3.5 rounded-xl bg-white/10 hover:bg-white/16 text-white text-xs font-bold flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
-              >
-                <ExternalLink className="w-3.5 h-3.5 text-[#F4D482]" />
-                <span>Full Photo &amp; Visuals</span>
-              </button>
-            ) : (
-              <span />
-            )}
+            <div className="flex items-center gap-2 min-w-0">
+              {!isJewelry && onOpenArtBook && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onTriggerHaptic?.(8);
+                    onOpenArtBook();
+                  }}
+                  className="min-h-[44px] sm:min-h-[38px] px-3 rounded-xl bg-[#113A3F] hover:bg-[#174E54] border border-[#D8B15A]/45 text-[#F4D482] text-xs font-bold flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+                >
+                  <BookOpen className="w-3.5 h-3.5 shrink-0" />
+                  <span>Art Photo Book</span>
+                </button>
+              )}
+              {onOpenFullVisuals && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onTriggerHaptic?.(8);
+                    onOpenFullVisuals(
+                      mode === 'photo'
+                        ? activePhoto.item.startsWith('studio-photo') // the jewelry and extra prints are only in the house
+                          ? activePhoto.item
+                          : undefined
+                        : activeChannel.isReel || activeChannel.videoUrl
+                        ? undefined
+                        : activeChannel.id
+                    );
+                  }}
+                  className="min-h-[44px] sm:min-h-[38px] px-3 rounded-xl bg-white/10 hover:bg-white/16 text-white text-xs font-bold flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+                >
+                  <ExternalLink className="w-3.5 h-3.5 text-[#F4D482] shrink-0" />
+                  <span className="hidden sm:inline">Full Photo &amp; Visuals</span>
+                  <span className="sm:hidden">Visuals</span>
+                </button>
+              )}
+            </div>
 
             <button
               type="button"

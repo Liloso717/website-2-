@@ -270,7 +270,7 @@ export function drawMiniMap(ctx: CanvasRenderingContext2D, w: number, h: number,
       ctx.fillText(place.name, px, py - 7);
     }
   }
-  // Home: the garage elevator mouth
+  // Home: house curbside on Riverfront Drive
   const [hx, hy] = project([9.28, 24]);
   ctx.fillStyle = '#2dd4bf';
   ctx.beginPath();
@@ -396,14 +396,10 @@ function drawGrounds(ctx: CanvasRenderingContext2D, w: number, h: number, view: 
   rect(-6.95, -3.75, 6.3, 7.95, night ? '#3a2f28' : '#d8c3a5'); // house
   rect(0.83, -6.67, 5.97, -3.76, night ? '#3a2f28' : '#d8c3a5'); // blank room annex
   rect(-11.8, -0.5, -6.76, 7.21, night ? '#24313d' : '#c7d2dc'); // garage
-  // Elevator platform
-  ctx.strokeStyle = '#2dd4bf';
-  ctx.lineWidth = 2.4;
-  ctx.strokeRect(px(-11.18), py(6.25), 3.8 * scale, 5.8 * scale);
   ctx.fillStyle = night ? '#ffffff' : '#0c3a3d';
   ctx.font = '800 10px system-ui, sans-serif';
   ctx.textAlign = 'center';
-  ctx.fillText('ELEVATOR', px(-9.28), py(3.35));
+  ctx.fillText('GARAGE', px(-9.28), py(3.35));
   ctx.fillText('HOUSE', px(0), py(2));
   // Bays
   ctx.strokeStyle = night ? 'rgba(244,212,130,0.8)' : 'rgba(146,96,10,0.8)';
@@ -622,13 +618,12 @@ export function drawFreeRoamMap(ctx: CanvasRenderingContext2D, w: number, h: num
     line([[r, -600], [r, 60]], night ? 'rgba(255,255,255,0.35)' : 'rgba(255,255,255,0.8)', Math.max(1, 1.6 * ui));
   }
 
-  // Street grid, clipped to the regions. At whole-city zoom only every fourth
-  // street draws, so the map stays cheap and readable; zooming in fills it in.
-  const stepBlocks = span > 620 ? 4 : span > 300 ? 2 : 1;
+  // Clear street grid, clipped to the regions: high-contrast casings so roads read cleanly at every zoom.
+  const stepBlocks = span > 780 ? 3 : span > 360 ? 2 : 1;
   const step = CITY_BLOCK * stepBlocks;
-  const street = night ? '#3b4a63' : '#ffffff';
-  const streetEdge = night ? '#2a3850' : '#cbd5c0';
-  const gridWidth = stepBlocks === 1 ? Math.max(1.2 * ui, 13 * scale) : Math.max(1 * ui, 2.4 * ui);
+  const street = night ? '#526584' : '#ffffff';
+  const streetEdge = night ? '#243247' : '#94a890';
+  const gridWidth = stepBlocks === 1 ? Math.max(1.6 * ui, 13 * scale) : Math.max(1.4 * ui, 2.8 * ui);
   for (const g of CITY_REGIONS) {
     const oLo = Math.max(g.o0, vis.o0);
     const oHi = Math.min(g.o1, vis.o1);
@@ -678,13 +673,14 @@ export function drawFreeRoamMap(ctx: CanvasRenderingContext2D, w: number, h: num
   line(RIVER_LINE, night ? '#164e63' : '#7dd3fc', Math.max(5 * ui, 130 * scale));
   // …then bridges and connectors over the river (airport roads included)
   for (const seg of [...CITY_CONNECTORS, ...CITY_BRIDGES]) {
-    const width = Math.max(1.6 * ui, seg.half * 2 * scale);
-    line([seg.a, seg.b], streetEdge, width + 1.2 * ui);
-    line([seg.a, seg.b], night ? '#54678a' : '#f8fafc', width);
+    const width = Math.max(2.2 * ui, seg.half * 2 * scale);
+    line([seg.a, seg.b], streetEdge, width + 1.6 * ui);
+    line([seg.a, seg.b], night ? '#697fa6' : '#ffffff', width);
   }
-  // Broadway and Jefferson, named like a real nav
-  line([[-6, 196], [-6, 700]], night ? '#7c5a2e' : '#fbbf24', Math.max(1.8 * ui, 9 * scale));
-  line([[1008, 526], [1008, 1500]], night ? '#7c5a2e' : '#fbbf24', Math.max(1.8 * ui, 9 * scale));
+  // Major Nashville corridors highlighted clearly for quick reading
+  line([[-84, 24], [158, 24]], night ? '#b48a3e' : '#f59e0b', Math.max(2.2 * ui, 9 * scale));
+  line([[-6, 196], [-6, 700]], night ? '#b48a3e' : '#f59e0b', Math.max(2.2 * ui, 9 * scale));
+  line([[1008, 526], [1008, 1500]], night ? '#b48a3e' : '#f59e0b', Math.max(2.2 * ui, 9 * scale));
   drawHighwayLines(line, scale, ui, night);
 
   // Labels, decluttered: a name that would sit on an earlier (more important)
@@ -781,7 +777,7 @@ export function drawFreeRoamMap(ctx: CanvasRenderingContext2D, w: number, h: num
         : undefined,
   });
 
-  // Home: the garage elevator mouth / tunnel
+  // Home: house curbside on Riverfront Drive
   const [hx, hy] = project([9.28, 24]);
   if (onScreen(hx, hy)) {
     ctx.fillStyle = '#2dd4bf';
@@ -888,7 +884,7 @@ export function drawFreeRoamMap(ctx: CanvasRenderingContext2D, w: number, h: num
     }
   }
 
-  // Player: at the house he's at the tunnel mouth, in the city where he is.
+  // Player: at the house curbside on Riverfront Drive, or wherever he is in the city.
   // North-up, so the arrow turns with his heading (forward is (-sin, cos)
   // in city coords, which is a -yaw rotation from straight up).
   const playerAt: Spot = view.player.y > -10 ? [9.28, 24] : toCity(view.player.x, view.player.z);

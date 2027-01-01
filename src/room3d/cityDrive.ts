@@ -28,7 +28,7 @@ import type { DriveBoundary, SolidRect } from './driveVehicles';
  * The ground shader already draws a street grid every 78m (BLOCK in
  * city/shaders.ts), lined up on Broadway and 214m out, so the drivable
  * network is that grid wherever there's dry land, plus the bridges and a few
- * connectors the grid doesn't cover (the elevator exit, the riverfront), plus
+ * connectors the grid doesn't cover (the riverfront, airport spurs), plus
  * the interstates and their ramps (city/highwayData.ts). Highways stack over
  * the street grid, so ground height is resolved against the height the car
  * is already at: pass currentY and a car on the deck stays on the deck while
@@ -36,9 +36,6 @@ import type { DriveBoundary, SolidRect } from './driveVehicles';
  */
 
 export const CITY_STREET_Y = -62;
-
-/** The car elevator platform in the garage, in vehicle state coordinates */
-export const ELEVATOR = { x: -9.28, z: 3.35, halfW: 1.9, halfD: 2.9 };
 
 export const CITY_BLOCK = 78;
 const BLOCK = CITY_BLOCK;
@@ -126,10 +123,8 @@ export const CITY_BRIDGES: CitySegment[] = [
   roadBridgeSegment(JEFFERSON, 10, [0, 1]),
 ];
 
-/** Connectors the street grid doesn't draw: out of the elevator, along the riverfront */
+/** Connectors the street grid doesn't draw: Riverfront Drive and East Bank links */
 export const CITY_CONNECTORS: CitySegment[] = [
-  // Tunnel out from under the garage, then north to the riverfront
-  bridge([9.28, -6], [9.28, 24], 5, 0, 0, 0),
   // Riverfront drive, from the west East Bank avenue (r -84) east past the house tower to the r 150 avenue
   bridge([-84, 24], [158, 24], 7, 0, 0, 0),
   // West avenue connecting Riverfront Drive straight onto the East Bank street grid (r -84)
@@ -853,7 +848,7 @@ export function buildCitySolidIndex(solids: CitySolid[]): CitySolidIndex {
     }
   };
   for (const s of solids) {
-    // The house tower pieces are handled explicitly below to match the physical elevator tunnel walls
+    // The house tower footprint is handled explicitly below
     if (!s.noCarve && s.r >= -9.5 && s.r <= 12.6 && s.o >= -32 && s.o <= 13) continue;
     if (s.noCarve) {
       insertRect({ x0: -s.r - s.halfW, x1: -s.r + s.halfW, z0: s.o - s.halfD + DEEPER, z1: s.o + s.halfD + DEEPER });
@@ -861,14 +856,8 @@ export function buildCitySolidIndex(solids: CitySolid[]): CitySolidIndex {
     }
     for (const rect of carve(s)) insertRect(rect);
   }
-  // The tower under the house (r -9.2..12.4, o -31.5..12.6), matching the concrete tunnel walls
-  // around the elevator corridor (r 6.95..11.60 clear from the shaft back wall o -5.9 to mouth o 12.6)
-  const tower: SolidRect[] = [
-    { x0: -6.95, x1: 9.2, z0: -31.5 + DEEPER, z1: 12.6 + DEEPER },    // west tower + west tunnel wall
-    { x0: -12.4, x1: -6.95, z0: -31.5 + DEEPER, z1: -5.9 + DEEPER },  // south tower + shaft back wall
-    { x0: -12.4, x1: -11.6, z0: -5.9 + DEEPER, z1: 12.6 + DEEPER },   // east pilaster + east tunnel wall
-  ];
-  for (const rect of tower) insertRect(rect);
+  // Solid tower under the house (r -9.2..12.4, o -31.5..12.6)
+  insertRect({ x0: -12.4, x1: 9.2, z0: -31.5 + DEEPER, z1: 12.6 + DEEPER });
   return { cells };
 }
 

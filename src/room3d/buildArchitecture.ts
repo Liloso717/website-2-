@@ -33,7 +33,7 @@ import { buildAdSpaces, type AdSpacesHandle } from './buildAdSpaces';
 import { buildMailbox, type MailboxHandle } from './buildMailbox';
 import { buildJewelry, type JewelryHandle } from './buildJewelry';
 import { buildIceStatue, type IceStatueHandle } from './buildIceStatue';
-import { buildCrackerDisplay, buildBlankRoom, BLANK_ROOM_DOOR, type BlankRoomHandle } from './buildBlankRoom';
+import { buildTabletopSnacks, buildBlankRoom, BLANK_ROOM_DOOR, type BlankRoomHandle } from './buildBlankRoom';
 import { buildPetBird, type PetBirdHandle } from './buildPetBird';
 import type { MirrorSpec } from './mirrors';
 import { createEpoxyFloorBacking, createEpoxyTigerFloor, createEpoxyTigerWall, createMarbleFloors, createSolidTigerEpoxyFloor } from './marble';
@@ -53,6 +53,7 @@ export interface InteractiveZoneHit {
     | 'blankRoom'
     | 'crackers'
     | 'lookbook'
+    | 'artbook'
     | 'radio'
     | 'ipod'
     | 'booking'
@@ -968,6 +969,13 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   tagInteractable(audioProps.ipodShowroomGroup, { action: 'ipod', label: 'Biggs Classic iPod' }, interactables);
   group.add(audioProps.ipodShowroomGroup);
 
+  // 1F Showroom Worktable (east/back-right tabletop): Biggs Cheese Crackers & Biggs Gummies
+  const tabletopSnacks = buildTabletopSnacks();
+  tabletopSnacks.position.set(4.74, 0.88, -0.56);
+  tabletopSnacks.userData.navPassable = true;
+  tagInteractable(tabletopSnacks, { action: 'crackers', label: 'Biggs Cheese Crackers & Gummies' }, interactables);
+  group.add(tabletopSnacks);
+
   // 2F Executive Studio Desk (left front): Classic Click-Wheel iPod on Dock (grounded at desk y = 4.378)
   audioProps.ipodStudioGroup.position.set(3.87, 4.378, 1.54);
   audioProps.ipodStudioGroup.rotation.y = Math.PI - 0.32;
@@ -1250,6 +1258,7 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   museum.benches.forEach(({ object, label, zone }) =>
     tagInteractable(object, { action: 'museumBench', label, to: zone }, interactables)
   );
+  tagInteractable(museum.artBookStand, { action: 'artbook', label: 'Biggs Art Photo Book' }, interactables);
   // Nothing to see: it's what the museum's floating icon opens, bringing Biggs into the museum
   const gallery = new THREE.Object3D();
   tagInteractable(gallery, { action: 'exhibit', label: 'Museum', to: 'media' }, interactables);
@@ -1288,18 +1297,11 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   );
   tagInteractable(cornerTv.outside, { action: 'patio', label: 'Riverside TV', to: 'tv' }, interactables);
   group.add(backyard.group, cornerTv.outside);
-  // Blank Room behind the showroom, through the old mirror doorway, and
-  // the finished cheese crackers display on the showroom east wall
+  // Blank Room behind the showroom, through the old mirror doorway
   const blankRoom = buildBlankRoom();
   blankRoom.group.userData.navPassable = true;
   tagInteractable(blankRoom.group, { action: 'blankRoom', label: 'Blank Room' }, interactables);
   group.add(blankRoom.group);
-  const crackerDisplay = buildCrackerDisplay();
-  crackerDisplay.position.set(5.3, 0.06, -0.9);
-  crackerDisplay.rotation.y = -Math.PI / 2;
-  crackerDisplay.userData.navPassable = true;
-  tagInteractable(crackerDisplay, { action: 'crackers', label: 'Biggs Cheese Crackers' }, interactables);
-  group.add(crackerDisplay);
   cutawayWallsGroup.add(backyard.facade);
   // Concrete side cheek wall framing balcony & upstairs glass
   cutawayWallsGroup.add(shadowBox(0.68, 3.05, 0.95, concreteMidMat, -0.7, 5.08, 1.48 + DEEPER));

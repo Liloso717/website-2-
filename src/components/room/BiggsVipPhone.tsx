@@ -293,14 +293,26 @@ const YouTubeApp: React.FC<{ data: VipPhoneData }> = ({ data }) => {
       {playing && !data.driving && (
         <div className="mt-3 overflow-hidden rounded-xl border border-white/20 bg-black">
           <div className="aspect-video w-full">
-            <iframe
-              key={playing.id}
-              title={playing.title}
-              src={`https://www.youtube-nocookie.com/embed/${encodeURIComponent(playing.id)}?autoplay=1&rel=0`}
-              className="h-full w-full"
-              allow="autoplay; encrypted-media; picture-in-picture"
-              allowFullScreen
-            />
+            {playing.videoUrl ? (
+              <video
+                key={playing.id}
+                src={playing.videoUrl}
+                poster={playing.coverUrl}
+                controls
+                autoPlay
+                playsInline
+                className="h-full w-full bg-black object-contain"
+              />
+            ) : (
+              <iframe
+                key={playing.id}
+                title={playing.title}
+                src={`https://www.youtube-nocookie.com/embed/${encodeURIComponent(playing.id)}?autoplay=1&rel=0`}
+                className="h-full w-full"
+                allow="autoplay; encrypted-media; picture-in-picture"
+                allowFullScreen
+              />
+            )}
           </div>
           <div className="flex items-center gap-2 px-2.5 py-2">
             <span className="min-w-0 flex-1 truncate text-xs font-extrabold">{playing.title}</span>

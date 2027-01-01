@@ -61,7 +61,7 @@ import {
 import { fetchSocialMetrics } from '../services/socialStats';
 import { watchLiveSchedule } from '../services/liveSchedule';
 import { placeName, tourStops, type StickyNotePin } from './worldMapData';
-import { fetchWallVideos, type WallVideo } from '../services/villaMedia';
+import { fetchWallVideos, IRL_MUSEUM_VIDEOS, type WallVideo } from '../services/villaMedia';
 import { COVER_COUNT } from '../room3d/videoCovers';
 import {
   findShopVariant,
@@ -222,6 +222,9 @@ const CityMiniMap = lazyWithRetry(() =>
 
 const LookbookMagazine = lazyWithRetry(() =>
   import('./LookbookMagazine').then((m) => ({ default: m.LookbookMagazine }))
+);
+const ArtPhotoBook = lazyWithRetry(() =>
+  import('./ArtPhotoBook').then((m) => ({ default: m.ArtPhotoBook }))
 );
 const LookbookStudio = lazyWithRetry(() =>
   import('../dressup/components/LookbookStudio').then((m) => ({
@@ -746,7 +749,7 @@ export function BiggsRoom3DModal({
   };
   const [page, setPage] = useState<{ id: VillaPage; item?: string } | null>(null);
   const [activeExhibit, setActiveExhibit] = useState<VillaExhibitSelection | null>(null);
-  const [wallVideos, setWallVideos] = useState<WallVideo[]>([]);
+  const [wallVideos, setWallVideos] = useState<WallVideo[]>(IRL_MUSEUM_VIDEOS);
   const [hudHidden, setHudHidden] = useState(false);
   const closePage = () => {
     onTriggerHaptic?.(8);
@@ -773,6 +776,7 @@ export function BiggsRoom3DModal({
   }, [onTriggerHaptic]);
   const [studioPhotoOpen, setStudioPhotoOpen] = useState(false);
   const [lookbookOpen, setLookbookOpen] = useState(false);
+  const [artBookOpen, setArtBookOpen] = useState(false);
   /** Orange vs Purple, played out in the backyard */
   const [squadBattleOpen, setSquadBattleOpen] = useState(false);
   /** Iron Meridian on the man cave's TV: 'turning' while the view goes over to the screen */
@@ -787,19 +791,19 @@ export function BiggsRoom3DModal({
     onTriggerHaptic?.(6);
     setSquadBattleOpen(false);
   }, [onTriggerHaptic]);
-  const isPanelOpen = studioPhotoOpen || closet !== null || showtime !== null || isDressUpOpen || booking !== null || socialOpen || page !== null || activeExhibit !== null || dayNote !== null || adSpace !== null || socialLink !== null || bitcoinOpen || houseMenuOpen || libraryAt !== null || globeAt !== null || cityAt !== null || squadBattleOpen || ironMeridianOpen;
+  const isPanelOpen = studioPhotoOpen || closet !== null || showtime !== null || isDressUpOpen || booking !== null || socialOpen || page !== null || activeExhibit !== null || dayNote !== null || adSpace !== null || socialLink !== null || bitcoinOpen || houseMenuOpen || libraryAt !== null || globeAt !== null || cityAt !== null || squadBattleOpen || ironMeridianOpen || artBookOpen;
   const panelOpenRef = useRef(isPanelOpen);
   panelOpenRef.current = isPanelOpen;
   const shopTvOpen = activeExhibit?.kind === 'video' && activeExhibit.source === 'shop-tv';
   // Keep the 3D Villa LIVE behind Biggs's in-hand Phone, 2F Studio PC, and in-room Museum Viewer,
-  // while pausing WebGL when full-screen overlays (Dress-Up, Book Me, Lookbook, Full TV Remote, Pages) cover the viewport!
+  // while pausing WebGL when full-screen overlays (Dress-Up, Book Me, Lookbook, Art Book, Full TV Remote, Pages) cover the viewport!
   // The site's music bar would sit on top of their last buttons
-  const fullPanelOpen = closet !== null || showtime !== null || isDressUpOpen || booking !== null || quickBooking || page !== null || dayNote !== null || adSpace !== null || socialLink !== null || bitcoinOpen || houseMenuOpen || libraryAt !== null || globeAt !== null || cityAt !== null || lookbookOpen || squadBattleOpen || ironMeridianOpen;
+  const fullPanelOpen = closet !== null || showtime !== null || isDressUpOpen || booking !== null || quickBooking || page !== null || dayNote !== null || adSpace !== null || socialLink !== null || bitcoinOpen || houseMenuOpen || libraryAt !== null || globeAt !== null || cityAt !== null || lookbookOpen || artBookOpen || squadBattleOpen || ironMeridianOpen;
   useEffect(() => {
     onFullPanelChange?.(fullPanelOpen);
     return () => onFullPanelChange?.(false);
   }, [fullPanelOpen, onFullPanelChange]);
-  const pauseVillaScene = isDressUpOpen || booking !== null || page !== null || lookbookOpen || squadBattleOpen || ironMeridianOpen; // TV remote stays live: you watch his thumb press the big square remote
+  const pauseVillaScene = isDressUpOpen || booking !== null || page !== null || lookbookOpen || artBookOpen || squadBattleOpen || ironMeridianOpen; // TV remote stays live: you watch his thumb press the big square remote
   useEffect(() => {
     controllerRef.current?.setPaused(pauseVillaScene);
   }, [pauseVillaScene]);
@@ -964,7 +968,7 @@ export function BiggsRoom3DModal({
     controllerRef.current?.setCareerEnergyRatio?.(careerEnergyRatio);
   }, [careerEnergyRatio]);
 
-  // In a car, on the elevator, or out in Nashville: the house TV remote and
+  // In a car or out in Nashville: the house TV remote and
   // its sound stay in the house (ShopTvRemoteModal pauses + mutes itself)
   const awayFromHouse = Boolean(snapshot.awayFromHouse || snapshot.driving || snapshot.cityWalk);
   // Remote open = big square remote in his hand, camera in his POV; close pockets it
@@ -1369,9 +1373,21 @@ export function BiggsRoom3DModal({
         setBagDrawerOpen(false);
         setCareerTab(null);
         setActiveAudioDevice(null);
+        setArtBookOpen(false);
         setLookbookOnCover(true);
         controllerRef.current?.setAudioInteraction?.(null);
         setLookbookOpen(true);
+      },
+      onOpenArtBook: () => {
+        onTriggerHaptic?.(10);
+        playIpodSound('select');
+        setBagDrawerOpen(false);
+        setCareerTab(null);
+        setLookbookOpen(false);
+        setActiveExhibit(null);
+        setActiveAudioDevice(null);
+        setBiggsMenu(null);
+        setArtBookOpen(true);
       },
       onOpenPage: (id, item) => {
         onTriggerHaptic?.(10);
@@ -1793,7 +1809,7 @@ export function BiggsRoom3DModal({
   // Keep clothing HUD strictly tied to active clothing interaction.
   // Keep joystick visible while playing radio music so Biggs can keep walking around (only hide for full-hand iPod).
   const joystickShown =
-    !hudHidden && !isPanelOpen && !quickBooking && !snapshot.holdingBookingFolder && !biggsMenu && !bagDrawerOpen && !lookbookOpen && !careerTab && activeAudioDevice !== 'ipod' && !snapshot.driving && !snapshot.passengerRide;
+    !hudHidden && !isPanelOpen && !quickBooking && !snapshot.holdingBookingFolder && !biggsMenu && !bagDrawerOpen && !lookbookOpen && !careerTab && activeAudioDevice !== 'ipod' && !snapshot.driving;
   const moveBiggs = useCallback((x: number, y: number) => controllerRef.current?.setJoystick(x, y), []);
   const pickNavDestination = useCallback((id: string | null) => controllerRef.current?.setNavDestination(id), []);
   const dropNavWaypoint = useCallback((at: [number, number] | null) => controllerRef.current?.setNavWaypoint(at), []);
@@ -3391,6 +3407,10 @@ export function BiggsRoom3DModal({
           selection={activeExhibit}
           wallVideos={wallVideos}
           onClose={closeExhibit}
+          onOpenArtBook={() => {
+            setActiveExhibit(null);
+            setArtBookOpen(true);
+          }}
           onOpenFullVisuals={
             renderPage
               ? (itemId) => {
@@ -3400,6 +3420,18 @@ export function BiggsRoom3DModal({
               : undefined
           }
           onTriggerHaptic={onTriggerHaptic}
+        />
+      )}
+      {artBookOpen && (
+        <ArtPhotoBook
+          onClose={() => {
+            onTriggerHaptic?.(6);
+            setArtBookOpen(false);
+          }}
+          onTurn={() => {
+            onTriggerHaptic?.(6);
+            playIpodSound('click');
+          }}
         />
       )}
 
@@ -3663,7 +3695,7 @@ export function BiggsRoom3DModal({
             fans: careerLive.fans,
             jobsDone: careerLive.jobsDone,
             location: snapshot.statusText,
-            driving: Boolean(snapshot.driving || snapshot.passengerRide),
+            driving: Boolean(snapshot.driving),
             audio,
             wallVideos,
             sponsorAd: villaAds.find((a) => a.spaceId === 'vip-phone') ?? null,

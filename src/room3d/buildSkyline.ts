@@ -222,21 +222,41 @@ export function buildSkyline(light = false): SkylineHandle {
       }
     }
   }
-  // The tower under the house, split cleanly around the elevator shaft & street-level tunnel
-  // opening (r 6.7..11.9, o -6.0..12.6) so no opaque wall blocks the tunnel mouth or shaft.
-  // The upper lintel above the tunnel (o 0.6..12.6, y = 4.9..61.38) is built in buildCarElevator.
+  // Solid architectural tower under the house (no elevator shaft or tunnel cutout)
   const [r0, r1, o0, o1] = TOWER;
   const towerH = -0.62 - STREET;
   const towerTone = new THREE.Color(0xc9c1b2);
-  const towerParts: [number, number, number, number][] = [
-    [r0, 6.7, o0, o1],       // west main tower mass
-    [6.7, r1, o0, -6.0],     // south mass behind the elevator shaft
-    [11.9, r1, -6.0, o1],    // east corner pilaster framing the tunnel & shaft
-  ];
   const towerStart = spots.length;
-  for (const [tr0, tr1, to0, to1] of towerParts) {
-    spots.push({ r: (tr0 + tr1) / 2, o: (to0 + to1) / 2, w: tr1 - tr0, d: to1 - to0, h: towerH, tone: towerTone });
+  spots.push({ r: (r0 + r1) / 2, o: (o0 + o1) / 2, w: r1 - r0, d: o1 - o0, h: towerH, tone: towerTone });
+
+  // Clean street-level Riverfront Drive & East Bank avenue connectors in front of the house tower
+  const riverfrontGroup = new THREE.Group();
+  const riverfrontAsphalt = new THREE.MeshStandardMaterial({ color: 0x2b2e33, roughness: 0.96 });
+  const riverfrontDash = new THREE.MeshStandardMaterial({ color: 0xf2c94c, roughness: 0.8 });
+  const addRoad = (w: number, d: number, x: number, z: number) => {
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, 0.06, d), riverfrontAsphalt);
+    mesh.position.set(x, STREET + 0.03, z);
+    mesh.receiveShadow = true;
+    riverfrontGroup.add(mesh);
+  };
+  // Riverfront Drive (r = -91..158 -> x = 91..-158, z = 17..31) & East Bank grid connectors
+  addRoad(249, 14, -33.5, 24);
+  addRoad(14, 41, 84, -3.5);
+  addRoad(14, 41, -150, -3.5);
+  addRoad(14, 31, -150, 46.5);
+  // Subtle roadside dashes along Riverfront Drive and East Bank connectors
+  const addDash = (w: number, d: number, x: number, z: number) => {
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, 0.02, d), riverfrontDash);
+    mesh.position.set(x, STREET + 0.075, z);
+    riverfrontGroup.add(mesh);
+  };
+  for (let x = -152; x <= 78; x += 6) addDash(1.8, 0.14, x, 24);
+  for (let z = -18; z <= 14; z += 6) {
+    addDash(0.14, 1.8, 84, z);
+    addDash(0.14, 1.8, -150, z);
   }
+  for (let z = 35; z <= 56; z += 6) addDash(0.14, 1.8, -150, z);
+  group.add(riverfrontGroup);
 
   // ---------- trees ----------
   let near: Tree[] = [];

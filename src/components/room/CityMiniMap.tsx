@@ -18,7 +18,6 @@ import type { Spot } from '../../room3d/city/river';
 import type { DriveHudState } from '../../room3d/types';
 import { isMobileOrLowMemDevice, releaseCanvas } from '../../dressup/utils/mobilePerf';
 
-/** Fields the scene is adding to the HUD for free-roam; read defensively until types.ts lands them */
 type HudExtras = DriveHudState & {
   walking?: boolean;
   waypoint?: [number, number] | null;
@@ -30,12 +29,6 @@ interface CityMiniMapProps {
   expanded: boolean;
   onExpandedChange: (open: boolean) => void;
   onPickDestination: (id: string | null) => void;
-  /**
-   * A pin dropped anywhere on the free-roam map, in city coordinates
-   * ([right, out]), or null when Mike clears it. The scene routes to the
-   * nearest drivable street (planRouteToPoint) and echoes the pin back on
-   * the HUD as `waypoint`.
-   */
   onDropWaypoint?: (at: [number, number] | null) => void;
   onTriggerHaptic?: (ms: number) => void;
   /** Non-null while Biggs is seated in a chauffeur car */
@@ -43,7 +36,6 @@ interface CityMiniMapProps {
 }
 
 const MIN_SPAN = 90;
-// Wide enough to fit the whole interstate system (legs run to the bounds)
 const MAX_SPAN = 2600;
 
 const clampView = (view: FreeRoamView): FreeRoamView => ({
@@ -58,11 +50,8 @@ const sameSpot = (a: Spot | null, b: Spot | null) =>
   a === b || (a !== null && b !== null && Math.hypot(a[0] - b[0], a[1] - b[1]) < 1);
 
 /**
- * The driving mini map: heading-up streets, river, bridges, landmarks, the
- * other cars and the GPS route. Tap to expand into the free-roam Nashville
- * map — north-up, whole city, drag to look around, pinch or +/- to zoom,
- * tap anywhere to drop a waypoint pin, or pick a named place below.
- * Draws on canvas from refs, so the page doesn't re-render while driving.
+ * Driving mini map & destination picker for chauffeur rides: heading-up
+ * streets, river, bridges, landmarks, cars, and GPS route.
  */
 export const CityMiniMap = React.memo(function CityMiniMap({
   hudRef,
@@ -87,14 +76,10 @@ export const CityMiniMap = React.memo(function CityMiniMap({
     if (expanded && drivingCarName) setPlacesOpen(true);
   }, [expanded, drivingCarName]);
 
-  // Free-roam camera + pin, in refs so gestures and the draw loop never
-  // wait on a React render
   const viewRef = useRef<FreeRoamView>({ centre: [...FREE_ROAM_HOME.centre] as Spot, span: FREE_ROAM_HOME.span });
   const waypointRef = useRef<Spot | null>(null);
   const paintBigRef = useRef<(() => void) | null>(null);
   const pendingFitRef = useRef(false);
-  // A pin Mike just cleared locally may still be on the HUD for a beat;
-  // ignore that exact echo so it doesn't pop straight back
   const ignoredWaypointRef = useRef<Spot | null>(null);
   const prevHudWaypointRef = useRef<Spot | null>(null);
 
@@ -114,7 +99,6 @@ export const CityMiniMap = React.memo(function CityMiniMap({
   }, []);
 
   useEffect(() => {
-    // When collapsed to the MAP chip, stop the canvas loop completely until reopened
     if (collapsed && !expanded) return;
     let raf = 0;
     let last = 0;
@@ -133,11 +117,7 @@ export const CityMiniMap = React.memo(function CityMiniMap({
 
       const wp = waypointRef.current;
       const view = viewRef.current;
-      // Route fingerprint, not just its length: a reroute with the same
-      // point count must still repaint the line
       const rp = hud.routePoints;
-      // Route points are identity-cached scene-side: only rebuild the
-      // fingerprint when the array itself changes.
       if (rp !== lastRoutePoints) {
         lastRoutePoints = rp;
         lastRouteKey = rp.length
@@ -212,12 +192,11 @@ export const CityMiniMap = React.memo(function CityMiniMap({
       if (hud.waypoint !== undefined) {
         const hw: Spot | null = hud.waypoint ? [hud.waypoint[0], hud.waypoint[1]] : null;
         if (hw && sameSpot(hw, ignoredWaypointRef.current)) {
-          // Stale echo of a pin Mike just cleared; wait for the HUD to move on
+          // Stale echo of a pin just cleared
         } else {
           ignoredWaypointRef.current = null;
           if (hw && !sameSpot(hw, waypointRef.current)) setWaypointBoth(hw);
           if (!hw && prevHudWaypointRef.current && waypointRef.current) {
-            // The scene cleared the pin (arrived, or a place was picked)
             setWaypointBoth(null);
           }
         }
@@ -232,7 +211,6 @@ export const CityMiniMap = React.memo(function CityMiniMap({
       if (!document.hidden) paint(performance.now(), true);
     };
     document.addEventListener('visibilitychange', onVisibility);
-    // Gestures repaint immediately instead of waiting for the next tick
     paintBigRef.current = () => paint(performance.now(), true);
     raf = requestAnimationFrame(draw);
     return () => {
@@ -242,7 +220,6 @@ export const CityMiniMap = React.memo(function CityMiniMap({
     };
   }, [hudRef, expanded, collapsed, setWaypointBoth]);
 
-  // Release mini canvas backing store on unmount to free iOS WebKit memory
   useEffect(() => {
     return () => {
       releaseCanvas(canvasRef.current);
@@ -250,12 +227,15 @@ export const CityMiniMap = React.memo(function CityMiniMap({
     };
   }, []);
 
-  // Opening the map: whole city fitted to the canvas, places list tucked away
-  // so the map gets the height. Backing store follows the CSS size (capped on mobile).
   useEffect(() => {
     if (!expanded) return;
     pendingFitRef.current = true;
     setPlacesOpen(true);
+    const hud = hudRef.current as HudExtras | null;
+    if (!hud?.waypoint) {
+      ignoredWaypointRef.current = null;
+      setWaypointBoth(null);
+    }
     const wrap = mapWrapRef.current;
     const canvas = bigCanvasRef.current;
     if (!wrap || !canvas) return;
@@ -318,12 +298,11 @@ export const CityMiniMap = React.memo(function CityMiniMap({
     if (!prev) return;
     const rect = e.currentTarget.getBoundingClientRect();
     const view = viewRef.current;
-    const scale = rect.height / 2 / view.span; // CSS px per metre
+    const scale = rect.height / 2 / view.span;
     if (pointers.size === 1) {
       const dx = e.clientX - prev.x;
       const dy = e.clientY - prev.y;
       gestureRef.current.moved += Math.hypot(dx, dy);
-      // The map follows the finger
       viewRef.current = clampView({
         centre: [view.centre[0] - dx / scale, view.centre[1] + dy / scale],
         span: view.span,
@@ -335,7 +314,6 @@ export const CityMiniMap = React.memo(function CityMiniMap({
       const mid = { x: (pts[0].x + pts[1].x) / 2, y: (pts[0].y + pts[1].y) / 2 };
       const g = gestureRef.current;
       if (g.pinchDist > 0 && dist > 0) {
-        // Keep the city spot under the fingers' midpoint under the midpoint
         const anchor = freeRoamUnproject(view, rect.width, rect.height, mid.x - rect.left, mid.y - rect.top);
         const span = Math.min(MAX_SPAN, Math.max(MIN_SPAN, (view.span * g.pinchDist) / dist));
         const newScale = rect.height / 2 / span;
@@ -361,7 +339,6 @@ export const CityMiniMap = React.memo(function CityMiniMap({
     pointersRef.current.delete(e.pointerId);
     if (pointersRef.current.size < 2) gestureRef.current.pinchDist = 0;
     const g = gestureRef.current;
-    // A tap is a short press that barely moved and never pinched; a drag is not a pin
     if (!wasSingle || g.pinched) return;
     if (performance.now() - g.startTime > 400) return;
     if (Math.hypot(e.clientX - g.startX, e.clientY - g.startY) > 10 || g.moved > 14) return;
@@ -453,7 +430,7 @@ export const CityMiniMap = React.memo(function CityMiniMap({
         <div className="relative">
           <button
             type="button"
-            aria-label="Mini map. Tap to open the Nashville free-roam map."
+            aria-label="Mini map. Tap to open the Nashville map."
             onClick={() => {
               onTriggerHaptic?.(6);
               onExpandedChange(true);
@@ -483,16 +460,16 @@ export const CityMiniMap = React.memo(function CityMiniMap({
 
       {expanded && (
         <div
-          className="pointer-events-auto fixed inset-x-3 top-[calc(env(safe-area-inset-top,0px)+58px)] z-40 mx-auto max-w-md rounded-3xl bg-[#0C3A3D]/97 border border-[#D8B15A]/45 shadow-[0_18px_48px_rgba(0,0,0,0.5)] text-white overflow-hidden flex flex-col"
-          style={{ maxHeight: 'calc(100dvh - env(safe-area-inset-top, 0px) - 70px)' }}
+          className="pointer-events-auto fixed inset-x-3 top-[calc(env(safe-area-inset-top,0px)+52px)] z-40 mx-auto max-w-lg rounded-3xl bg-[#0C3A3D]/97 border border-[#D8B15A]/50 shadow-[0_18px_48px_rgba(0,0,0,0.5)] text-white overflow-hidden flex flex-col"
+          style={{ maxHeight: 'calc(100dvh - env(safe-area-inset-top, 0px) - 64px)' }}
           onPointerDown={(e) => e.stopPropagation()}
           onPointerMove={(e) => e.stopPropagation()}
           onPointerUp={(e) => e.stopPropagation()}
         >
-          <div className="flex items-center justify-between gap-2 px-4 py-1.5 border-b border-[#D8B15A]/25">
+          <div className="flex items-center justify-between gap-2 px-4 py-2 border-b border-[#D8B15A]/25">
             <div className="min-w-0">
               <div className="text-sm font-extrabold leading-tight">
-                {drivingCarName ? 'Where to?' : 'Nashville — free roam'}
+                {drivingCarName ? 'Nashville Roadmap' : 'Nashville — free roam'}
                 {drivingCarName ? (
                   <span className="ml-2 rounded-full bg-[#D8B15A]/25 px-2 py-0.5 text-[10px] font-extrabold text-[#F4D482] align-middle">
                     {drivingCarName === 'Maybach Two-Tone' ? 'MAYBACH' : drivingCarName === 'Turquoise Supercar' ? 'SUPERCAR' : drivingCarName.toUpperCase()}
@@ -504,12 +481,12 @@ export const CityMiniMap = React.memo(function CityMiniMap({
                 ) : null}
               </div>
               <div className="text-[11px] font-bold text-[#F4D482] leading-tight">
-                {drivingCarName ? 'Pick a place below or tap the map — chauffeur drives' : 'Tap map for a pin · drag to look'}
+                {drivingCarName ? 'Pick a place below or tap any road on the map — chauffeur drives' : 'Tap map for a pin · drag to look'}
               </div>
             </div>
             <button
               type="button"
-              aria-label="Close free-roam map"
+              aria-label="Close map"
               onClick={() => onExpandedChange(false)}
               className="shrink-0 min-h-[44px] min-w-[44px] rounded-full bg-white/10 text-white text-base font-bold cursor-pointer active:scale-95"
             >
@@ -522,8 +499,8 @@ export const CityMiniMap = React.memo(function CityMiniMap({
             className="relative w-full shrink-0 touch-none select-none overflow-hidden bg-[#dfe8d8]"
             style={{
               height: placesOpen
-                ? 'clamp(140px, 34dvh, calc(100dvh - 340px))'
-                : 'min(52dvh, calc(100dvh - 240px))',
+                ? 'clamp(190px, 42dvh, calc(100dvh - 300px))'
+                : 'min(58dvh, calc(100dvh - 210px))',
             }}
             onPointerDown={onMapPointerDown}
             onPointerMove={onMapPointerMove}
@@ -559,15 +536,22 @@ export const CityMiniMap = React.memo(function CityMiniMap({
                 ALL
               </button>
             </div>
-            {waypoint && (
+            {(waypoint || destinationId) && (
               <button
                 type="button"
-                aria-label="Clear waypoint pin"
+                aria-label={waypoint ? 'Clear waypoint pin' : 'Clear route'}
                 onPointerDown={(e) => e.stopPropagation()}
-                onClick={clearWaypoint}
+                onClick={() => {
+                  if (waypoint) clearWaypoint();
+                  else {
+                    onTriggerHaptic?.(6);
+                    onPickDestination(null);
+                    queuePaint();
+                  }
+                }}
                 className="absolute left-2 bottom-2 min-h-[44px] rounded-full bg-red-600/95 border border-white/40 px-4 text-[12px] font-extrabold text-white shadow-[0_6px_18px_rgba(0,0,0,0.4)] cursor-pointer active:scale-95"
               >
-                ✕ Clear pin
+                {waypoint ? '✕ Clear pin' : '✕ Clear route'}
               </button>
             )}
           </div>
@@ -588,26 +572,24 @@ export const CityMiniMap = React.memo(function CityMiniMap({
             <div className="max-h-[36dvh] overflow-y-auto overscroll-contain px-2 pb-2 grid grid-cols-2 gap-1.5">
               {NAV_DESTINATIONS.filter((dest) => !(dest.id === 'home' && (!hudRef.current || hudRef.current.y >= -10))).map((dest) => (
                 <div key={dest.id} className="flex gap-1">
-                <button
-                  key={dest.id}
-                  type="button"
-                  aria-pressed={destinationId === dest.id}
-                  onClick={() => {
-                    onTriggerHaptic?.(8);
-                    // A named place replaces any dropped pin
-                    ignoredWaypointRef.current = waypointRef.current;
-                    setWaypointBoth(null);
-                    onPickDestination(dest.id);
-                    onExpandedChange(false);
-                  }}
-                  className={`min-h-[44px] flex-1 rounded-xl px-3 text-left text-[12px] font-bold cursor-pointer active:scale-[0.98] ${
-                    destinationId === dest.id
-                      ? 'bg-[#D8B15A] text-[#0C3A3D]'
-                      : 'bg-white/10 text-white hover:bg-white/16'
-                  }`}
-                >
-                  {dest.name}
-                </button>
+                  <button
+                    type="button"
+                    aria-pressed={destinationId === dest.id}
+                    onClick={() => {
+                      onTriggerHaptic?.(8);
+                      ignoredWaypointRef.current = waypointRef.current;
+                      setWaypointBoth(null);
+                      onPickDestination(dest.id);
+                      onExpandedChange(false);
+                    }}
+                    className={`min-h-[44px] flex-1 rounded-xl px-3 text-left text-[12px] font-bold cursor-pointer active:scale-[0.98] ${
+                      destinationId === dest.id
+                        ? 'bg-[#D8B15A] text-[#0C3A3D]'
+                        : 'bg-white/10 text-white hover:bg-white/16'
+                    }`}
+                  >
+                    {dest.name}
+                  </button>
                 </div>
               ))}
               {destinationId && (
