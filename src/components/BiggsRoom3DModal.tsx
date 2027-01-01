@@ -2625,9 +2625,11 @@ export function BiggsRoom3DModal({
           >
             {toast ??
               (snapshot.driving
-                ? snapshot.driving.driverPov
-                  ? `${snapshot.driving.name} · Passenger POV · drag to look · C chase`
-                  : `Chauffeur driving the ${snapshot.driving.name} · Biggs rides passenger · tap map for destination`
+                ? snapshot.driving.arriving
+                  ? `Chauffeur arriving in the ${snapshot.driving.name} · Biggs rides passenger`
+                  : snapshot.driving.driverPov
+                    ? `${snapshot.driving.name} · Passenger POV · drag to look · C chase`
+                    : `Chauffeur has the ${snapshot.driving.name} · Biggs rides passenger · tap map for destination`
                 : isClothingHudVisible
                 ? 'Press E to Try On · F to Flip · Q to Put Down & Roam'
                 : snapshot.povMode === 'first-person'

@@ -481,7 +481,7 @@ export const CityMiniMap = React.memo(function CityMiniMap({
                 ) : null}
               </div>
               <div className="text-[11px] font-bold text-[#F4D482] leading-tight">
-                {drivingCarName ? 'Pick a place below or tap any road on the map — chauffeur drives' : 'Tap map for a pin · drag to look'}
+                {drivingCarName ? 'Pick a place below or tap any road on the map — chauffeur drops you there' : 'Tap map for a pin · drag to look'}
               </div>
             </div>
             <button
@@ -565,7 +565,7 @@ export const CityMiniMap = React.memo(function CityMiniMap({
             }}
             className="flex min-h-[44px] w-full items-center justify-between px-4 text-left text-[12px] font-extrabold text-[#F4D482] cursor-pointer active:bg-white/5"
           >
-            <span>Places — tap a name to route</span>
+            <span>{drivingCarName ? 'Places — tap a name to go' : 'Places — tap a name to route'}</span>
             <span aria-hidden>{placesOpen ? '▴' : '▾'}</span>
           </button>
           {placesOpen && (

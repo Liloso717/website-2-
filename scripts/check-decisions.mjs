@@ -252,13 +252,18 @@ present('src/components/LiveCalendarModal.tsx', /WorldBookingMap/, 'Tour map sta
 }
 
 // No player driving (Mike 2026-12-30/31): chauffeur only for his cars
-// (Uber & bus removed), dually removed entirely.
+// (Uber & bus rides removed, Mike 2027-01-01), dually removed entirely.
+// Chauffeur arrival skip (Mike 2027-01-01): picking a destination skips
+// the point-A-to-point-B drive to the chauffeur arriving and Biggs
+// stepping out as passenger — no heading-to copy, no mph prompt.
 {
   absent(/Lifted Dually|buildDually|CarRadioDeck/, 'Dually + car deck stay removed');
   absent(/Drive the \$\{|I'll drive|WASD drives/, 'Player-driving copy stays removed');
   absent(/Call Uber · take the bus|buildUberCar|buildBusStopSign|BUS_STOPS|passengerTransport/, 'Uber & bus stay removed (chauffeur only)');
   present('src/room3d/buildChauffeur.ts', /buildChauffeur/, 'Chauffeur stays');
-  present('src/room3d/createVillaScene.ts', /Chauffeur driving/, 'Chauffeur autopilot stays');
+  present('src/room3d/createVillaScene.ts', /Chauffeur arriving/, 'Chauffeur arrival skip stays (Mike 2027-01-01)');
+  present('src/room3d/chauffeurArrival.ts', /planChauffeurArrival/, 'Chauffeur arrival planner stays');
+  absent(/Chauffeur heading to|Chauffeur driving|chauffeur drives|pick where to drive/, 'Long chauffeur drive copy stays removed');
   absent(/irl-skyline-window|irl-gulch-railing|irl-gulch-profile|irl-gulch-stance|irl-broadway-night|Skyline Window View|Gulch Glass Railing|Gulch Balcony Profile|Gulch Balcony Stance|Bridgestone Arena Night/, 'Removed wall pics 4/7/8/9/14 stay removed (Mike 2027-01-01)');
   present('src/room3d/museumCatalog.ts', /Day One Strong/, 'Kept IRL wall pics stay');
   absent(/videoReel|createVideoReel|360° Reveal Reel/, '360 reveal stays off museum/TV walls (art photos instead)');
