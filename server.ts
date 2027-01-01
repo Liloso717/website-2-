@@ -10,7 +10,7 @@ import http from 'http';
 import path from 'path';
 import zlib from 'zlib';
 import { fileURLToPath } from 'url';
-import { GoogleGenAI } from '@google/genai';
+import { GoogleGenAI, Type } from '@google/genai';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -1682,10 +1682,7 @@ function getServerGenAI(): GoogleGenAI | null {
   const apiKey = process.env.GEMINI_API_KEY?.trim() || '';
   if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') return null;
   if (!cachedGenAIClient || cachedGenAIApiKey !== apiKey) {
-    cachedGenAIClient = new GoogleGenAI({
-      apiKey,
-      httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
-    });
+    cachedGenAIClient = new GoogleGenAI({ apiKey });
     cachedGenAIApiKey = apiKey;
   }
   return cachedGenAIClient;
@@ -2188,7 +2185,6 @@ const VALID_SUGGESTED_ACTIONS = [
   'open_vip',
   'open_merch',
   'open_lookbook',
-  'open_room',
   'open_contact',
 ] as const;
 
@@ -2200,7 +2196,6 @@ interface ChatHistoryTurn {
 const FAN_CHAT_SESSIONS = new Map<string, { updatedAt: number; turns: ChatHistoryTurn[] }>();
 const MAX_CHAT_SESSIONS = 300;
 const CHAT_SESSION_TTL_MS = 30 * 60 * 1000;
-const MAX_CHAT_HISTORY_TURNS = 16;
 
 function getOrPruneChatHistory(sessionId?: string): ChatHistoryTurn[] {
   const now = Date.now();
@@ -2219,26 +2214,10 @@ function appendChatHistory(sessionId: string, userMsg: string, modelReply: strin
   const prev = getOrPruneChatHistory(sessionId);
   const next = [
     ...prev,
-    { role: 'user' as const, text: userMsg.slice(0, 600) },
-    { role: 'model' as const, text: modelReply.slice(0, 600) },
-  ].slice(-MAX_CHAT_HISTORY_TURNS);
+    { role: 'user' as const, text: userMsg.slice(0, 400) },
+    { role: 'model' as const, text: modelReply.slice(0, 400) },
+  ].slice(-8);
   FAN_CHAT_SESSIONS.set(sessionId, { updatedAt: Date.now(), turns: next });
-}
-
-function sanitizeClientChatHistory(raw: unknown): ChatHistoryTurn[] {
-  if (!Array.isArray(raw)) return [];
-  const out: ChatHistoryTurn[] = [];
-  for (const item of raw) {
-    if (!item || typeof item !== 'object') continue;
-    const obj = item as Record<string, unknown>;
-    const rawRole = obj.role;
-    const role: 'user' | 'model' | null =
-      rawRole === 'user' ? 'user' : rawRole === 'assistant' || rawRole === 'model' ? 'model' : null;
-    const text = typeof obj.text === 'string' ? obj.text.trim().slice(0, 600) : '';
-    if (!role || !text) continue;
-    out.push({ role, text });
-  }
-  return out.slice(-MAX_CHAT_HISTORY_TURNS);
 }
 
 function buildFanBookingSystemInstruction(context: {
@@ -2247,105 +2226,92 @@ function buildFanBookingSystemInstruction(context: {
   totalTracks?: number;
 }): string {
   const trackContext = context.currentTrackTitle
-    ? `Now playing on site: "${context.currentTrackTitle}".`
+    ? `Now playing: "${context.currentTrackTitle}".`
     : '';
   const catalogContext =
     typeof context.totalTracks === 'number' && context.totalTracks > 0
-      ? `Catalog: ${context.totalTracks} tracks across SoundCloud & Apple Music (including "Just Heat").`
+      ? `Catalog: ${context.totalTracks} tracks (SoundCloud & Apple Music, including "Just Heat").`
       : 'Catalog: SoundCloud & Apple Music mixtapes including "Just Heat".';
 
   return [
-    "You are Biggs's Assistant (the official WClub virtual concierge) working FOR mrbiggs717o (Thewclubbiggs® / The W Club Biggs LLC), Nashville Rap & Pop artist.",
-    'Identity boundary: You are a virtual assistant for Biggs — never pretend to be Biggs himself, and refer to him in third person ("Biggs", "his team"). Never promise pricing, confirm show dates, or make binding commitments on Biggs\'s behalf; instead collect details and route inquiries to his Book Me form or biggs717o@gmail.com.',
+    'You are the fast, friendly AI concierge for mrbiggs717o (Thewclubbiggs® / The W Club Biggs LLC), Nashville Rap & Pop artist.',
     catalogContext,
     trackContext,
-    'Official Contact & Socials: Email biggs717o@gmail.com | Link Hub lnkely.com/me/thewclubbiggs | IG @biggs717og | TikTok & YouTube @thewclubbiggs | X @mrbiggs717o | Twitch biggs717o.',
-    'Site Sections you can guide visitors to:',
-    '- Music (open_music / search_song): Latest releases, Mixtapes, and full song catalog on SoundCloud & Apple Music. (The Classic iPod and radio live inside the 3D House only.)',
-    '- Biggs 3D House (open_room): Interactive 3D Nashville Villa & Museum with 1F Showroom & Merch Display, 2F Studio, Museum exhibits, rooftop deck, aquarium, pet bird, and chauffeur-driven cars.',
-    '- Merch (open_merch): Official made-to-order W Club merch with secure Shopify checkout and interactive 3D dress-up.',
-    '- Book Me (open_booking): Structured booking desk for In-Person appearances, Social Media promo, Music features/collabs, Products/Brand endorsements, billboards, commercials, podcasts, and sponsor ad spaces.',
-    '- Live Calendar (open_calendar): Upcoming events, experiences, past Twitch livestreams on calendar dates, and Tour Dates city/song requests.',
-    '- Photo & Visuals (open_lookbook): 3D Carousel of Recent Social Photos & Vids, Lookbook, Music Videos, YT Shorts, and Health & Fitness.',
-    '- WClub VIP & Profile (open_vip): Community feed, fits, loyalty rewards, and optional Paid Member Sign Up for Courses, 4K Music Videos & Exclusive Behind-the-Scenes Vids.',
+    'Facts: Email biggs717o@gmail.com | Links: IG @biggs717og, TikTok/YT @thewclubbiggs, X @biggs717o.',
+    'Sections: Music (Latest + Mixtapes + All Songs; the Classic iPod and radio live inside the 3D house only, never as a floating widget on the home screen), Live Calendar (upcoming events, experiences, past Twitch livestreams on calendar dates & Tour Dates button to request city, song & country), Book Me (grouped In-Person, Social Media, Music & Products/Brand bookings), Photo & Visuals (3D Carousel of Recent Social Photos & Vids, Photos, Music Videos, YT Shorts, Health & Fitness), Profile (includes optional Paid Member Sign Up for Courses, 4K Music Videos & Exclusive Behind-the-Scenes Vids), Merch (with top-right Bag cart button), WClub VIP, and Menu.',
     `Book Me categories: ${VALID_BOOKING_TYPES.join(', ')}.`,
-    'Rules:',
-    '- Speak with warm, confident Nashville concierge energy in 2-4 concise sentences unless the visitor asks for more detail.',
-    '- Remember earlier turns in the conversation and build naturally on what the visitor already shared.',
-    '- Never invent tour dates, merch prices, or unreleased tracks. If asked about tour dates, say there are no scheduled tour dates right now and invite them to request their city & song on the Live Calendar.',
-    '- Whenever a visitor asks about booking, collabs, features, ads, commercials, or sponsorships, populate bookingDraft with the details they gave so they can open the pre-filled Book Me form in one tap.',
-    '- Include a relevant suggestedAction button when jumping to a section helps, and always provide 2-3 short followUps (under 36 chars each).',
+    'Rules: Reply in 2-3 punchy sentences. Never invent tour dates (say there are no tour dates right now and invite them to request their city & song). For bookings, populate bookingDraft quickly. Always return 2-3 short followUps (<36 chars).',
   ]
     .filter(Boolean)
     .join('\n');
 }
 
 const FAN_CHAT_RESPONSE_SCHEMA = {
-  type: 'object',
+  type: Type.OBJECT,
   properties: {
     reply: {
-      type: 'string',
-      description: "Helpful, conversational reply from Biggs's Assistant (2-4 sentences).",
+      type: Type.STRING,
+      description: 'Short, friendly reply (2-3 sentences).',
     },
     intent: {
-      type: 'string',
+      type: Type.STRING,
       description: '"fan" or "booking".',
     },
     bookingDraft: {
-      type: 'object',
-      description: 'Populate only for booking/collab/promo/endorsement/sponsor/consultation inquiries.',
+      type: Type.OBJECT,
+      description: 'Populate only for booking/collab/promo/endorsement/consultation inquiries.',
       properties: {
         bookingType: {
-          type: 'string',
+          type: Type.STRING,
           description: `Closest match from: ${VALID_BOOKING_TYPES.join(', ')}.`,
         },
         subView: {
-          type: 'string',
+          type: Type.STRING,
           description: 'One of: book-me, tickets, billboard, commercial, collab.',
         },
         city: {
-          type: 'string',
+          type: Type.STRING,
           description: 'City/state or "Remote" if mentioned, otherwise empty string.',
         },
         venue: {
-          type: 'string',
+          type: Type.STRING,
           description: 'Venue, show, podcast, or brand name if mentioned, otherwise empty string.',
         },
         date: {
-          type: 'string',
+          type: Type.STRING,
           description: 'Target date in YYYY-MM-DD format if clearly given, otherwise empty string.',
         },
         notes: {
-          type: 'string',
+          type: Type.STRING,
           description: 'Short 1-sentence summary of the inquiry details.',
         },
       },
       required: ['bookingType', 'subView', 'notes'],
     },
     suggestedAction: {
-      type: 'object',
+      type: Type.OBJECT,
       description: 'Optional one-click site navigation action relevant to the reply.',
       properties: {
         type: {
-          type: 'string',
+          type: Type.STRING,
           description:
-            'One of: open_music, search_song, open_booking, open_calendar, open_vip, open_merch, open_lookbook, open_room, open_contact.',
+            'One of: open_music, search_song, open_booking, open_calendar, open_vip, open_merch, open_lookbook, open_contact.',
         },
         label: {
-          type: 'string',
+          type: Type.STRING,
           description: 'Short button label (2-4 words).',
         },
         query: {
-          type: 'string',
+          type: Type.STRING,
           description: 'Optional song search keyword when type is search_song.',
         },
       },
       required: ['type', 'label'],
     },
     followUps: {
-      type: 'array',
-      items: { type: 'string' },
-      description: '2 to 3 short follow-up suggestions under 36 characters.',
+      type: Type.ARRAY,
+      items: { type: Type.STRING },
+      description: '2 to 3 short follow-up suggestions under 42 characters.',
     },
   },
   required: ['reply', 'intent', 'followUps'],
@@ -2884,24 +2850,15 @@ async function startServer() {
     const sessionId =
       previousInteractionId ||
       `chat_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
-    const clientHistory = sanitizeClientChatHistory(body.history);
-    const historyTurns =
-      clientHistory.length > 0 ? clientHistory : getOrPruneChatHistory(previousInteractionId);
-    const input = [
-      ...historyTurns.map((turn) =>
-        turn.role === 'user'
-          ? {
-              type: 'user_input' as const,
-              content: [{ type: 'text' as const, text: turn.text }],
-            }
-          : {
-              type: 'model_output' as const,
-              content: [{ type: 'text' as const, text: turn.text }],
-            }
-      ),
+    const historyTurns = getOrPruneChatHistory(previousInteractionId);
+    const contents = [
+      ...historyTurns.map((turn) => ({
+        role: turn.role,
+        parts: [{ text: turn.text }],
+      })),
       {
-        type: 'user_input' as const,
-        content: [{ type: 'text' as const, text: rawMessage }],
+        role: 'user',
+        parts: [{ text: rawMessage }],
       },
     ];
 
@@ -2910,28 +2867,27 @@ async function startServer() {
       const timeoutPromise = new Promise<never>((_resolve, reject) => {
         timeoutHandle = setTimeout(() => {
           reject(new Error('Request timed out'));
-        }, 22000);
+        }, 18000);
       });
-      const interaction = await Promise.race([
-        ai.interactions.create({
-          model: 'gemini-helium',
-          input,
-          system_instruction: systemInstruction,
-          response_format: {
-            type: 'text',
-            mime_type: 'application/json',
-            schema: FAN_CHAT_RESPONSE_SCHEMA,
+      const response = await Promise.race([
+        ai.models.generateContent({
+          model: 'gemini-3.1-flash-lite',
+          contents,
+          config: {
+            systemInstruction,
+            responseMimeType: 'application/json',
+            responseSchema: FAN_CHAT_RESPONSE_SCHEMA,
+            maxOutputTokens: 340,
           },
-          store: false,
         }),
         timeoutPromise,
       ]).finally(() => {
         if (timeoutHandle) clearTimeout(timeoutHandle);
       });
 
-      const rawText = (interaction.output_text || '').trim();
+      const rawText = (response.text || '').trim();
       if (!rawText) {
-        res.status(502).json({ error: 'The assistant returned an empty response. Please try again.' });
+        res.status(502).json({ error: 'The chat service returned an empty response. Please try again.' });
         return;
       }
 
