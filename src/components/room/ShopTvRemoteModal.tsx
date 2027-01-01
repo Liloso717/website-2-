@@ -36,7 +36,6 @@ import {
 } from '../../services/cable99';
 import { videoStarting } from '../../services/videoTurns';
 
-const REEL_VIDEO_URL = '/assets/aistudio/reveal_video.mp4';
 
 interface YTPlayerInstance {
   loadVideoById: (opts: { videoId: string; startSeconds?: number }) => void;
@@ -1684,15 +1683,9 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
 
                 {/* CH 000 W Club TV Live Broadcast */}
                 {engaged && tvState.powered && tvState.mode === 'wclub' && (
-                  <video
-                    ref={reelVideoRef}
-                    key="wclub-shop-tv-reel"
-                    src={REEL_VIDEO_URL}
-                    poster={posterUrl}
-                    autoPlay
-                    loop
-                    playsInline
-                    muted={Boolean(tvState.muted || awayFromHouse)}
+                  <img
+                    src={posterUrl}
+                    alt="W Club TV"
                     className="absolute inset-0 w-full h-full object-cover bg-black pointer-events-none"
                   />
                 )}
@@ -2322,7 +2315,7 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
                 <ul className="divide-y divide-white/10">
                   {title === OWN_SECTION && guideCat === 'All' && !guideSearch.trim() && (
                     <li>
-                      <GuideRow number="0" name="W Club TV" note="360° reveal" on={tvState.mode === 'wclub'} onPick={tuneWClubTv} />
+                      <GuideRow number="0" name="W Club TV" note="W Club TV" on={tvState.mode === 'wclub'} onPick={tuneWClubTv} />
                     </li>
                   )}
                   {title === OWN_SECTION && showIronMeridian && guideCat === 'All' && !guideSearch.trim() && (

@@ -40,7 +40,6 @@ import { createEpoxyFloorBacking, createEpoxyTigerFloor, createEpoxyTigerWall, c
 import { buildWallpaper } from './wallpaper';
 import { buildVipLounge, type VipLoungeHandle } from './buildVipLounge';
 import { createVideoCovers } from './videoCovers';
-import { createVideoReel, type VideoReelHandle } from './videoReel';
 
 export interface InteractiveZoneHit {
   action:
@@ -125,7 +124,6 @@ export interface VillaArchitectureHandle {
   funSlide: FunSlideHandle;
   /** Out the back door, where he plays Star Struck */
   backyard: BackyardHandle;
-  videoReel: VideoReelHandle;
   audioProps: VillaAudioPropsHandle;
   lockerBays: LockerBayHandle[];
   jewelry: JewelryHandle;
@@ -1238,7 +1236,6 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   // 6. UPPER FLOOR STRUCTURE & BALCONY (y = 3.55 .. 6.60)
   // =========================================================
   // Upper-left wing: the photo & video museum, with the balcony recessed in front of its right half
-  const videoReel = createVideoReel();
   const videoCovers = createVideoCovers();
   const museum = buildMuseum(
     {
@@ -1249,8 +1246,7 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
       walnut: walnutMat,
       glass: glassMat,
     },
-    videoCovers,
-    videoReel
+    videoCovers
   );
   museum.exhibits.forEach(({ object, label }) =>
     tagInteractable(object, { action: 'exhibit', label, to: 'media' }, interactables)
@@ -1265,7 +1261,7 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   const library = buildLibrary();
   tagInteractable(library.group, { action: 'library', label: 'Library' }, interactables);
   group.add(museum.group, gallery, library.group);
-  const cornerTv = buildCornerTv({ black: mullionMat, metal: darkMetalMat }, videoCovers, videoReel);
+  const cornerTv = buildCornerTv({ black: mullionMat, metal: darkMetalMat }, videoCovers);
   tagInteractable(cornerTv.group, { action: 'tv', label: 'Shop TVs', to: 'media' }, interactables);
   tagInteractable(cornerTv.rooms.museum, { action: 'tv', label: 'Museum TV', to: 'museum' }, interactables);
   tagInteractable(cornerTv.rooms.loft, { action: 'tv', label: 'His room TV', to: 'loft' }, interactables);
@@ -1282,8 +1278,7 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
       glass: glassMat,
       glow: warmGlowMat,
       floor: tigerFloorMat,
-    },
-    videoReel
+    }
   );
   studio.sets.forEach(({ object, set, label }) =>
     tagInteractable(object, { action: 'studio', label, to: set }, interactables)
@@ -1773,7 +1768,6 @@ around({ x0: -0.39, x1: 5.8, z0: -3.76, z1: 1.8 + DEEPER }, STAIRWELL)
     studio,
     funSlide,
     backyard,
-    videoReel,
     audioProps,
     lockerBays,
     jewelry,

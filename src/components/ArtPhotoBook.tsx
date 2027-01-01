@@ -308,14 +308,27 @@ export function ArtPhotoBook({ onClose, onTurn }: ArtPhotoBookProps) {
         </div>
 
         <div className="relative flex-1 min-h-0 my-3 flex items-center justify-center rounded-xl bg-[#040B0D] border border-white/10 p-2 sm:p-3 overflow-hidden">
-          <img
-            key={piece.item}
-            src={piece.url}
-            alt={piece.title}
-            draggable={false}
-            decoding="async"
-            className="max-w-full max-h-full w-auto h-auto object-contain rounded-md"
-          />
+          {piece.videoUrl ? (
+            <video
+              key={piece.item}
+              src={piece.videoUrl}
+              poster={piece.url}
+              controls
+              loop
+              playsInline
+              preload="metadata"
+              className="max-w-full max-h-full w-auto h-auto object-contain rounded-md bg-black"
+            />
+          ) : (
+            <img
+              key={piece.item}
+              src={piece.url}
+              alt={piece.title}
+              draggable={false}
+              decoding="async"
+              className="max-w-full max-h-full w-auto h-auto object-contain rounded-md"
+            />
+          )}
         </div>
 
         <div className="shrink-0 flex items-end justify-between gap-2 pt-2 border-t border-white/10">

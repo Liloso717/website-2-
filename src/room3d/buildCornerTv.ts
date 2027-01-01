@@ -15,7 +15,6 @@ import { CAVE_SCREEN } from './houseSize';
 import { quads } from './quads';
 import { softBox } from './softBox';
 import type { VideoCoversHandle } from './videoCovers';
-import type { VideoReelHandle } from './videoReel';
 import { BODY, drawCover, drawnSurface, HEADING, siteFonts } from './wallPictures';
 
 /** Which room a TV is in */
@@ -80,12 +79,11 @@ const TVS: TvPlacement[] = [
 
 /**
  * Every TV in the house. They're on his own channel to begin with, which is his YouTube live while he's streaming, and
- * tune to House TV channels as well, with a toggleable W Club TV reel mode, remote power LED, live broadcast progress bar, and static-snow zap.
+ * tune to House TV channels as well, with a toggleable W Club TV mode, remote power LED, live broadcast progress bar, and static-snow zap.
  */
 export function buildCornerTv(
   mats: { black: THREE.Material; metal: THREE.Material },
-  covers: VideoCoversHandle,
-  reel: VideoReelHandle
+  covers: VideoCoversHandle
 ): CornerTvHandle {
   const root = new THREE.Group();
   const outdoors = new THREE.Group();
@@ -436,10 +434,10 @@ export function buildCornerTv(
     wclubGroup.add(
       quads(covers.material, [
         { width: w, height: h, at: place(-0.45), crop: trim(covers.crop(0)) },
+        { width: w, height: h, at: place(0), crop: trim(covers.crop(2)) },
         { width: w, height: h, at: place(0.45), crop: trim(covers.crop(1)) },
       ])
     );
-    wclubGroup.add(quads(reel.material, [{ width: w, height: h, at: place(0) }]));
     wclubGroup.visible = false;
     tv.add(wclubGroup);
     if (room !== 'cave') wclubPanels.push(wclubGroup);

@@ -1809,7 +1809,7 @@ export function BiggsRoom3DModal({
   // Keep clothing HUD strictly tied to active clothing interaction.
   // Keep joystick visible while playing radio music so Biggs can keep walking around (only hide for full-hand iPod).
   const joystickShown =
-    !hudHidden && !isPanelOpen && !quickBooking && !snapshot.holdingBookingFolder && !biggsMenu && !bagDrawerOpen && !lookbookOpen && !careerTab && activeAudioDevice !== 'ipod' && !snapshot.driving;
+    !hudHidden && !isPanelOpen && !quickBooking && !snapshot.holdingBookingFolder && !biggsMenu && !bagDrawerOpen && !lookbookOpen && !careerTab && activeAudioDevice !== 'ipod' && !snapshot.driving && !snapshot.passengerRide;
   const moveBiggs = useCallback((x: number, y: number) => controllerRef.current?.setJoystick(x, y), []);
   const pickNavDestination = useCallback((id: string | null) => controllerRef.current?.setNavDestination(id), []);
   const dropNavWaypoint = useCallback((at: [number, number] | null) => controllerRef.current?.setNavWaypoint(at), []);
@@ -3695,7 +3695,7 @@ export function BiggsRoom3DModal({
             fans: careerLive.fans,
             jobsDone: careerLive.jobsDone,
             location: snapshot.statusText,
-            driving: Boolean(snapshot.driving),
+            driving: Boolean(snapshot.driving || snapshot.passengerRide),
             audio,
             wallVideos,
             sponsorAd: villaAds.find((a) => a.spaceId === 'vip-phone') ?? null,

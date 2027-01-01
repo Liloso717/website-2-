@@ -136,7 +136,7 @@ present('src/room3d/buildBlankRoom.ts', /CHEESE/, 'Cheese crackers box branding 
 present('src/room3d/buildBlankRoom.ts', /buildCheeseCrackerBox/, 'Cheese crackers box builder stays');
 present('src/room3d/buildBlankRoom.ts', /BLANK_ROOM_DOOR/, 'Blank room doorway stays');
 present('src/room3d/buildBlankRoom.ts', /buildBlankRoom/, 'Empty blank room builder stays');
-present('src/room3d/buildArchitecture.ts', /buildCrackerDisplay/, 'Showroom cheese crackers display stays');
+present('src/room3d/buildArchitecture.ts', /buildTabletopSnacks/, 'Showroom cheese crackers display stays');
 present('src/room3d/createVillaScene.ts', /goToBlankRoom/, 'Blank room walk-in stays');
 absent(/Backlit Showroom Mirror/, 'Showroom mirror stays removed (blank room doorway instead)');
 present('src/room3d/createVillaScene.ts', /inBlankRoom/, 'Blank room classification stays');
@@ -260,6 +260,12 @@ present('src/components/LiveCalendarModal.tsx', /WorldBookingMap/, 'Tour map sta
   present('src/room3d/passengerTransport.ts', /buildChauffeur/, 'Chauffeur stays');
   present('src/room3d/createVillaScene.ts', /Call Uber · take the bus/, 'Uber/bus prompt stays');
   present('src/room3d/createVillaScene.ts', /Chauffeur driving/, 'Chauffeur autopilot stays');
+  absent(/irl-skyline-window|irl-gulch-railing|irl-gulch-profile|irl-gulch-stance|irl-broadway-night|Skyline Window View|Gulch Glass Railing|Gulch Balcony Profile|Gulch Balcony Stance|Bridgestone Arena Night/, 'Removed wall pics 4/7/8/9/14 stay removed (Mike 2027-01-01)');
+  present('src/room3d/museumCatalog.ts', /Day One Strong/, 'Kept IRL wall pics stay');
+  absent(/videoReel|createVideoReel|360° Reveal Reel/, '360 reveal stays off museum/TV walls (art photos instead)');
+  present('src/room3d/museumCatalog.ts', /art-360-reveal/, '360 reveal lives in Biggs art photos');
+  present('src/room3d/museumCatalog.ts', /lookbook-cover/, 'Lookbook photos live in Biggs art photos');
+  present('src/room3d/museumCatalog.ts', /lookbook-suv/, 'Lookbook SUV photo in art photos');
 }
 
 // House modal speed (Mike 2026-12-31): no 1s full-modal re-renders while
