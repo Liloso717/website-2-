@@ -30,6 +30,7 @@ import type { CarInteriorHandle } from './buildCarInterior';
 import { CAR_BAYS, CITY_EXIT_SPOT, footprintOf, footprintSeparation, resolveVehicleCollision, sameDriveLevel, SPARE_BAYS, stepVehicle, type CarBay, type DriveBoundary, type SolidRect, type VehicleSpec, type VehicleState } from './driveVehicles';
 import { NAV_DESTINATIONS, planRoute, planRouteToPoint, routeProgress, type NavProgress, type NavRoute } from './cityNav';
 import { buildChauffeur } from './buildChauffeur';
+import { BUS_FARE, BUS_STOPS, buildBus, buildBusStopSign, buildUberCar, uberFare } from './passengerTransport';
 import {
   buildCitySolidIndex,
   cityGroundY,
@@ -2065,6 +2066,23 @@ export async function createVillaScene(options: VillaSceneOptions): Promise<Vill
   const driveVehicles: DriveVehicle[] = [];
   let driving: DriveVehicle | null = null;
   let chauffeurArrived: string | null = null;
+  interface PassengerRide {
+    kind: 'uber' | 'bus';
+    group: THREE.Group;
+    points: { x: number; z: number }[];
+    seg: number;
+    segDist: number;
+    phase: 'arriving' | 'riding' | 'leaving';
+    destName: string;
+    fare: number;
+    startedAt: number;
+    wait: number;
+    yaw: number;
+  }
+  let passengerRide: PassengerRide | null = null;
+  let pendingRide: 'uber' | 'bus' | null = null;
+  let uberMesh: THREE.Group | null = null;
+  let busMesh: THREE.Group | null = null;
   /** 0 on streets, 1 up on the interstate: eases top speed/camera in and out */
   let highwayBlend = 0;
   let driverPov = false;
@@ -5060,11 +5078,12 @@ export async function createVillaScene(options: VillaSceneOptions): Promise<Vill
       tryingOnItemId,
       focusedPropLabel: povMode === 'first-person' ? focusedPropLabel : null,
       isDancing,
+      passengerRide: passengerRide ? { kind: passengerRide.kind, destName: passengerRide.destName } : null,
       driving: driving ? { name: driving.name, speedMph: Math.round(Math.abs(driving.state.speed) * (driving.state.y < -10 ? 2.24 : 6)), driverPov } : null,
       cityWalk,
       awayFromHouse: driving !== null || cityWalk,
     };
-    const key = `${snap.resolvedPose}|${snap.floor}|${snap.isMoving}|${snap.resolvedTimeSlot}|${snap.skyLabel}|${snap.statusText}|${snap.shoppingSpotLabel ?? ''}|${snap.baggedCount}|${snap.povMode ?? ''}|${snap.view}|${snap.holdingItemId}|${snap.holdingItemFlipped}|${snap.holdingBookingFolder}|${snap.readingWall}|${snap.studioSet}|${snap.roamingRoof}|${snap.canSit}|${snap.sitLabel}|${snap.sittingDown}|${snap.inYard}|${snap.place}|${snap.usingPhone}|${snap.writingBooking}|${snap.tryingOnItemId}|${snap.focusedPropLabel ?? ''}|${snap.isDancing}|${snap.driving ? `${snap.driving.name}:${snap.driving.driverPov ? 1 : 0}` : ''}|${snap.cityWalk ? 1 : 0}|${snap.awayFromHouse ? 1 : 0}`;
+    const key = `${snap.resolvedPose}|${snap.floor}|${snap.isMoving}|${snap.resolvedTimeSlot}|${snap.skyLabel}|${snap.statusText}|${snap.shoppingSpotLabel ?? ''}|${snap.baggedCount}|${snap.povMode ?? ''}|${snap.view}|${snap.holdingItemId}|${snap.holdingItemFlipped}|${snap.holdingBookingFolder}|${snap.readingWall}|${snap.studioSet}|${snap.roamingRoof}|${snap.canSit}|${snap.sitLabel}|${snap.sittingDown}|${snap.inYard}|${snap.place}|${snap.usingPhone}|${snap.writingBooking}|${snap.tryingOnItemId}|${snap.focusedPropLabel ?? ''}|${snap.isDancing}|${snap.driving ? `${snap.driving.name}:${snap.driving.driverPov ? 1 : 0}` : ''}|${snap.cityWalk ? 1 : 0}|${snap.passengerRide ? `${snap.passengerRide.kind}:${snap.passengerRide.destName}` : ''}|${snap.awayFromHouse ? 1 : 0}`;
     // force means "check now", not "re-render the whole modal regardless":
     // 115 forced call sites were bypassing the key gate during play.
     void force;
@@ -6370,7 +6389,7 @@ export async function createVillaScene(options: VillaSceneOptions): Promise<Vill
           if (options.onOpenExhibit) {
             options.onOpenExhibit({
               kind: 'video',
-              videoId: exhibit.item || 'reel',
+              videoId: exhibit.item || '',
               title: exhibit.label || 'Museum Video',
               source: 'museum',
             });
@@ -6938,14 +6957,11 @@ export async function createVillaScene(options: VillaSceneOptions): Promise<Vill
       resetPointerState();
       pressedKeys.clear();
       letGoOfJoystick();
-      villa.videoReel.setPlaying(false);
       villa.cornerTv.setPaused(true);
-      reelCheck = 0;
       stopLoop();
       mirrors.release();
     } else if (!isLoopHalted()) {
       villa.cornerTv.setPaused(false);
-      reelCheck = 0;
       clock.getDelta();
       animate();
     }
@@ -6953,7 +6969,6 @@ export async function createVillaScene(options: VillaSceneOptions): Promise<Vill
   const onPageHide = () => {
     if (disposed || !sceneBuildReady) { docHidden = true; return; }
     docHidden = true;
-    villa.videoReel.setPlaying(false);
     villa.cornerTv.setPaused(true);
     stopLoop();
     mirrors.release();
@@ -7920,9 +7935,156 @@ export async function createVillaScene(options: VillaSceneOptions): Promise<Vill
     return Math.hypot(driving.state.x - (-9.28), driving.state.z - 30) < 42;
   }
   const routeStatePoints = (route: NavRoute) => route.points.map((pt) => ({ x: -pt[0], z: pt[1] + DEEPER }));
+  // ---- Passenger rides: Uber + Nashville bus (Biggs never drives) ----
+  function ensureRideMesh(kind: 'uber' | 'bus'): THREE.Group {
+    if (kind === 'uber') {
+      if (!uberMesh) { uberMesh = buildUberCar(); uberMesh.visible = false; scene.add(uberMesh); }
+      return uberMesh;
+    }
+    if (!busMesh) {
+      busMesh = buildBus(); busMesh.visible = false; scene.add(busMesh);
+      for (const stop of BUS_STOPS) {
+        const dest = NAV_DESTINATIONS.find((d) => d.id === stop.destId);
+        if (!dest) continue;
+        const sign = buildBusStopSign();
+        sign.position.set(-dest.at[0] + 3.2, CITY_STREET_Y, dest.at[1] + DEEPER);
+        scene.add(sign);
+      }
+    }
+    return busMesh;
+  }
+  function startPassengerRide(kind: 'uber' | 'bus') {
+    if (passengerRide || driving) return;
+    if (!cityWalk) {
+      pendingRide = kind;
+      options.onToast?.(kind === 'uber' ? 'Uber will meet you at street level — ride down to Nashville' : 'Bus stop is at street level — ride down to Nashville');
+      return;
+    }
+    const dest = navRoute?.destination ?? NAV_DESTINATIONS.find((d) => d.id === (kind === 'bus' ? 'bus-station' : 'broadway'));
+    if (!dest) return;
+    const at = biggs.root.position;
+    let pickup = { x: at.x, z: at.z };
+    if (kind === 'bus') {
+      // Nearest stop; if he's far from it, point him there first
+      let best: { name: string; x: number; z: number; gap: number } | null = null;
+      for (const stop of BUS_STOPS) {
+        const sd = NAV_DESTINATIONS.find((d) => d.id === stop.destId);
+        if (!sd) continue;
+        const x = -sd.at[0]; const z = sd.at[1] + DEEPER;
+        const gap = Math.hypot(x - at.x, z - at.z);
+        if (!best || gap < best.gap) best = { name: stop.name, x, z, gap };
+      }
+      if (!best) return;
+      if (best.gap > 30) {
+        options.onToast?.(`Nearest bus stop: ${best.name} · ${Math.round(best.gap)}m — walk there, then take the bus`);
+        return;
+      }
+      pickup = { x: best.x, z: best.z };
+    }
+    const route = planRoute({ x: pickup.x, z: pickup.z, y: CITY_STREET_Y }, dest);
+    const points = routeStatePoints(route);
+    if (points.length < 2) { options.onToast?.(`You're already at ${dest.name}`); return; }
+    const group = ensureRideMesh(kind);
+    // Vehicle rolls in from 55m back along the route (or opposite heading)
+    const back = points[Math.min(2, points.length - 1)];
+    const dx = pickup.x - back.x; const dz = pickup.z - back.z;
+    const len = Math.hypot(dx, dz) || 1;
+    const spawn = { x: pickup.x + (dx / len) * 55, z: pickup.z + (dz / len) * 55 };
+    group.position.set(spawn.x, CITY_STREET_Y, spawn.z);
+    group.visible = true;
+    passengerRide = {
+      kind, group,
+      points: [spawn, pickup, ...points.slice(1)],
+      seg: 0, segDist: 0, phase: 'arriving',
+      destName: dest.name,
+      fare: kind === 'bus' ? BUS_FARE : uberFare(route.length),
+      startedAt: performance.now(), wait: 0,
+      yaw: Math.atan2(pickup.x - spawn.x, pickup.z - spawn.z),
+    };
+    options.onToast?.(kind === 'uber' ? `Uber on its way · $${passengerRide.fare} to ${dest.name}` : `Bus coming · $${BUS_FARE} to ${dest.name}`);
+    emitStateSnapshot(true);
+  }
+  function updatePassengerRide(dt: number) {
+    const ride = passengerRide;
+    if (!ride) {
+      if (pendingRide && cityWalk && !driving) { const k = pendingRide; pendingRide = null; startPassengerRide(k); }
+      return;
+    }
+    if (ride.wait > 0) { ride.wait -= dt; return; }
+    const speed = ride.kind === 'bus' ? 11 : 13;
+    let move = speed * dt;
+    while (move > 0 && ride.seg < ride.points.length - 1) {
+      const a = ride.points[ride.seg]; const b = ride.points[ride.seg + 1];
+      const segLen = Math.hypot(b.x - a.x, b.z - a.z);
+      const left = segLen - ride.segDist;
+      if (move < left) { ride.segDist += move; move = 0; }
+      else { move -= left; ride.seg += 1; ride.segDist = 0; }
+    }
+    const a = ride.points[Math.min(ride.seg, ride.points.length - 2)];
+    const b = ride.points[Math.min(ride.seg + 1, ride.points.length - 1)];
+    const segLen = Math.hypot(b.x - a.x, b.z - a.z) || 1;
+    const t = Math.min(1, ride.segDist / segLen);
+    const x = a.x + (b.x - a.x) * t; const z = a.z + (b.z - a.z) * t;
+    const targetYaw = Math.atan2(b.x - a.x, b.z - a.z);
+    let dy = targetYaw - ride.yaw;
+    while (dy > Math.PI) dy -= Math.PI * 2;
+    while (dy < -Math.PI) dy += Math.PI * 2;
+    ride.yaw += dy * Math.min(1, dt * 3.5);
+    const groundY = cityGroundY(x, z, ride.group.position.y - CITY_STREET_Y);
+    ride.group.position.set(x, groundY, z);
+    ride.group.rotation.y = ride.yaw;
+    if (ride.phase === 'arriving' && ride.seg >= 1) {
+      ride.phase = 'riding'; ride.wait = 1.1;
+      options.onToast?.(ride.kind === 'uber' ? 'Your Uber is here — hop in the back' : 'Bus is here — hop on');
+      biggs.playClip('sitFloor', 0.4);
+    }
+    if (ride.phase === 'riding') {
+      const back = ride.kind === 'bus' ? 0.5 : -0.85;
+      const side = ride.kind === 'bus' ? -0.55 : -0.4;
+      const cos = Math.cos(ride.yaw); const sin = Math.sin(ride.yaw);
+      biggs.root.position.set(x + side * cos + back * sin, groundY + (ride.kind === 'bus' ? 0.95 : 0.42), z - side * sin + back * cos);
+      biggs.root.rotation.y = ride.yaw;
+      biggs.root.scale.setScalar(0.55);
+      biggs.root.visible = true;
+    }
+    if (ride.seg >= ride.points.length - 1) {
+      const end = ride.points[ride.points.length - 1];
+      const mins = Math.max(1, Math.round((performance.now() - ride.startedAt) / 60000));
+      const dropCandidates: { x: number; z: number }[] = [
+        { x: end.x + 2.2, z: end.z },
+        { x: end.x - 2.2, z: end.z },
+        { x: end.x, z: end.z + 2.2 },
+        { x: end.x, z: end.z - 2.2 },
+        { x: end.x, z: end.z },
+      ];
+      const dropSpot =
+        dropCandidates.find((sp) => {
+          if (!isCityWalkable(sp.x, sp.z, -4.5)) return false;
+          const solids = getCitySolidsNear(sp.x, sp.z);
+          return !solids.some((r) => sp.x > r.x0 - 0.25 && sp.x < r.x1 + 0.25 && sp.z > r.z0 - 0.25 && sp.z < r.z1 + 0.25);
+        }) ?? { x: end.x, z: end.z };
+      cityWalk = true;
+      chaseReady = false;
+      streetOrbit.active = false;
+      steering = false;
+      waypoints = [];
+      biggs.root.position.set(dropSpot.x, cityGroundY(dropSpot.x, dropSpot.z, 0) + LOWER_Y, dropSpot.z);
+      biggs.root.scale.setScalar(1);
+      biggs.root.visible = povMode !== 'first-person';
+      if (povMode !== 'first-person') biggs.setFirstPersonMode(false);
+      biggs.playClip('showroom', 0.3);
+      options.onToast?.(`Arrived at ${ride.destName} (${ride.kind === 'uber' ? 'Uber' : 'Bus'} $${ride.fare} · ${mins} min) — walk around with the stick`);
+      ride.group.visible = false;
+      passengerRide = null;
+      navRoute = null; navProgress = null;
+      emitDriveHud(1, true);
+      emitStateSnapshot(true);
+    }
+  }
   function drivePromptChoices(): string[] | null {
     const label = drivePromptLabel();
-    if (label === 'Chauffeur · choose your car') return ['Maybach', 'Supercar'];
+    if (label === 'Chauffeur · choose your car') return ['Maybach', 'Supercar', 'Uber', 'Bus'];
+    if (label === 'Call Uber · take the bus') return ['Call Uber', 'Take bus'];
     return null;
   }
   function drivePromptDisabled(): boolean {
@@ -7939,16 +8101,22 @@ export async function createVillaScene(options: VillaSceneOptions): Promise<Vill
       if (!navRoute) return 'Pick a destination';
       return 'Park · get out';
     }
+    if (passengerRide) {
+      const mins = Math.max(1, Math.round((performance.now() - passengerRide.startedAt) / 60000));
+      return passengerRide.phase === 'arriving'
+        ? `${passengerRide.kind === 'uber' ? 'Uber' : 'Bus'} on its way…`
+        : `${passengerRide.kind === 'uber' ? 'Uber' : 'Bus'} · $${passengerRide.fare} · ${passengerRide.destName} · ${mins} min`;
+    }
     if (canChooseCar()) return 'Chauffeur · choose your car';
     const v = nearDriveVehicle();
     if (v) return `Chauffeur · ${v.name}`;
-    if (cityWalk) return 'Back to the house';
+    if (cityWalk) return 'Call Uber · take the bus';
     return null;
   }
   function driveSecondaryPromptLabel(): string | null {
     if (pickupTrip) return 'Cancel';
     if (!driving) {
-      if (cityWalk && nearDriveVehicle()) return 'Back to the house';
+      if (cityWalk) return 'Back to the house';
       return null;
     }
     if (Math.abs(driving.state.speed) >= 0.7) return null;
@@ -9789,7 +9957,7 @@ export async function createVillaScene(options: VillaSceneOptions): Promise<Vill
   /** Moves him for this frame. False when he should carry on by himself. */
   function updateSteering(dt: number): boolean {
     if (slideRide) return true; // the chute has him
-    if (driving) return false;
+    if (driving || passengerRide?.phase === 'riding') return false;
     // Walking to his chosen car: the stick doesn't wander him off — Cancel on the prompt is the way out.
     if (pickupTrip) return false;
     const push = Math.hypot(joystick.x, joystick.y);
@@ -10085,33 +10253,21 @@ export async function createVillaScene(options: VillaSceneOptions): Promise<Vill
     return isPerspectivePov() ? currentFloor === 'downstairs' && !inStudio() : (controls.target.y < 3.25 || cutawayEnabled) && camera.position.z > -2.35;
   };
 
-  // Screens that play the reel. It only runs while one of them is in sight
-  const reelScreens = [
-    { at: new THREE.Vector3(-2.12, 5.12, -3.55), inRoom: inMuseum, isShopTv: false },
-    ...villa.cornerTv.screenQuads.map(({ center, room }) => ({ at: center, inRoom: () => tvInView(room), isShopTv: true })),
-  ];
-  const reelSpot = new THREE.Vector3();
-  let reelCheck = 0;
+  // Shop TVs only paint while in sight (360 reveal lives in the art photos now)
+  const tvScreens = villa.cornerTv.screenQuads.map(({ center, room }) => ({ at: center, inRoom: () => tvInView(room) }));
+  const tvSpot = new THREE.Vector3();
+  let tvCheck = 0;
   const updateReel = (cam: any, dt: number) => {
-    reelCheck -= dt;
-    if (reelCheck > 0) return;
-    reelCheck = 0.4;
-    let anyReelVisible = false;
+    tvCheck -= dt;
+    if (tvCheck > 0) return;
+    tvCheck = 0.4;
     let anyShopTvVisible = false;
-    for (let i = 0; i < reelScreens.length; i += 1) {
-      const { at, inRoom, isShopTv } = reelScreens[i];
-      if (isPerspectivePov() ? !inRoom() : camera.zoom < 1.15 || (isShopTv && !inRoom())) continue;
-      reelSpot.copy(at).project(cam);
-      const visible = Math.abs(reelSpot.x) < 1.2 && Math.abs(reelSpot.y) < 1.2 && reelSpot.z < 1;
-      if (visible) {
-        // The reel only decodes where it's actually shown: the museum screen,
-        // or a shop TV that's on in W Club mode. In cable mode / TV off it was
-        // decoding invisibly behind the YouTube picture — pure heat.
-        if (!isShopTv || (shopTvPowered && shopTvWclub)) anyReelVisible = true;
-        if (isShopTv) anyShopTvVisible = true;
-      }
+    for (let i = 0; i < tvScreens.length; i += 1) {
+      const { at, inRoom } = tvScreens[i];
+      if (isPerspectivePov() ? !inRoom() : camera.zoom < 1.15 || !inRoom()) continue;
+      tvSpot.copy(at).project(cam);
+      if (Math.abs(tvSpot.x) < 1.2 && Math.abs(tvSpot.y) < 1.2 && tvSpot.z < 1) anyShopTvVisible = true;
     }
-    villa.videoReel.setPlaying(anyReelVisible);
     villa.cornerTv.setVisibleInView(anyShopTvVisible);
     if (anyShopTvVisible) villa.cornerTv.watch(0.4);
   };
@@ -10226,9 +10382,7 @@ export async function createVillaScene(options: VillaSceneOptions): Promise<Vill
     stillFor = 0;
     if (paused) {
       if (engineNodes && engineCtx) engineNodes.gain.gain.setTargetAtTime(0, engineCtx.currentTime, 0.05);
-      villa.videoReel.setPlaying(false);
       villa.cornerTv.setPaused(true);
-      reelCheck = 0;
       stopLoop();
       // Free mirror & drawing-buffer memory while another full-screen view (e.g. Dress-Up) is on top
       mirrors.release();
@@ -10332,6 +10486,7 @@ export async function createVillaScene(options: VillaSceneOptions): Promise<Vill
     let frameTurnRate = 0;
     updatePickupTrip(dt);
     updateDriving(dt);
+    updatePassengerRide(dt);
     // Watchdogs (Mike's phone test: floating, missing car, stuck, camera):
     // feet on the floor and full size whenever he's on foot downstairs,
     // and every car drawn whenever it's on his level
@@ -10382,7 +10537,7 @@ export async function createVillaScene(options: VillaSceneOptions): Promise<Vill
     if (cityWalk) {
       updateNav(dt);
       // Let go of the stick mid-drop and he still lands
-      if (!steered && !driving && !biggsBlend) settleCityGround(dt);
+      if (!steered && !driving && passengerRide?.phase !== 'riding' && !biggsBlend) settleCityGround(dt);
     }
     if (steered) {
       showroomWanderTimer = 0;
@@ -11589,7 +11744,7 @@ export async function createVillaScene(options: VillaSceneOptions): Promise<Vill
           ? `Playing: ${playingTitle}`
           : latestFeaturedVideoTitle
           ? `Now playing: ${latestFeaturedVideoTitle}`
-          : 'Now playing: 360° reveal'
+          : 'Now playing: @thewclubbiggs'
       );
       biggs.updateHeldIpodTrack({
         title: runtimeSync.currentTrackTitle,
@@ -11682,7 +11837,8 @@ export async function createVillaScene(options: VillaSceneOptions): Promise<Vill
       promptSpamAt = now;
       if (pickupTrip) return;
       const label = drivePromptLabel();
-      if (label === 'Chauffeur · choose your car') return;
+      if (label === 'Chauffeur · choose your car' || label === 'Call Uber · take the bus') return;
+      if (passengerRide) return;
       if (label === 'Pick a destination' || label === 'Pick a destination on the map') {
         if (options.onOpenDestinationPicker) options.onOpenDestinationPicker();
         else options.onToast?.('Tap the map and pick where the chauffeur takes you');
@@ -11708,7 +11864,13 @@ export async function createVillaScene(options: VillaSceneOptions): Promise<Vill
     },
     usePromptChoice: (index: number) => {
       const label = drivePromptLabel();
+      if (label === 'Call Uber · take the bus') {
+        startPassengerRide(index === 0 ? 'uber' : 'bus');
+        return;
+      }
       if (label !== 'Chauffeur · choose your car') return;
+      if (index === 2) { startPassengerRide('uber'); return; }
+      if (index === 3) { startPassengerRide('bus'); return; }
       const names = ['Maybach Two-Tone', 'Turquoise Supercar'];
       const v = driveVehicles.find((car) => car.name === names[index]);
       if (v) chooseCar(v);
@@ -11742,7 +11904,7 @@ export async function createVillaScene(options: VillaSceneOptions): Promise<Vill
       latestFeaturedVideoTitle = videos[0]?.title?.trim() || null;
       if (!runtimeSync.isPlayingMusic) {
         villa.cornerTv.setNowPlaying(
-          latestFeaturedVideoTitle ? `Now playing: ${latestFeaturedVideoTitle}` : 'Now playing: 360° reveal'
+          latestFeaturedVideoTitle ? `Now playing: ${latestFeaturedVideoTitle}` : 'Now playing: @thewclubbiggs'
         );
       }
     },
@@ -12010,7 +12172,6 @@ export async function createVillaScene(options: VillaSceneOptions): Promise<Vill
       if (warmupIdle && cancelIdle) cancelIdle(warmupIdle);
       window.clearTimeout(contextLostTimer);
       mirrors.dispose();
-      villa.videoReel.dispose();
       merchTextureCache.forEach((t) => t.dispose());
       merchTextureCache.clear();
       textures.disposeAll();

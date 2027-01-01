@@ -10,7 +10,7 @@ import { gridCrop } from './quads';
 import { drawCover, drawnSurface, loadPicture } from './wallPictures';
 
 /** How many of the newest videos hang in the villa */
-export const COVER_COUNT = 5;
+export const COVER_COUNT = 6;
 const CELL_W = 304;
 const CELL_H = 540;
 

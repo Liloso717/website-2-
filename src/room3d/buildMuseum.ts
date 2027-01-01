@@ -12,7 +12,6 @@ import { GALLERY_LAMPS, lightForGallery } from './galleryLight';
 import { gridCrop, quads, type Quad } from './quads';
 import { softBox } from './softBox';
 import { COVER_COUNT, type VideoCoversHandle } from './videoCovers';
-import type { VideoReelHandle } from './videoReel';
 import { BODY, drawnSurface, HEADING, siteFonts } from './wallPictures';
 import {
   extractCanvasRgbaAndRelease,
@@ -65,11 +64,11 @@ const FLOOR_Y = 3.6;
 const BACK_Z = -3.61;
 const RIGHT_X = -0.85;
 const FACING_LEFT = -Math.PI / 2;
-/** The hero framed IRL photos on the back wall, and the 12-photo IRL gallery wall beside them */
+/** The hero framed IRL photos on the back wall, and the 9-photo IRL gallery wall beside them */
 const PHOTOS = MUSEUM_PHOTOS.filter((photo) => !photo.crop);
 const IRL_WALL = MUSEUM_PHOTOS.filter((photo) => photo.crop);
 
-/** The first screen plays the reel; the rest show the newest videos, in order */
+/** Screens show the newest videos, in order (360 reveal moved to the art photos) */
 const SCREENS: { size: [number, number]; at: [number, number, number]; turn: number }[] = [
   { size: [0.94, 1.4], at: [-2.12, 5.12, BACK_Z], turn: 0 },
   { size: [0.6, 1.066], at: [-2.97, 5.05, BACK_Z], turn: 0 },
@@ -89,7 +88,7 @@ const CARD_PX = 480;
  * The museum over the garage: Biggs's photos in frames on the left, his videos on tall screens on the
  * right. Biggs walks in from the loft, through a doorway behind the stairs.
  */
-export function buildMuseum(mats: MuseumMaterials, covers: VideoCoversHandle, reel: VideoReelHandle): MuseumHandle {
+export function buildMuseum(mats: MuseumMaterials, covers: VideoCoversHandle): MuseumHandle {
   const group = new THREE.Group();
   const walls = new THREE.Group();
   group.add(walls);
@@ -304,8 +303,7 @@ export function buildMuseum(mats: MuseumMaterials, covers: VideoCoversHandle, re
     screen.rotation.y = turn;
     group.add(screen);
     add(softBox(w + 0.05, h + 0.05, 0.05, 0.014, 2), mats.black, 0, 0, 0.03, screen).castShadow = true;
-    if (i === 0) add(new THREE.PlaneGeometry(w, h), reel.material, 0, 0, 0.058, screen);
-    else coverQuads.push({ width: w, height: h, at: onWall(at, turn, 0, 0, 0.058), crop: covers.crop(i - 1) });
+    coverQuads.push({ width: w, height: h, at: onWall(at, turn, 0, 0, 0.058), crop: covers.crop(i) });
     halos.push({ width: w + 0.7, height: h + 0.7, at: onWall(at, turn, 0, 0, 0.014) });
     screenCards.push({
       width: 0.5,
@@ -315,8 +313,8 @@ export function buildMuseum(mats: MuseumMaterials, covers: VideoCoversHandle, re
     });
     exhibits.push({
       object: screen,
-      label: i === 0 ? '360° Reveal Reel' : 'Museum Video',
-      item: i === 0 ? 'reel' : '',
+      label: 'Museum Video',
+      item: '',
       kind: 'video',
       screenIndex: i,
     });
@@ -384,8 +382,8 @@ export function buildMuseum(mats: MuseumMaterials, covers: VideoCoversHandle, re
   const paintScreenCards = () =>
     screenCard.paint((ctx) =>
       SCREENS.forEach((_, i) => {
-        const video = videos[i - 1];
-        const [title, note] = i === 0 ? ['Now playing', '360° reveal'] : video ? [video.title, video.note] : ['Videos', '@thewclubbiggs'];
+        const video = videos[i];
+        const [title, note] = video ? [video.title, video.note] : ['Videos', '@thewclubbiggs'];
         card(ctx, i, 0.36, title, note, ['#0b2a27', '#ffffff', '#a9cfca']);
       })
     );

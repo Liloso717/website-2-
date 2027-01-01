@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { YARD_EDGE_Z, YARD_SOLID } from './buildBackyard';
 import { BLANK_ROOM_SOLID } from './buildBlankRoom';
-import { BACK_WAY, BOWL, TRAP_DOOR, CLOSET, DEEPER, DIVE, FRONT_DOOR, FRONT_POTS, GARAGE, HALL, HALL_DOORWAY, LANDING_DOORWAY, LANDING_WAY, ROOF, ROOF_POOL_TABLE, BAR, BILLBOARD, STAIRS, STAIRWELL, TALL_HALL, TRUCK } from './houseSize';
+import { BACK_WAY, BOWL, TRAP_DOOR, CLOSET, DEEPER, DIVE, FRONT_DOOR, FRONT_POTS, GARAGE, HALL, HALL_DOORWAY, LANDING_DOORWAY, LANDING_WAY, ROOF, BAR, BILLBOARD, STAIRS, STAIRWELL, TALL_HALL, TRUCK } from './houseSize';
 
 /**
  * Finds a way across a floor without walking through the furniture. Each floor is a small grid;
@@ -113,8 +113,6 @@ const SOLID: Record<NavFloor, [number, number, number, number][]> = {
     [BAR.x - 0.36, 5.9, BAR.z - BAR.long / 2 - 0.1, BAR.z + BAR.long / 2 + 0.1],
     ...BAR.stools.map((z): [number, number, number, number] => [BAR.stoolX - 0.16, BAR.stoolX + 0.3, z - 0.18, z + 0.18]),
     [BAR.back - 0.25, 5.9, BAR.z - BAR.long / 2 - 0.65, BAR.z + BAR.long / 2 + 0.65],
-    // Rooftop pool table, across from the hydration bar
-    [ROOF_POOL_TABLE.x - ROOF_POOL_TABLE.w / 2, ROOF_POOL_TABLE.x + ROOF_POOL_TABLE.w / 2, ROOF_POOL_TABLE.z - ROOF_POOL_TABLE.d / 2, ROOF_POOL_TABLE.z + ROOF_POOL_TABLE.d / 2],
     // The billboard, at its angle
     ...[-1.5, -1, -0.5, 0, 0.5, 1, 1.5].map((along): [number, number, number, number] => {
       const x = BILLBOARD.x + Math.cos(BILLBOARD.turn) * along;

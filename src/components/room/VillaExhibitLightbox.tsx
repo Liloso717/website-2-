@@ -14,11 +14,8 @@ import {
   Tv,
   X,
 } from 'lucide-react';
-import posterUrl from '../../assets/images/villa_reel_poster.webp';
 import { JEWELRY_PIECES, MUSEUM_PHOTOS, type VillaExhibitSelection } from '../../room3d/museumCatalog';
 import type { WallVideo } from '../../services/villaMedia';
-
-const REEL_VIDEO_URL = '/assets/aistudio/reveal_video.mp4';
 
 interface VillaExhibitLightboxProps {
   selection: VillaExhibitSelection;
@@ -33,7 +30,6 @@ interface CinemaChannel {
   id: string;
   title: string;
   note: string;
-  isReel: boolean;
   coverUrl: string;
   videoUrl?: string;
 }
@@ -61,21 +57,12 @@ export const VillaExhibitLightbox = React.memo(function VillaExhibitLightbox({
   });
 
   const channels = useMemo<CinemaChannel[]>(() => {
-    const list: CinemaChannel[] = [
-      {
-        id: 'reel',
-        title: '360° Reveal Reel',
-        note: 'W Club TV Feature',
-        isReel: true,
-        coverUrl: posterUrl,
-      },
-    ];
+    const list: CinemaChannel[] = [];
     wallVideos.forEach((v) => {
       list.push({
         id: v.id,
         title: v.title,
         note: v.note,
-        isReel: false,
         coverUrl: v.coverUrl,
         videoUrl: v.videoUrl,
       });
@@ -85,7 +72,6 @@ export const VillaExhibitLightbox = React.memo(function VillaExhibitLightbox({
 
   const [channelIdx, setChannelIdx] = useState<number>(() => {
     if (selection.kind !== 'video') return 0;
-    if (selection.videoId === 'reel') return 0;
     const found = channels.findIndex((c) => c.id === selection.videoId);
     return found >= 0 ? found : 0;
   });
@@ -96,10 +82,7 @@ export const VillaExhibitLightbox = React.memo(function VillaExhibitLightbox({
       const idx = photos.findIndex((p) => p.item === selection.itemId);
       setPhotoIdx(idx >= 0 ? idx : 0);
     } else {
-      const idx =
-        selection.videoId === 'reel'
-          ? 0
-          : channels.findIndex((c) => c.id === selection.videoId);
+      const idx = channels.findIndex((c) => c.id === selection.videoId);
       setChannelIdx(idx >= 0 ? idx : 0);
     }
   }, [selection, photos, channels]);
@@ -146,7 +129,7 @@ export const VillaExhibitLightbox = React.memo(function VillaExhibitLightbox({
   }, [mode, stripIdx]);
 
   const activePhoto = photos[photoIdx] ?? photos[0];
-  const activeChannel = channels[channelIdx] ?? channels[0];
+  const activeChannel = channels[channelIdx] ?? channels[0] ?? { id: '', title: 'Videos', note: '@thewclubbiggs', coverUrl: '' };
   const isShopTv = selection.kind === 'video' && selection.source === 'shop-tv';
 
   return (
@@ -278,14 +261,14 @@ export const VillaExhibitLightbox = React.memo(function VillaExhibitLightbox({
               referrerPolicy="no-referrer"
               className="max-h-[54dvh] sm:max-h-[58dvh] max-w-full w-auto h-auto object-contain rounded-lg border border-white/10 shadow-[0_14px_36px_rgba(0,0,0,0.55)]"
             />
-          ) : activeChannel.isReel || activeChannel.videoUrl ? (
+          ) : activeChannel.videoUrl ? (
             <video
               key={activeChannel.id}
-              src={activeChannel.videoUrl ?? REEL_VIDEO_URL}
-              poster={activeChannel.coverUrl || posterUrl}
+              src={activeChannel.videoUrl}
+              poster={activeChannel.coverUrl}
               controls
               autoPlay
-              muted={activeChannel.isReel}
+              muted
               loop
               playsInline
               className="max-h-[54dvh] sm:max-h-[58dvh] max-w-full rounded-lg border border-white/10 bg-black shadow-[0_14px_36px_rgba(0,0,0,0.55)]"
@@ -408,7 +391,7 @@ export const VillaExhibitLightbox = React.memo(function VillaExhibitLightbox({
                         ? activePhoto.item.startsWith('studio-photo') // the jewelry and extra prints are only in the house
                           ? activePhoto.item
                           : undefined
-                        : activeChannel.isReel || activeChannel.videoUrl
+                        : activeChannel.videoUrl
                         ? undefined
                         : activeChannel.id
                     );

@@ -12,7 +12,6 @@ import { BACK_WAY, BACK_WINDOWS, BOWL, DIVE, GARAGE, HALL, HALL_DOORWAY, TALL_HA
 import { quads, type Quad } from './quads';
 import { softBox } from './softBox';
 import type { StudioSet } from './types';
-import type { VideoReelHandle } from './videoReel';
 import { BODY, drawnSurface, HEADING, loadPicture, siteFonts } from './wallPictures';
 import { extractCanvasRgbaAndRelease, isMobileOrLowMemDevice, releaseCanvas } from '../dressup/utils/mobilePerf';
 import { createEpoxyFloorBacking, createEpoxyTigerFloor, createEpoxyTigerWall } from './marble';
@@ -175,7 +174,7 @@ export const IRON_MERIDIAN = 'Iron Meridian';
  * The UGC studio under the museum: a room of oversized props to shoot content with. A pool, a bowl of
  * cereal deep enough to dive into off a high board, a gym, a donut, and a man cave.
  */
-export function buildUgcStudio(mats: StudioMaterials, _reel: VideoReelHandle): UgcStudioHandle {
+export function buildUgcStudio(mats: StudioMaterials): UgcStudioHandle {
   const group = new THREE.Group();
   const walls = new THREE.Group();
   group.add(walls);
