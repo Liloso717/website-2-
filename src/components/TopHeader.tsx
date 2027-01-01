@@ -18,6 +18,7 @@ import {
   UserCheck,
   Mail,
   Map as MapIcon,
+  MessageCircle,
   MessageSquarePlus,
   Trophy,
   ShoppingBag,
@@ -41,6 +42,7 @@ interface TopHeaderProps {
   onNavigate: (modal: Exclude<ModalType, null>) => void;
   onOpenBag?: () => void;
   onOpenIndex?: () => void;
+  onOpenAssistant?: () => void;
   onOpenFeedback?: () => void;
   onOpenOwnerInbox?: () => void;
   onTriggerHaptic: (pattern?: number | number[]) => void;
@@ -56,6 +58,7 @@ export const TopHeader = React.memo(function TopHeader({
   unreadBookingsCount = 0,
   onNavigate,
   onOpenIndex,
+  onOpenAssistant,
   onOpenFeedback,
   onOpenOwnerInbox,
   onTriggerHaptic,
@@ -269,32 +272,60 @@ export const TopHeader = React.memo(function TopHeader({
           >
         {/* Scrollable Dropdown Menu Links */}
         <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain no-scrollbar p-2 space-y-2">
-          {onOpenIndex && (
-            <div className="pb-1.5 border-b border-white/10">
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => {
-                  setMobileMenuOpen(false);
-                  onOpenIndex();
-                  onTriggerHaptic(8);
-                }}
-                className="w-full flex items-center justify-between gap-2.5 px-2.5 py-2 min-h-[44px] rounded-xl bg-white/10 hover:bg-white/16 border border-white/15 text-left cursor-pointer transition-colors"
-              >
-                <span className="flex items-center gap-2.5 min-w-0">
-                  <span className="w-7 h-7 rounded-lg bg-white text-[#111111] flex items-center justify-center shrink-0">
-                    <MapIcon className="w-4 h-4" strokeWidth={2.3} />
-                  </span>
-                  <span className="min-w-0">
-                    <span className="block text-xs font-extrabold text-white leading-tight truncate">
-                      Site Map
+          {(onOpenIndex || onOpenAssistant) && (
+            <div className="pb-1.5 border-b border-white/10 space-y-1.5">
+              {onOpenAssistant && (
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    onOpenAssistant();
+                    onTriggerHaptic(8);
+                  }}
+                  className="w-full flex items-center justify-between gap-2.5 px-2.5 py-2 min-h-[44px] rounded-xl bg-[#EE6B20]/16 hover:bg-[#EE6B20]/24 border border-[#EE6B20]/40 text-left cursor-pointer transition-colors"
+                >
+                  <span className="flex items-center gap-2.5 min-w-0">
+                    <span className="w-7 h-7 rounded-lg bg-[#EE6B20] text-white flex items-center justify-center shrink-0">
+                      <MessageCircle className="w-4 h-4" strokeWidth={2.3} />
                     </span>
-                    <span className="block text-[12px] text-white/65 leading-tight truncate">
-                      Quick guide to every feature on the site
+                    <span className="min-w-0">
+                      <span className="block text-xs font-extrabold text-white leading-tight truncate">
+                        Biggs&apos;s Assistant
+                      </span>
+                      <span className="block text-[12px] text-[#F7DF94]/80 leading-tight truncate">
+                        Music, 3D House &amp; booking concierge
+                      </span>
                     </span>
                   </span>
-                </span>
-              </button>
+                </button>
+              )}
+              {onOpenIndex && (
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    onOpenIndex();
+                    onTriggerHaptic(8);
+                  }}
+                  className="w-full flex items-center justify-between gap-2.5 px-2.5 py-2 min-h-[44px] rounded-xl bg-white/10 hover:bg-white/16 border border-white/15 text-left cursor-pointer transition-colors"
+                >
+                  <span className="flex items-center gap-2.5 min-w-0">
+                    <span className="w-7 h-7 rounded-lg bg-white text-[#111111] flex items-center justify-center shrink-0">
+                      <MapIcon className="w-4 h-4" strokeWidth={2.3} />
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block text-xs font-extrabold text-white leading-tight truncate">
+                        Site Map
+                      </span>
+                      <span className="block text-[12px] text-white/65 leading-tight truncate">
+                        Quick guide to every feature on the site
+                      </span>
+                    </span>
+                  </span>
+                </button>
+              )}
             </div>
           )}
           {isOwnerAdmin && onOpenOwnerInbox && (

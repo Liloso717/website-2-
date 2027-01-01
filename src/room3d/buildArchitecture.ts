@@ -259,18 +259,18 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
     metalness: 0.68,
   });
   const chromeMat = new THREE.MeshPhysicalMaterial({
-    color: 0xe2e8f0,
-    roughness: 0.12,
+    color: 0xe6edf4,
+    roughness: 0.09,
     metalness: 0.96,
-    clearcoat: 0.6,
-    clearcoatRoughness: 0.08,
+    clearcoat: 0.85,
+    clearcoatRoughness: 0.06,
   });
   const brushedGoldMat = new THREE.MeshPhysicalMaterial({
-    color: 0xdcb65e,
-    roughness: 0.22,
-    metalness: 0.92,
-    clearcoat: 0.45,
-    clearcoatRoughness: 0.16,
+    color: 0xe0ba62,
+    roughness: 0.18,
+    metalness: 0.93,
+    clearcoat: 0.65,
+    clearcoatRoughness: 0.12,
   });
   const glassMat = new THREE.MeshPhysicalMaterial({
     color: 0xbdd4df,
@@ -304,24 +304,24 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
     color: 0xffffff,
     map: textures.walnutWood,
     bumpMap: textures.walnutBump,
-    bumpScale: 0.009,
-    roughness: 0.42,
-    metalness: 0.06,
+    bumpScale: 0.013,
+    roughness: 0.36,
+    metalness: 0.08,
   });
   const marble = createMarbleFloors();
   const monogramWallMat = new THREE.MeshStandardMaterial({
     map: textures.biggsMonogramWall,
     bumpMap: textures.biggsMonogramBump,
-    bumpScale: 0.015,
-    roughness: 0.58,
-    metalness: 0.14,
+    bumpScale: 0.018,
+    roughness: 0.54,
+    metalness: 0.18,
   });
   const cobblestoneMat = new THREE.MeshStandardMaterial({
     map: textures.cobblestone,
     bumpMap: textures.cobblestoneBump,
-    bumpScale: 0.036,
-    roughness: 0.86,
-    metalness: 0.04,
+    bumpScale: 0.044,
+    roughness: 0.84,
+    metalness: 0.05,
   });
   const gravelMat = new THREE.MeshStandardMaterial({
     map: textures.gravel,
@@ -1262,9 +1262,7 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   tagInteractable(library.group, { action: 'library', label: 'Library' }, interactables);
   group.add(museum.group, gallery, library.group);
   const cornerTv = buildCornerTv({ black: mullionMat, metal: darkMetalMat }, videoCovers);
-  tagInteractable(cornerTv.group, { action: 'tv', label: 'Shop TVs', to: 'media' }, interactables);
   tagInteractable(cornerTv.rooms.museum, { action: 'tv', label: 'Museum TV', to: 'museum' }, interactables);
-  tagInteractable(cornerTv.rooms.loft, { action: 'tv', label: 'His room TV', to: 'loft' }, interactables);
   tagInteractable(cornerTv.rooms.cave, { action: 'tv', label: 'Man cave TV', to: 'cave' }, interactables);
   group.add(cornerTv.group, ...Object.values(cornerTv.rooms));
   cornerTv.setAd(adSpaces.tvAd);
@@ -1429,7 +1427,7 @@ around({ x0: -0.39, x1: 5.8, z0: -3.76, z1: 1.8 + DEEPER }, STAIRWELL)
 
   // Plush Tufted Dark Espresso Leather Executive Swivel Chair (exact silhouette from IMG_4312!)
   const execChair = new THREE.Group();
-  execChair.position.set(4.40, 3.6, 1.24); // nudged south: pool table now in bed/desk bay
+  execChair.position.set(4.40, 3.6, 1.24);
   const leatherMat = new THREE.MeshStandardMaterial({ color: 0x2a2421, roughness: 0.45, metalness: 0.12 });
   // 5-star caster base
   for (let l = 0; l < 5; l++) {

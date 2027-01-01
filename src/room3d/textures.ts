@@ -99,6 +99,7 @@ export function createVillaTextures(isMobile = false): VillaTextures {
   const bumpScale = isMobile ? 0.5 : 1;
   const hiResScale = isMobile ? 0.6 : 1;
   const aniso = isMobile ? 4 : 8;
+  const bumpAniso = isMobile ? 2 : 8;
   const track = <T extends THREE.Texture>(t: T): T => {
     created.push(t);
     return t;
@@ -153,7 +154,7 @@ export function createVillaTextures(isMobile = false): VillaTextures {
     }
   }
   const cobblestone = track(configureRepeat(toStaticTexture(cobCanvas, isMobile, true, aniso), 4.5, 4.5, true, aniso));
-  const cobblestoneBump = track(configureRepeat(toStaticTexture(cobBumpCanvas, isMobile, false, aniso), 4.5, 4.5, false, aniso));
+  const cobblestoneBump = track(configureRepeat(toStaticTexture(cobBumpCanvas, isMobile, false, bumpAniso), 4.5, 4.5, false, bumpAniso));
 
   // 2. Crushed beige/white limestone gravel (color + 3D pebble relief bump)
   const [gravCanvas, gravCtx] = makeCanvas(512, 512, archScale);
@@ -192,7 +193,7 @@ export function createVillaTextures(isMobile = false): VillaTextures {
     gravBumpCtx.restore();
   }
   const gravel = track(configureRepeat(toStaticTexture(gravCanvas, isMobile, true, aniso), 3.2, 1.4, true, aniso));
-  const gravelBump = track(configureRepeat(toStaticTexture(gravBumpCanvas, isMobile, false, aniso), 3.2, 1.4, false, aniso));
+  const gravelBump = track(configureRepeat(toStaticTexture(gravBumpCanvas, isMobile, false, bumpAniso), 3.2, 1.4, false, bumpAniso));
 
   // 2b. Manicured architectural villa lawn (mower-stripe variation + grass blade stipple & bump)
   const [lawnCanvas, lawnCtx] = makeCanvas(512, 512, bumpScale);
@@ -225,7 +226,7 @@ export function createVillaTextures(isMobile = false): VillaTextures {
     lawnBumpCtx.fillRect(gx, gy, 2, 3);
   }
   const lawn = track(configureRepeat(toStaticTexture(lawnCanvas, isMobile, true, aniso), 2.4, 3.2, true, aniso));
-  const lawnBump = track(configureRepeat(toStaticTexture(lawnBumpCanvas, isMobile, false, aniso), 2.4, 3.2, false, aniso));
+  const lawnBump = track(configureRepeat(toStaticTexture(lawnBumpCanvas, isMobile, false, bumpAniso), 2.4, 3.2, false, bumpAniso));
 
   // 3. Architectural cast-in-place smooth stucco / panel concrete (albedo + formwork seam bump)
   const [concCanvas, concCtx] = makeCanvas(512, 512, archScale);
@@ -294,7 +295,7 @@ export function createVillaTextures(isMobile = false): VillaTextures {
     concBumpCtx.fill();
   });
   const concrete = track(configureRepeat(toStaticTexture(concCanvas, isMobile, true, aniso), 2, 2, true, aniso));
-  const concreteBump = track(configureRepeat(toStaticTexture(concBumpCanvas, isMobile, false, aniso), 2, 2, false, aniso));
+  const concreteBump = track(configureRepeat(toStaticTexture(concBumpCanvas, isMobile, false, bumpAniso), 2, 2, false, bumpAniso));
 
   // 4. Warm natural oak hardwood floor (color + subtle plank-seam & grain bump)
   const [oakCanvas, oakCtx] = makeCanvas(512, 512, archScale);
@@ -345,7 +346,7 @@ export function createVillaTextures(isMobile = false): VillaTextures {
     oakBumpCtx.fillRect(jointX, y, 2, plankH);
   }
   const oakWood = track(configureRepeat(toStaticTexture(oakCanvas, isMobile, true, aniso), 2.5, 2.5, true, aniso));
-  const oakBump = track(configureRepeat(toStaticTexture(oakBumpCanvas, isMobile, false, aniso), 2.5, 2.5, false, aniso));
+  const oakBump = track(configureRepeat(toStaticTexture(oakBumpCanvas, isMobile, false, bumpAniso), 2.5, 2.5, false, bumpAniso));
 
   // 4b. Rich satin American walnut millwork (for desk, credenza, magazine shelves, stairs & bed)
   const [walCanvas, walCtx] = makeCanvas(512, 512, bumpScale);
@@ -380,7 +381,7 @@ export function createVillaTextures(isMobile = false): VillaTextures {
     }
   }
   const walnutWood = track(configureRepeat(toStaticTexture(walCanvas, isMobile, true, aniso), 1.6, 1.6, true, aniso));
-  const walnutBump = track(configureRepeat(toStaticTexture(walBumpCanvas, isMobile, false, aniso), 1.6, 1.6, false, aniso));
+  const walnutBump = track(configureRepeat(toStaticTexture(walBumpCanvas, isMobile, false, bumpAniso), 1.6, 1.6, false, bumpAniso));
 
   // 6. Biggs Navy Monogram Showroom Feature Wall (silk-jacquard sheen + embossed bump map!)
   const [monoCanvas, monoCtx] = makeCanvas(512, 512, archScale);
@@ -430,7 +431,7 @@ export function createVillaTextures(isMobile = false): VillaTextures {
     }
   }
   const biggsMonogramWall = track(configureRepeat(toStaticTexture(monoCanvas, isMobile, true, aniso), 1.6, 1.1, true, aniso));
-  const biggsMonogramBump = track(configureRepeat(toStaticTexture(monoBumpCanvas, isMobile, false, aniso), 1.6, 1.1, false, aniso));
+  const biggsMonogramBump = track(configureRepeat(toStaticTexture(monoBumpCanvas, isMobile, false, bumpAniso), 1.6, 1.1, false, bumpAniso));
 
   // 7. Glowing "Biggs" Showroom Illuminated Sign
   const [signCanvas, signCtx] = makeCanvas(512, 160, archScale);

@@ -20,14 +20,14 @@ export const IRL_MUSEUM_VIDEOS: WallVideo[] = [
     title: 'Downtown Nashville Tower',
     note: 'Biggs IRL Video',
     coverUrl: '/assets/villa/irl-video-batman-tower.webp',
-    videoUrl: '/assets/aistudio/16f09a75c0494db8a5f368d4fa37f1f2_285167fc.mov',
+    videoUrl: '/assets/villa/irl-video-batman-tower.mp4',
   },
   {
     id: 'irl-video-skyline-twilight',
     title: 'Skyline Window Twilight',
     note: 'Biggs IRL Video',
     coverUrl: '/assets/villa/irl-video-skyline-twilight.webp',
-    videoUrl: '/assets/aistudio/bb1598610347490cac4df3cfeed77049_4d138849.mov',
+    videoUrl: '/assets/villa/irl-video-skyline-twilight.mp4',
   },
 ];
 

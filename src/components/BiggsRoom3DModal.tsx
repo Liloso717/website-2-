@@ -652,13 +652,17 @@ export function BiggsRoom3DModal({
   };
   /** What to fill in once he's got the folder out */
   const quickWaitRef = useRef<QuickBookingStart | null>(null);
+  const quickWaitTimerRef = useRef<number | null>(null);
+  const socialBootTimerRef = useRef<number | null>(null);
   /** From anywhere in the house: Biggs pulls the folder out, and it's straight into Quick Booking */
   const pullOutQuickBooking = (start: QuickBookingStart) => {
     if (holdingFolderRef.current) return startQuickBooking(start);
     quickWaitRef.current = start;
     controllerRef.current?.showBookingFolder();
+    if (quickWaitTimerRef.current) window.clearTimeout(quickWaitTimerRef.current);
     // He might be busy with something he can't put down. The form still opens
-    window.setTimeout(() => {
+    quickWaitTimerRef.current = window.setTimeout(() => {
+      quickWaitTimerRef.current = null;
       if (quickWaitRef.current === start) startQuickBooking(start);
     }, 9000);
   };
@@ -722,7 +726,11 @@ export function BiggsRoom3DModal({
     setSocialBooting(true);
     // Boot overlay must never stick if onPhoneReady can't fire (mid-stairs,
     // mid-act, controller not ready): show the phone after 4s regardless.
-    window.setTimeout(() => setSocialBooting(false), 4000);
+    if (socialBootTimerRef.current) window.clearTimeout(socialBootTimerRef.current);
+    socialBootTimerRef.current = window.setTimeout(() => {
+      socialBootTimerRef.current = null;
+      setSocialBooting(false);
+    }, 4000);
     setSocialDevice('phone');
     onSocialOpenChangeRef.current?.(true);
     controllerRef.current?.takeOutPhone();
@@ -1716,6 +1724,8 @@ export function BiggsRoom3DModal({
       ctrl.dispose();
       controllerRef.current = null;
       if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+      if (quickWaitTimerRef.current) window.clearTimeout(quickWaitTimerRef.current);
+      if (socialBootTimerRef.current) window.clearTimeout(socialBootTimerRef.current);
     };
     };
     let startTimer = 0;
@@ -1809,17 +1819,10 @@ export function BiggsRoom3DModal({
   // Keep clothing HUD strictly tied to active clothing interaction.
   // Keep joystick visible while playing radio music so Biggs can keep walking around (only hide for full-hand iPod).
   const joystickShown =
-    !hudHidden && !isPanelOpen && !quickBooking && !snapshot.holdingBookingFolder && !biggsMenu && !bagDrawerOpen && !lookbookOpen && !careerTab && activeAudioDevice !== 'ipod' && !snapshot.driving && !snapshot.passengerRide;
+    !hudHidden && !isPanelOpen && !quickBooking && !snapshot.holdingBookingFolder && !biggsMenu && !bagDrawerOpen && !lookbookOpen && !careerTab && activeAudioDevice !== 'ipod' && !snapshot.driving;
   const moveBiggs = useCallback((x: number, y: number) => controllerRef.current?.setJoystick(x, y), []);
   const pickNavDestination = useCallback((id: string | null) => controllerRef.current?.setNavDestination(id), []);
   const dropNavWaypoint = useCallback((at: [number, number] | null) => controllerRef.current?.setNavWaypoint(at), []);
-  // Hold JOG with the other thumb and he jogs instead of walking
-  const [jogging, setJogging] = useState(false);
-  const holdJog = useCallback((on: boolean) => {
-    setJogging(on);
-    controllerRef.current?.setJogging(on);
-  }, []);
-  useEffect(() => () => controllerRef.current?.setJogging(false), []);
   const grabJoystick = useCallback(() => {
     setShowHint(false);
     setActiveAudioDevice((cur) => (cur === 'radio' ? null : cur));
@@ -2631,7 +2634,7 @@ export function BiggsRoom3DModal({
                 ? 'Stick walks, drag to look around, tap up high for choices'
                 : snapshot.povMode === 'second-person'
                 ? 'Stick walks, drag to look around, tap Biggs or a floating icon'
-                : 'Stick walks Biggs · hold JOG to jog · tap him or anything in the house')}
+                : 'Stick walks Biggs · tap him or anything in the house')}
           </div>
         </div>
       )}
@@ -2644,36 +2647,6 @@ export function BiggsRoom3DModal({
           onMove={moveBiggs}
           onGrab={grabJoystick}
         />
-      )}
-
-      {/* HOLD TO JOG — right thumb holds, left thumb steers. Gone while driving. */}
-      {joystickShown && !closet && !showtime && !snapshot.driving && !snapshot.readingWall && (
-        <button
-          type="button"
-          aria-label="Hold to jog"
-          aria-pressed={jogging}
-          onPointerDown={(e) => {
-            e.preventDefault();
-            e.currentTarget.setPointerCapture?.(e.pointerId);
-            onTriggerHaptic?.(6);
-            holdJog(true);
-          }}
-          onPointerUp={() => holdJog(false)}
-          onPointerCancel={() => holdJog(false)}
-          onLostPointerCapture={() => holdJog(false)}
-          onContextMenu={(e) => e.preventDefault()}
-          style={{ touchAction: 'none', WebkitTouchCallout: 'none' }}
-          className={`pointer-events-auto fixed right-2.5 sm:right-4 ${activeAudioDevice ? 'bottom-[calc(env(safe-area-inset-bottom,0px)+124px)]' : 'bottom-[calc(env(safe-area-inset-bottom,0px)+76px)]'} z-20 h-[60px] w-[60px] sm:h-[68px] sm:w-[68px] rounded-full border-2 flex flex-col items-center justify-center select-none cursor-pointer transition-all duration-150 ${
-            jogging
-              ? 'bg-[#D8B15A] border-white text-[#0C3A3D] scale-95 opacity-100'
-              : isDarkSky
-              ? 'bg-black/25 border-white/30 text-white/85 opacity-75'
-              : 'bg-white/30 border-white/75 text-[#0C3A3D] shadow-[0_4px_14px_rgba(0,0,0,0.16)] opacity-80'
-          }`}
-        >
-          <span className="text-[14px] leading-none" aria-hidden="true">🏃</span>
-          <span className="text-[10.5px] font-extrabold tracking-wide leading-tight">JOG</span>
-        </button>
       )}
 
       {/* BOTTOM FLOATING DOCK — CONTEXTUAL AUDIO DECK, SINGLE-PIECE HUD, BAG, OR MINIMAL POV/CAMERA */}
@@ -3695,7 +3668,7 @@ export function BiggsRoom3DModal({
             fans: careerLive.fans,
             jobsDone: careerLive.jobsDone,
             location: snapshot.statusText,
-            driving: Boolean(snapshot.driving || snapshot.passengerRide),
+            driving: Boolean(snapshot.driving),
             audio,
             wallVideos,
             sponsorAd: villaAds.find((a) => a.spaceId === 'vip-phone') ?? null,

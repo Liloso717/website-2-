@@ -649,20 +649,28 @@ export function buildMuseum(mats: MuseumMaterials, covers: VideoCoversHandle): M
       const queue = hanging.slice();
       const maxConcurrent = mobile ? 1 : 4;
       let active = 0;
+      let pumpTimer = 0;
+      let museumGone = false;
 
       const pump = () => {
+        if (museumGone) return;
         while (active < maxConcurrent && queue.length > 0) {
           const item = queue.shift()!;
           active += 1;
           let gone = false;
           item.material.addEventListener('dispose', () => {
             gone = true;
+            museumGone = true;
+            if (pumpTimer) {
+              window.clearTimeout(pumpTimer);
+              pumpTimer = 0;
+            }
             item.material.map?.dispose();
           });
           const finish = () => {
             active -= 1;
-            if (queue.length > 0) {
-              if (mobile) window.setTimeout(pump, 60);
+            if (!museumGone && queue.length > 0) {
+              if (mobile) pumpTimer = window.setTimeout(pump, 60);
               else pump();
             }
           };

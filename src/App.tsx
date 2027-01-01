@@ -11,6 +11,7 @@ import {
   X,
   Map as MapIcon,
   Menu,
+  MessageCircle,
   Shirt,
   ShoppingBag,
   ArrowLeft,
@@ -4248,6 +4249,14 @@ export default function App() {
     setSiteIndexOpen(true);
   }, []);
 
+  const handleHeaderOpenAssistant = useCallback(() => {
+    setActiveModal(null);
+    setSiteSearchOpen(false);
+    setSiteIndexOpen(false);
+    setFeedbackDialogOpen(false);
+    setFanChatOpen(true);
+  }, []);
+
   const handleHeaderOpenOwnerInbox = useCallback(() => {
     openModalView('inbox');
   }, [openModalView]);
@@ -4931,6 +4940,7 @@ export default function App() {
         onNavigate={handleHeaderNavigate}
         onOpenBag={handleHeaderOpenBag}
         onOpenIndex={handleHeaderOpenIndex}
+        onOpenAssistant={handleHeaderOpenAssistant}
         onOpenFeedback={openFeedbackVotesBoard}
         onOpenOwnerInbox={handleHeaderOpenOwnerInbox}
         onTriggerHaptic={triggerHaptic}
@@ -5805,7 +5815,35 @@ export default function App() {
           />
         </Suspense>
       )}
-      {/* FAN CHAT & BOOKING HYBRID WIDGET (Lazy-loaded on open from GooeyMenu) */}
+      {/* BIGGS'S ASSISTANT FLOATING LAUNCHER (shown on home screen when no modal/panel is open) */}
+      {!fanChatOpen &&
+        !activeModal &&
+        !pendingBooking &&
+        !sharedProfileSlug &&
+        !sharedPublicProfile &&
+        !mobileMenuOpen &&
+        !feedbackDialogOpen &&
+        !siteSearchOpen &&
+        !siteIndexOpen && (
+          <button
+            type="button"
+            data-no-scrub
+            onClick={() => {
+              setFanChatOpen(true);
+              triggerHaptic(8);
+            }}
+            aria-label="Open Biggs's Assistant chat"
+            className="fixed z-30 right-4 bottom-[calc(1rem+env(safe-area-inset-bottom))] sm:right-5 sm:bottom-5 min-h-[44px] px-4 rounded-full bg-[#14100D]/95 hover:bg-[#1E1610] text-[#FAF7F0] border border-[#D4AF37]/55 shadow-[0_12px_32px_rgba(0,0,0,0.58)] text-[13px] font-bold inline-flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer transition-transform active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E5C158]"
+          >
+            <span className="w-6 h-6 rounded-full bg-[#EE6B20] text-white inline-flex items-center justify-center shrink-0">
+              <MessageCircle className="w-3.5 h-3.5" strokeWidth={2.4} />
+            </span>
+            <span className="hidden min-[420px]:inline">Biggs&apos;s Assistant</span>
+            <span className="min-[420px]:hidden">Assistant</span>
+          </button>
+        )}
+
+      {/* BIGGS'S ASSISTANT CHAT PANEL (Lazy-loaded on open) */}
       {fanChatOpen && (
         <Suspense fallback={null}>
           <FanBookingChatWidget
@@ -5850,6 +5888,9 @@ export default function App() {
                   break;
                 case 'open_lookbook':
                   openModalView('Lookbook');
+                  break;
+                case 'open_room':
+                  openModalView('room');
                   break;
                 case 'open_contact':
                   openModalView('Get in touch');

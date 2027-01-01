@@ -65,14 +65,11 @@ interface TvPlacement {
 }
 
 /**
- * Two ceiling-hung TVs in the back corners of the shop, one in the corner of the museum and one over his bed, the big
- * screen by the river, and the man cave's. All of them are on the same channel.
+ * The museum corner TV, the big screen by the river, and the man cave's Iron Meridian TV. (The
+ * showroom TVs and Biggs's room loft TV were removed.)
  */
 const TVS: TvPlacement[] = [
-  { room: 'shop', pos: [4.92, 2.62, -2.62], rotY: -0.62, hungFrom: 3.2 },
-  { room: 'shop', pos: [1.38, 2.62, -2.58], rotY: 0.58, hungFrom: 3.2 },
   { room: 'museum', pos: [-1.34, 6.07, -3.16], rotY: -0.62, size: [0.74, 0.74], hungFrom: 6.55 },
-  { room: 'loft', pos: [5.0, 6.02, -3.08], rotY: -0.62, size: [0.74, 0.74], hungFrom: 6.55 },
   { room: 'yard', pos: [PATIO_TV.x, PATIO_TV.y, PATIO_TV.z], rotY: 0, size: [PATIO_TV.width / 1.343, PATIO_TV.width / 1.343] },
   { room: 'cave', pos: [CAVE_SCREEN.x + 0.0265, CAVE_SCREEN.y + 0.002, CAVE_SCREEN.z], rotY: -Math.PI / 2, size: [CAVE_SCREEN.width / 1.343, CAVE_SCREEN.height / 0.75], bare: true },
 ];

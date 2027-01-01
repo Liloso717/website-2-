@@ -10,6 +10,8 @@ export const TAP_ONLY_LAYER = 1;
 
 type Batches = Map<string, any[]>;
 
+const collectPosScratch = new THREE.Vector3();
+
 /** Sorts everything under `obj` that can be joined by material. The rest goes to `loose`. */
 function collect(obj: any, skip: Set<unknown>, batches: Batches, loose?: THREE.Mesh[]) {
   if (skip.has(obj) || !obj.visible || obj.userData?.noJoin) return;
@@ -31,8 +33,8 @@ function collect(obj: any, skip: Set<unknown>, batches: Batches, loose?: THREE.M
     // test can never cull it and every vertex is shaded wherever the camera
     // looks. ~7m cells (a room or two) by storey keep the draw-call saving
     // while letting the far side of the house actually drop out in POV.
-    const at = new THREE.Vector3().setFromMatrixPosition(obj.matrixWorld);
-    const cell = `${Math.floor(at.x / 7)},${Math.floor(at.y / 3.6)},${Math.floor(at.z / 7)}`;
+    collectPosScratch.setFromMatrixPosition(obj.matrixWorld);
+    const cell = `${Math.floor(collectPosScratch.x / 7)},${Math.floor(collectPosScratch.y / 3.6)},${Math.floor(collectPosScratch.z / 7)}`;
     const key = `${mat.uuid}|${obj.castShadow}|${obj.receiveShadow}|${cell}`;
     const list = batches.get(key);
     if (list) list.push(obj);
@@ -92,9 +94,11 @@ function join(root: THREE.Object3D, batches: Batches, loose?: THREE.Mesh[]): THR
     geo.setAttribute('normal', new THREE.BufferAttribute(normal, 3));
     geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
     geo.setIndex(new THREE.BufferAttribute(index, 1));
+    geo.computeBoundingSphere();
     const joined = new THREE.Mesh(geo, meshes[0].material);
     joined.castShadow = meshes[0].castShadow;
     joined.receiveShadow = meshes[0].receiveShadow;
+    joined.updateMatrix();
     joined.matrixAutoUpdate = false;
     // Never in the way of a tap: the originals answer for it
     joined.raycast = () => {};

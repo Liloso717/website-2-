@@ -251,14 +251,13 @@ present('src/components/LiveCalendarModal.tsx', /WorldBookingMap/, 'Tour map sta
   present('src/components/room/GameplayHud.tsx', /VIP Phone/, 'VIP phone HUD button stays');
 }
 
-// No player driving (Mike 2026-12-30/31): chauffeur for his cars,
-// public transport + Ubers, dually removed entirely.
+// No player driving (Mike 2026-12-30/31): chauffeur only for his cars
+// (Uber & bus removed), dually removed entirely.
 {
   absent(/Lifted Dually|buildDually|CarRadioDeck/, 'Dually + car deck stay removed');
   absent(/Drive the \$\{|I'll drive|WASD drives/, 'Player-driving copy stays removed');
-  present('src/room3d/passengerTransport.ts', /BUS_STOPS/, 'Bus stops stay');
-  present('src/room3d/passengerTransport.ts', /buildChauffeur/, 'Chauffeur stays');
-  present('src/room3d/createVillaScene.ts', /Call Uber · take the bus/, 'Uber/bus prompt stays');
+  absent(/Call Uber · take the bus|buildUberCar|buildBusStopSign|BUS_STOPS|passengerTransport/, 'Uber & bus stay removed (chauffeur only)');
+  present('src/room3d/buildChauffeur.ts', /buildChauffeur/, 'Chauffeur stays');
   present('src/room3d/createVillaScene.ts', /Chauffeur driving/, 'Chauffeur autopilot stays');
   absent(/irl-skyline-window|irl-gulch-railing|irl-gulch-profile|irl-gulch-stance|irl-broadway-night|Skyline Window View|Gulch Glass Railing|Gulch Balcony Profile|Gulch Balcony Stance|Bridgestone Arena Night/, 'Removed wall pics 4/7/8/9/14 stay removed (Mike 2027-01-01)');
   present('src/room3d/museumCatalog.ts', /Day One Strong/, 'Kept IRL wall pics stay');

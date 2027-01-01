@@ -129,6 +129,8 @@ export const ROOF = {
  * and the stools. He stands between the stools, at `standX`, with the menu on the counter next to him.
  */
 export const BAR = { x: 4.62, z: 3.7, long: 2.5, top: 1.08, back: 5.5, stoolX: 3.98, stools: [2.86, 4.56], standX: 3.86, menuZ: 3.28 };
+/** Biggs's pool table on the rooftop patio deck, across from the hydration bar with room to walk all the way around */
+export const ROOF_POOL_TABLE = { x: 2.3, z: 3.7, w: 1.36, d: 2.5 };
 
 /** The glass case with his jewelry in it, out in the middle of the shop */
 export const JEWELRY_CASE = { x: 2.3, z: 3.0 };

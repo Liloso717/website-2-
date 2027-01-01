@@ -115,11 +115,11 @@ export function detailedRooms({ parent, standIns, shared, onReady, driveCars }: 
   const paint = new THREE.MeshPhysicalMaterial({
     vertexColors: true,
     // More metal than this and the sky washes the paint out
-    roughness: 0.3,
-    metalness: 0.4,
+    roughness: 0.24,
+    metalness: 0.48,
     clearcoat: 1.0,
-    clearcoatRoughness: 0.05,
-    envMapIntensity: 1.1,
+    clearcoatRoughness: 0.035,
+    envMapIntensity: 1.28,
   });
   owned.add(paint);
 
@@ -257,17 +257,18 @@ export function detailedRooms({ parent, standIns, shared, onReady, driveCars }: 
             mesh.material = other;
           } else if (!dressedMats.has(own)) {
             dressedMats.add(own);
+            const mapAniso = isMobile ? 2 : anisotropy;
             if (own.map) own.map.anisotropy = anisotropy;
-            if (own.normalMap) own.normalMap.anisotropy = anisotropy;
-            if (own.roughnessMap) own.roughnessMap.anisotropy = anisotropy;
-            if (own.metalnessMap) own.metalnessMap.anisotropy = anisotropy;
-            if (own.aoMap) own.aoMap.anisotropy = anisotropy;
+            if (own.normalMap) own.normalMap.anisotropy = mapAniso;
+            if (own.roughnessMap) own.roughnessMap.anisotropy = mapAniso;
+            if (own.metalnessMap) own.metalnessMap.anisotropy = mapAniso;
+            if (own.aoMap) own.aoMap.anisotropy = mapAniso;
             if (own.name === 'gloss') {
-              own.roughness = Math.min(own.roughness ?? 0.2, 0.12);
-              own.envMapIntensity = 1.25;
+              own.roughness = Math.min(own.roughness ?? 0.2, 0.1);
+              own.envMapIntensity = 1.35;
             } else if (own.name === 'metal' || own.name === 'gold' || own.name === 'chrome') {
-              own.roughness = Math.min(own.roughness ?? 0.26, 0.18);
-              own.envMapIntensity = 1.45;
+              own.roughness = Math.min(own.roughness ?? 0.26, 0.14);
+              own.envMapIntensity = 1.65;
             }
             dress(own, entry.area);
             if (entry.area === 'museum') lightForGallery(own);

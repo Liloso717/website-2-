@@ -30,7 +30,6 @@ import type { CarInteriorHandle } from './buildCarInterior';
 import { CAR_BAYS, CITY_EXIT_SPOT, footprintOf, footprintSeparation, resolveVehicleCollision, sameDriveLevel, SPARE_BAYS, stepVehicle, type CarBay, type DriveBoundary, type SolidRect, type VehicleSpec, type VehicleState } from './driveVehicles';
 import { NAV_DESTINATIONS, planRoute, planRouteToPoint, routeProgress, type NavProgress, type NavRoute } from './cityNav';
 import { buildChauffeur } from './buildChauffeur';
-import { BUS_FARE, BUS_STOPS, buildBus, buildBusStopSign, buildUberCar, uberFare } from './passengerTransport';
 import {
   buildCitySolidIndex,
   cityGroundY,
@@ -1575,6 +1574,7 @@ export async function createVillaScene(options: VillaSceneOptions): Promise<Vill
   const villa = buildVillaArchitecture(textures);
   await yieldBuild();
   const cars = buildDrivewayCars();
+  await yieldBuild();
   // Every house point light except the two outdoor lamps (those already toggle
   // on phones after dark): the four interior lamps plus the museum tank's two blue
   // spills. Collected once so they can all switch off together in Nashville,
@@ -1615,13 +1615,16 @@ export async function createVillaScene(options: VillaSceneOptions): Promise<Vill
     return citySolidIndex ? citySolidsNear(citySolidIndex, x, z) : [];
   };
   // On desktop, warm the Nashville city chunk only after the house settles so opening the Villa stays instant; on phones, defer until POV/driving
+  let skylineWarmupTimer = 0;
+  let skylineWarmupIdle = 0;
   if (!isMobile) {
-    window.setTimeout(() => {
+    skylineWarmupTimer = window.setTimeout(() => {
+      skylineWarmupTimer = 0;
       if (disposed) return;
       const ric = (window as unknown as { requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number }).requestIdleCallback;
-      if (ric) ric(() => { if (!disposed) ensureSkyline(); }, { timeout: 2500 });
+      if (ric) skylineWarmupIdle = ric(() => { skylineWarmupIdle = 0; if (!disposed) ensureSkyline(); }, { timeout: 2500 });
       else ensureSkyline();
-    }, 4000);
+    }, 6000);
   }
   const carShade = createContactShadows();
   const carShadows = cars.carClickTargets.map((car) => carShade.under(car, 0.045, 0.72, -0.1));
@@ -1658,9 +1661,9 @@ export async function createVillaScene(options: VillaSceneOptions): Promise<Vill
   sunLight.shadow.camera.bottom = -12;
   sunLight.shadow.camera.near = 1;
   sunLight.shadow.camera.far = 48;
-  sunLight.shadow.bias = -0.0004;
-  sunLight.shadow.normalBias = 0.02;
-  sunLight.shadow.radius = 2.5;
+  sunLight.shadow.bias = -0.0003;
+  sunLight.shadow.normalBias = 0.016;
+  sunLight.shadow.radius = isMobile ? 1.8 : 2.5;
   scene.add(sunLight, sunLight.target);
   /** Where the shadows are drawn: round the house, or out over the backyard */
   let sunOver = 0;
@@ -1929,16 +1932,22 @@ export async function createVillaScene(options: VillaSceneOptions): Promise<Vill
   const wTarget = { cloud: 0, precip: 0, fog: 0, snow: 0, storm: 0 };
   let lightningTimer = 4 + Math.random() * 6;
   let lightningFlash = 0;
+  let weatherInFlight = false;
   const refreshSkyWeather = () => {
-    // No background work while the tab is hidden — the next tick catches up
-    if (typeof document !== 'undefined' && document.hidden) return;
-    void fetchNashvilleWeather().then((w) => {
-      if (disposed) return;
-      skyWeather = w;
-      emitStateSnapshot(true);
-    });
+    // No background work while the tab is hidden or a fetch is already active
+    if (weatherInFlight || disposed || (typeof document !== 'undefined' && document.hidden)) return;
+    weatherInFlight = true;
+    void fetchNashvilleWeather()
+      .then((w) => {
+        if (disposed) return;
+        skyWeather = w;
+        emitStateSnapshot(true);
+      })
+      .finally(() => {
+        weatherInFlight = false;
+      });
   };
-  refreshSkyWeather();
+  const weatherStartTimer = window.setTimeout(refreshSkyWeather, 1800);
   const skyWeatherTimer = window.setInterval(refreshSkyWeather, WEATHER_REFRESH_MS);
   let cutawayEnabled = options.initialCutaway ?? false;
   let runtimeSync: RoomRuntimeSync = { ...options.runtimeSync };
@@ -2066,23 +2075,6 @@ export async function createVillaScene(options: VillaSceneOptions): Promise<Vill
   const driveVehicles: DriveVehicle[] = [];
   let driving: DriveVehicle | null = null;
   let chauffeurArrived: string | null = null;
-  interface PassengerRide {
-    kind: 'uber' | 'bus';
-    group: THREE.Group;
-    points: { x: number; z: number }[];
-    seg: number;
-    segDist: number;
-    phase: 'arriving' | 'riding' | 'leaving';
-    destName: string;
-    fare: number;
-    startedAt: number;
-    wait: number;
-    yaw: number;
-  }
-  let passengerRide: PassengerRide | null = null;
-  let pendingRide: 'uber' | 'bus' | null = null;
-  let uberMesh: THREE.Group | null = null;
-  let busMesh: THREE.Group | null = null;
   /** 0 on streets, 1 up on the interstate: eases top speed/camera in and out */
   let highwayBlend = 0;
   let driverPov = false;
@@ -2258,13 +2250,53 @@ export async function createVillaScene(options: VillaSceneOptions): Promise<Vill
   // Cached TextureLoader for live Shopify merch photos mapped onto glass lockers, held prop, & 3D try-on
   const textureLoader = new THREE.TextureLoader();
   textureLoader.setCrossOrigin('anonymous');
+  const MAX_MERCH_CACHE = isMobile ? 32 : 64;
   const merchTextureCache = new Map<string, THREE.Texture>();
   const merchTexturePending = new Map<string, Promise<THREE.Texture | null>>();
+  const disposeTextureFully = (tex: THREE.Texture | null | undefined) => {
+    if (!tex) return;
+    const img = tex.image as (HTMLCanvasElement | ImageBitmap | undefined);
+    tex.dispose();
+    if (img && typeof HTMLCanvasElement !== 'undefined' && img instanceof HTMLCanvasElement) {
+      releaseCanvas(img);
+    } else if (img && typeof (img as ImageBitmap).close === 'function') {
+      try {
+        (img as ImageBitmap).close();
+      } catch {
+        // Ignore already-closed ImageBitmap
+      }
+    }
+  };
+  const pruneMerchTextureCache = () => {
+    if (merchTextureCache.size <= MAX_MERCH_CACHE) return;
+    const inUse = new Set<THREE.Texture>();
+    villa.lockerBays.forEach((bay) => {
+      const m = bay.garmentMesh?.material as THREE.MeshStandardMaterial | undefined;
+      if (m?.map) inUse.add(m.map);
+    });
+    if (holdingItemSpec) {
+      const front = merchTextureCache.get(holdingItemSpec.frontImageUrl);
+      const back = holdingItemSpec.backImageUrl ? merchTextureCache.get(holdingItemSpec.backImageUrl) : undefined;
+      if (front) inUse.add(front);
+      if (back) inUse.add(back);
+    }
+    for (const [key, tex] of merchTextureCache) {
+      if (merchTextureCache.size <= MAX_MERCH_CACHE) break;
+      if (inUse.has(tex)) continue;
+      merchTextureCache.delete(key);
+      disposeTextureFully(tex);
+    }
+  };
 
   const loadMerchTexture = (url?: string | null): Promise<THREE.Texture | null> => {
     if (!url) return Promise.resolve(null);
     const cached = merchTextureCache.get(url);
-    if (cached) return Promise.resolve(cached);
+    if (cached) {
+      // Refresh insertion order for LRU pruning
+      merchTextureCache.delete(url);
+      merchTextureCache.set(url, cached);
+      return Promise.resolve(cached);
+    }
     const pending = merchTexturePending.get(url);
     if (pending) return pending;
 
@@ -5078,12 +5110,11 @@ export async function createVillaScene(options: VillaSceneOptions): Promise<Vill
       tryingOnItemId,
       focusedPropLabel: povMode === 'first-person' ? focusedPropLabel : null,
       isDancing,
-      passengerRide: passengerRide ? { kind: passengerRide.kind, destName: passengerRide.destName } : null,
       driving: driving ? { name: driving.name, speedMph: Math.round(Math.abs(driving.state.speed) * (driving.state.y < -10 ? 2.24 : 6)), driverPov } : null,
       cityWalk,
       awayFromHouse: driving !== null || cityWalk,
     };
-    const key = `${snap.resolvedPose}|${snap.floor}|${snap.isMoving}|${snap.resolvedTimeSlot}|${snap.skyLabel}|${snap.statusText}|${snap.shoppingSpotLabel ?? ''}|${snap.baggedCount}|${snap.povMode ?? ''}|${snap.view}|${snap.holdingItemId}|${snap.holdingItemFlipped}|${snap.holdingBookingFolder}|${snap.readingWall}|${snap.studioSet}|${snap.roamingRoof}|${snap.canSit}|${snap.sitLabel}|${snap.sittingDown}|${snap.inYard}|${snap.place}|${snap.usingPhone}|${snap.writingBooking}|${snap.tryingOnItemId}|${snap.focusedPropLabel ?? ''}|${snap.isDancing}|${snap.driving ? `${snap.driving.name}:${snap.driving.driverPov ? 1 : 0}` : ''}|${snap.cityWalk ? 1 : 0}|${snap.passengerRide ? `${snap.passengerRide.kind}:${snap.passengerRide.destName}` : ''}|${snap.awayFromHouse ? 1 : 0}`;
+    const key = `${snap.resolvedPose}|${snap.floor}|${snap.isMoving}|${snap.resolvedTimeSlot}|${snap.skyLabel}|${snap.statusText}|${snap.shoppingSpotLabel ?? ''}|${snap.baggedCount}|${snap.povMode ?? ''}|${snap.view}|${snap.holdingItemId}|${snap.holdingItemFlipped}|${snap.holdingBookingFolder}|${snap.readingWall}|${snap.studioSet}|${snap.roamingRoof}|${snap.canSit}|${snap.sitLabel}|${snap.sittingDown}|${snap.inYard}|${snap.place}|${snap.usingPhone}|${snap.writingBooking}|${snap.tryingOnItemId}|${snap.focusedPropLabel ?? ''}|${snap.isDancing}|${snap.driving ? `${snap.driving.name}:${snap.driving.driverPov ? 1 : 0}` : ''}|${snap.cityWalk ? 1 : 0}|${snap.awayFromHouse ? 1 : 0}`;
     // force means "check now", not "re-render the whole modal regardless":
     // 115 forced call sites were bypassing the key gate during play.
     void force;
@@ -6909,9 +6940,11 @@ export async function createVillaScene(options: VillaSceneOptions): Promise<Vill
   window.addEventListener('keyup', onKeyUp);
 
   let contextLostTimer = 0;
+  let contextLossCount = 0;
   const onContextLost = (ev: Event) => {
     ev.preventDefault();
     contextLost = true;
+    contextLossCount += 1;
     // Phones often restore the context within a second; only surface the
     // fallback card if it is still gone after a short grace period.
     window.clearTimeout(contextLostTimer);
@@ -6921,6 +6954,7 @@ export async function createVillaScene(options: VillaSceneOptions): Promise<Vill
     resetPointerState();
     letGoOfJoystick();
     stopLoop();
+    mirrors.release();
     villa.cornerTv.setPaused(true);
   };
   const onContextRestored = () => {
@@ -6929,8 +6963,15 @@ export async function createVillaScene(options: VillaSceneOptions): Promise<Vill
     window.clearTimeout(contextLostTimer);
     options.onContextLostChange?.(false);
     try {
+      // After repeated context losses on a strained GPU, skip heavy PMREM reflection
+      // targets and drop to the safest pixel ratio so the villa keeps running stably.
+      const keepEnv = !isWeakGpu && contextLossCount < 2 && !docHidden && !paused;
       reflections?.dispose();
-      reflections = isWeakGpu ? null : buildReflections();
+      reflections = keepEnv ? buildReflections() : null;
+      if (contextLossCount >= 2 && quality < RATIO_STEPS.length - 1) {
+        quality = RATIO_STEPS.length - 1;
+        renderer.setPixelRatio(RATIO_STEPS[quality]);
+      }
       const envTex = reflections?.texture ?? null;
       scene.environment = envTex;
       for (const mat of shinyMaterials) mat.envMap = envTex;
@@ -6960,6 +7001,7 @@ export async function createVillaScene(options: VillaSceneOptions): Promise<Vill
       villa.cornerTv.setPaused(true);
       stopLoop();
       mirrors.release();
+      pruneMerchTextureCache();
     } else if (!isLoopHalted()) {
       villa.cornerTv.setPaused(false);
       clock.getDelta();
@@ -6973,8 +7015,18 @@ export async function createVillaScene(options: VillaSceneOptions): Promise<Vill
     stopLoop();
     mirrors.release();
   };
+  const onPageShow = () => {
+    if (disposed || !sceneBuildReady) { docHidden = document.hidden; return; }
+    docHidden = document.hidden;
+    if (!isLoopHalted()) {
+      villa.cornerTv.setPaused(false);
+      clock.getDelta();
+      animate();
+    }
+  };
   document.addEventListener('visibilitychange', onVisibilityChange);
   window.addEventListener('pagehide', onPageHide);
+  window.addEventListener('pageshow', onPageShow);
 
   // =========================================================
   // RESPONSIVE RESIZE OBSERVER
@@ -7170,7 +7222,7 @@ export async function createVillaScene(options: VillaSceneOptions): Promise<Vill
     const prevEnvIntensity = scene.environmentIntensity;
     scene.environmentIntensity = THREE.MathUtils.lerp(prevEnvIntensity, reflect, lerpRate);
     if (Math.abs(scene.environmentIntensity - prevEnvIntensity) > 0.0005) {
-      for (const mat of shinyMaterials) mat.envMapIntensity = scene.environmentIntensity * 3.4;
+      for (const mat of shinyMaterials) mat.envMapIntensity = scene.environmentIntensity * 3.85;
       for (const mat of glossMaterials) mat.envMapIntensity = scene.environmentIntensity * 2.4;
     }
     currentBgTop.lerp(targetBgTopColor, lerpRate);
@@ -7580,6 +7632,25 @@ export async function createVillaScene(options: VillaSceneOptions): Promise<Vill
   villa.cobblestoneMat.envMapIntensity = 0.16;
 
   // ---------- Lighter to draw ----------
+  // Drop shadow casting on tiny trims/hardware (< 3.5cm radius) before static batching
+  // so they neither split batches nor cost extra shadow-map vertex work on mobile.
+  const cullScaleScratch = new THREE.Vector3();
+  const cullTinyShadowCasters = (root: THREE.Object3D) => {
+    root.updateWorldMatrix(true, true);
+    root.traverse((obj: any) => {
+      if (!obj.isMesh || !obj.castShadow || obj.isInstancedMesh || obj.isSkinnedMesh) return;
+      const geo = obj.geometry;
+      if (!geo) return;
+      if (!geo.boundingSphere) geo.computeBoundingSphere();
+      if (!geo.boundingSphere) return;
+      obj.getWorldScale(cullScaleScratch);
+      const maxScale = Math.max(Math.abs(cullScaleScratch.x), Math.abs(cullScaleScratch.y), Math.abs(cullScaleScratch.z));
+      if (geo.boundingSphere.radius * maxScale < 0.035) obj.castShadow = false;
+    });
+  };
+  cullTinyShadowCasters(villa.group);
+  cullTinyShadowCasters(cars.group);
+
   const audio = villa.audioProps;
   const villaStandIns = findStandIns(villa.group);
   const carStandIns = findStandIns(cars.group);
@@ -7798,12 +7869,15 @@ export async function createVillaScene(options: VillaSceneOptions): Promise<Vill
       engineNodes = null;
     }
   }
+  let engineStopTimer = 0;
   function stopEngine() {
     if (!engineNodes || !engineCtx) return;
     const nodes = engineNodes;
     engineNodes = null;
     nodes.gain.gain.setTargetAtTime(0, engineCtx.currentTime, 0.08);
-    window.setTimeout(() => {
+    window.clearTimeout(engineStopTimer);
+    engineStopTimer = window.setTimeout(() => {
+      engineStopTimer = 0;
       try { nodes.osc.stop(); nodes.sub.stop(); } catch { /* already stopped */ }
     }, 350);
   }
@@ -7935,156 +8009,9 @@ export async function createVillaScene(options: VillaSceneOptions): Promise<Vill
     return Math.hypot(driving.state.x - (-9.28), driving.state.z - 30) < 42;
   }
   const routeStatePoints = (route: NavRoute) => route.points.map((pt) => ({ x: -pt[0], z: pt[1] + DEEPER }));
-  // ---- Passenger rides: Uber + Nashville bus (Biggs never drives) ----
-  function ensureRideMesh(kind: 'uber' | 'bus'): THREE.Group {
-    if (kind === 'uber') {
-      if (!uberMesh) { uberMesh = buildUberCar(); uberMesh.visible = false; scene.add(uberMesh); }
-      return uberMesh;
-    }
-    if (!busMesh) {
-      busMesh = buildBus(); busMesh.visible = false; scene.add(busMesh);
-      for (const stop of BUS_STOPS) {
-        const dest = NAV_DESTINATIONS.find((d) => d.id === stop.destId);
-        if (!dest) continue;
-        const sign = buildBusStopSign();
-        sign.position.set(-dest.at[0] + 3.2, CITY_STREET_Y, dest.at[1] + DEEPER);
-        scene.add(sign);
-      }
-    }
-    return busMesh;
-  }
-  function startPassengerRide(kind: 'uber' | 'bus') {
-    if (passengerRide || driving) return;
-    if (!cityWalk) {
-      pendingRide = kind;
-      options.onToast?.(kind === 'uber' ? 'Uber will meet you at street level — ride down to Nashville' : 'Bus stop is at street level — ride down to Nashville');
-      return;
-    }
-    const dest = navRoute?.destination ?? NAV_DESTINATIONS.find((d) => d.id === (kind === 'bus' ? 'bus-station' : 'broadway'));
-    if (!dest) return;
-    const at = biggs.root.position;
-    let pickup = { x: at.x, z: at.z };
-    if (kind === 'bus') {
-      // Nearest stop; if he's far from it, point him there first
-      let best: { name: string; x: number; z: number; gap: number } | null = null;
-      for (const stop of BUS_STOPS) {
-        const sd = NAV_DESTINATIONS.find((d) => d.id === stop.destId);
-        if (!sd) continue;
-        const x = -sd.at[0]; const z = sd.at[1] + DEEPER;
-        const gap = Math.hypot(x - at.x, z - at.z);
-        if (!best || gap < best.gap) best = { name: stop.name, x, z, gap };
-      }
-      if (!best) return;
-      if (best.gap > 30) {
-        options.onToast?.(`Nearest bus stop: ${best.name} · ${Math.round(best.gap)}m — walk there, then take the bus`);
-        return;
-      }
-      pickup = { x: best.x, z: best.z };
-    }
-    const route = planRoute({ x: pickup.x, z: pickup.z, y: CITY_STREET_Y }, dest);
-    const points = routeStatePoints(route);
-    if (points.length < 2) { options.onToast?.(`You're already at ${dest.name}`); return; }
-    const group = ensureRideMesh(kind);
-    // Vehicle rolls in from 55m back along the route (or opposite heading)
-    const back = points[Math.min(2, points.length - 1)];
-    const dx = pickup.x - back.x; const dz = pickup.z - back.z;
-    const len = Math.hypot(dx, dz) || 1;
-    const spawn = { x: pickup.x + (dx / len) * 55, z: pickup.z + (dz / len) * 55 };
-    group.position.set(spawn.x, CITY_STREET_Y, spawn.z);
-    group.visible = true;
-    passengerRide = {
-      kind, group,
-      points: [spawn, pickup, ...points.slice(1)],
-      seg: 0, segDist: 0, phase: 'arriving',
-      destName: dest.name,
-      fare: kind === 'bus' ? BUS_FARE : uberFare(route.length),
-      startedAt: performance.now(), wait: 0,
-      yaw: Math.atan2(pickup.x - spawn.x, pickup.z - spawn.z),
-    };
-    options.onToast?.(kind === 'uber' ? `Uber on its way · $${passengerRide.fare} to ${dest.name}` : `Bus coming · $${BUS_FARE} to ${dest.name}`);
-    emitStateSnapshot(true);
-  }
-  function updatePassengerRide(dt: number) {
-    const ride = passengerRide;
-    if (!ride) {
-      if (pendingRide && cityWalk && !driving) { const k = pendingRide; pendingRide = null; startPassengerRide(k); }
-      return;
-    }
-    if (ride.wait > 0) { ride.wait -= dt; return; }
-    const speed = ride.kind === 'bus' ? 11 : 13;
-    let move = speed * dt;
-    while (move > 0 && ride.seg < ride.points.length - 1) {
-      const a = ride.points[ride.seg]; const b = ride.points[ride.seg + 1];
-      const segLen = Math.hypot(b.x - a.x, b.z - a.z);
-      const left = segLen - ride.segDist;
-      if (move < left) { ride.segDist += move; move = 0; }
-      else { move -= left; ride.seg += 1; ride.segDist = 0; }
-    }
-    const a = ride.points[Math.min(ride.seg, ride.points.length - 2)];
-    const b = ride.points[Math.min(ride.seg + 1, ride.points.length - 1)];
-    const segLen = Math.hypot(b.x - a.x, b.z - a.z) || 1;
-    const t = Math.min(1, ride.segDist / segLen);
-    const x = a.x + (b.x - a.x) * t; const z = a.z + (b.z - a.z) * t;
-    const targetYaw = Math.atan2(b.x - a.x, b.z - a.z);
-    let dy = targetYaw - ride.yaw;
-    while (dy > Math.PI) dy -= Math.PI * 2;
-    while (dy < -Math.PI) dy += Math.PI * 2;
-    ride.yaw += dy * Math.min(1, dt * 3.5);
-    const groundY = cityGroundY(x, z, ride.group.position.y - CITY_STREET_Y);
-    ride.group.position.set(x, groundY, z);
-    ride.group.rotation.y = ride.yaw;
-    if (ride.phase === 'arriving' && ride.seg >= 1) {
-      ride.phase = 'riding'; ride.wait = 1.1;
-      options.onToast?.(ride.kind === 'uber' ? 'Your Uber is here — hop in the back' : 'Bus is here — hop on');
-      biggs.playClip('sitFloor', 0.4);
-    }
-    if (ride.phase === 'riding') {
-      const back = ride.kind === 'bus' ? 0.5 : -0.85;
-      const side = ride.kind === 'bus' ? -0.55 : -0.4;
-      const cos = Math.cos(ride.yaw); const sin = Math.sin(ride.yaw);
-      biggs.root.position.set(x + side * cos + back * sin, groundY + (ride.kind === 'bus' ? 0.95 : 0.42), z - side * sin + back * cos);
-      biggs.root.rotation.y = ride.yaw;
-      biggs.root.scale.setScalar(0.55);
-      biggs.root.visible = true;
-    }
-    if (ride.seg >= ride.points.length - 1) {
-      const end = ride.points[ride.points.length - 1];
-      const mins = Math.max(1, Math.round((performance.now() - ride.startedAt) / 60000));
-      const dropCandidates: { x: number; z: number }[] = [
-        { x: end.x + 2.2, z: end.z },
-        { x: end.x - 2.2, z: end.z },
-        { x: end.x, z: end.z + 2.2 },
-        { x: end.x, z: end.z - 2.2 },
-        { x: end.x, z: end.z },
-      ];
-      const dropSpot =
-        dropCandidates.find((sp) => {
-          if (!isCityWalkable(sp.x, sp.z, -4.5)) return false;
-          const solids = getCitySolidsNear(sp.x, sp.z);
-          return !solids.some((r) => sp.x > r.x0 - 0.25 && sp.x < r.x1 + 0.25 && sp.z > r.z0 - 0.25 && sp.z < r.z1 + 0.25);
-        }) ?? { x: end.x, z: end.z };
-      cityWalk = true;
-      chaseReady = false;
-      streetOrbit.active = false;
-      steering = false;
-      waypoints = [];
-      biggs.root.position.set(dropSpot.x, cityGroundY(dropSpot.x, dropSpot.z, 0) + LOWER_Y, dropSpot.z);
-      biggs.root.scale.setScalar(1);
-      biggs.root.visible = povMode !== 'first-person';
-      if (povMode !== 'first-person') biggs.setFirstPersonMode(false);
-      biggs.playClip('showroom', 0.3);
-      options.onToast?.(`Arrived at ${ride.destName} (${ride.kind === 'uber' ? 'Uber' : 'Bus'} $${ride.fare} · ${mins} min) — walk around with the stick`);
-      ride.group.visible = false;
-      passengerRide = null;
-      navRoute = null; navProgress = null;
-      emitDriveHud(1, true);
-      emitStateSnapshot(true);
-    }
-  }
   function drivePromptChoices(): string[] | null {
     const label = drivePromptLabel();
-    if (label === 'Chauffeur · choose your car') return ['Maybach', 'Supercar', 'Uber', 'Bus'];
-    if (label === 'Call Uber · take the bus') return ['Call Uber', 'Take bus'];
+    if (label === 'Chauffeur · choose your car') return ['Maybach', 'Supercar'];
     return null;
   }
   function drivePromptDisabled(): boolean {
@@ -8101,22 +8028,16 @@ export async function createVillaScene(options: VillaSceneOptions): Promise<Vill
       if (!navRoute) return 'Pick a destination';
       return 'Park · get out';
     }
-    if (passengerRide) {
-      const mins = Math.max(1, Math.round((performance.now() - passengerRide.startedAt) / 60000));
-      return passengerRide.phase === 'arriving'
-        ? `${passengerRide.kind === 'uber' ? 'Uber' : 'Bus'} on its way…`
-        : `${passengerRide.kind === 'uber' ? 'Uber' : 'Bus'} · $${passengerRide.fare} · ${passengerRide.destName} · ${mins} min`;
-    }
     if (canChooseCar()) return 'Chauffeur · choose your car';
     const v = nearDriveVehicle();
     if (v) return `Chauffeur · ${v.name}`;
-    if (cityWalk) return 'Call Uber · take the bus';
+    if (cityWalk) return 'Back to the house';
     return null;
   }
   function driveSecondaryPromptLabel(): string | null {
     if (pickupTrip) return 'Cancel';
     if (!driving) {
-      if (cityWalk) return 'Back to the house';
+      if (cityWalk && drivePromptLabel() !== 'Back to the house') return 'Back to the house';
       return null;
     }
     if (Math.abs(driving.state.speed) >= 0.7) return null;
@@ -9338,9 +9259,10 @@ export async function createVillaScene(options: VillaSceneOptions): Promise<Vill
       /* warm-up is best-effort; first use still works without it */
     }
   };
-  // Skip eager GPU shader/texture warmup on mobile and software GPUs so hidden city & car interiors never spike VRAM or trip context loss
+  // Skip eager GPU shader/texture warmup on mobile and software GPUs so hidden city & car interiors never spike VRAM or trip context loss;
+  // on desktop, wait until the opening GLB burst settles so first load stays snappy.
   if (!isMobile && !isSoftwareGpu) {
-    warmupTimer = window.setTimeout(() => scheduleWarmup(warmUpCityAndInteriors), 1200);
+    warmupTimer = window.setTimeout(() => scheduleWarmup(warmUpCityAndInteriors), 3800);
   }
 
   // Stagger secondary room textures: on mobile, museum photos load lazily only when entering/viewing the museum
@@ -9957,7 +9879,7 @@ export async function createVillaScene(options: VillaSceneOptions): Promise<Vill
   /** Moves him for this frame. False when he should carry on by himself. */
   function updateSteering(dt: number): boolean {
     if (slideRide) return true; // the chute has him
-    if (driving || passengerRide?.phase === 'riding') return false;
+    if (driving) return false;
     // Walking to his chosen car: the stick doesn't wander him off — Cancel on the prompt is the way out.
     if (pickupTrip) return false;
     const push = Math.hypot(joystick.x, joystick.y);
@@ -10372,6 +10294,23 @@ export async function createVillaScene(options: VillaSceneOptions): Promise<Vill
   };
 
   let skipFrame = false;
+  let lastMaintenanceAt = performance.now();
+  let wasInNashville = false;
+  const runRuntimeMaintenance = (now: number, inNashvilleNow: boolean) => {
+    const leftNashville = wasInNashville && !inNashvilleNow;
+    wasInNashville = inNashvilleNow;
+    if (leftNashville) {
+      renderer.renderLists.dispose();
+    }
+    if (inNashvilleNow) {
+      mirrors.release();
+    }
+    if (now - lastMaintenanceAt < 45_000) return;
+    lastMaintenanceAt = now;
+    if (fpDragActive || steering) return;
+    pruneMerchTextureCache();
+    renderer.renderLists.dispose();
+  };
   const setPaused = (next: boolean) => {
     if (disposed || next === paused) return;
     paused = next;
@@ -10386,6 +10325,8 @@ export async function createVillaScene(options: VillaSceneOptions): Promise<Vill
       stopLoop();
       // Free mirror & drawing-buffer memory while another full-screen view (e.g. Dress-Up) is on top
       mirrors.release();
+      pruneMerchTextureCache();
+      renderer.renderLists.dispose();
       if (!contextLost && !docHidden && !renderer.getContext().isContextLost()) {
         renderer.setPixelRatio(isMobile ? 0.25 : 0.5);
         renderer.clear();
@@ -10405,7 +10346,8 @@ export async function createVillaScene(options: VillaSceneOptions): Promise<Vill
     rafId = 0;
     if (!isSoftwareGpu) rafId = requestAnimationFrame(() => { rafId = 0; animate(); });
     if (renderer.getContext().isContextLost()) return;
-    watchSpeed(performance.now());
+    const frameNow = performance.now();
+    watchSpeed(frameNow);
     // Nothing going on: half the frames look the same and save battery and heat on a phone
     skipFrame =
       isMobile && !isSoftwareGpu && stillFor > 1.2 && !fpDragActive && !isActive() &&
@@ -10486,7 +10428,6 @@ export async function createVillaScene(options: VillaSceneOptions): Promise<Vill
     let frameTurnRate = 0;
     updatePickupTrip(dt);
     updateDriving(dt);
-    updatePassengerRide(dt);
     // Watchdogs (Mike's phone test: floating, missing car, stuck, camera):
     // feet on the floor and full size whenever he's on foot downstairs,
     // and every car drawn whenever it's on his level
@@ -10537,7 +10478,7 @@ export async function createVillaScene(options: VillaSceneOptions): Promise<Vill
     if (cityWalk) {
       updateNav(dt);
       // Let go of the stick mid-drop and he still lands
-      if (!steered && !driving && passengerRide?.phase !== 'riding' && !biggsBlend) settleCityGround(dt);
+      if (!steered && !driving && !biggsBlend) settleCityGround(dt);
     }
     if (steered) {
       showroomWanderTimer = 0;
@@ -11250,6 +11191,7 @@ export async function createVillaScene(options: VillaSceneOptions): Promise<Vill
     placeIpod();
     updateThingsToUse(activeCam, dt, elapsed);
     const inNashville = (driving !== null && driving.state.y < -10) || cityWalk;
+    runRuntimeMaintenance(frameNow, inNashville);
     const showMuseum = !inNashville && (cutawayEnabled || museumInView());
     if (showMuseum && !museumPhotosRequested) ensureMuseumPhotos();
     rooms.show(
@@ -11837,8 +11779,7 @@ export async function createVillaScene(options: VillaSceneOptions): Promise<Vill
       promptSpamAt = now;
       if (pickupTrip) return;
       const label = drivePromptLabel();
-      if (label === 'Chauffeur · choose your car' || label === 'Call Uber · take the bus') return;
-      if (passengerRide) return;
+      if (label === 'Chauffeur · choose your car') return;
       if (label === 'Pick a destination' || label === 'Pick a destination on the map') {
         if (options.onOpenDestinationPicker) options.onOpenDestinationPicker();
         else options.onToast?.('Tap the map and pick where the chauffeur takes you');
@@ -11864,13 +11805,7 @@ export async function createVillaScene(options: VillaSceneOptions): Promise<Vill
     },
     usePromptChoice: (index: number) => {
       const label = drivePromptLabel();
-      if (label === 'Call Uber · take the bus') {
-        startPassengerRide(index === 0 ? 'uber' : 'bus');
-        return;
-      }
       if (label !== 'Chauffeur · choose your car') return;
-      if (index === 2) { startPassengerRide('uber'); return; }
-      if (index === 3) { startPassengerRide('bus'); return; }
       const names = ['Maybach Two-Tone', 'Turquoise Supercar'];
       const v = driveVehicles.find((car) => car.name === names[index]);
       if (v) chooseCar(v);
@@ -12132,7 +12067,10 @@ export async function createVillaScene(options: VillaSceneOptions): Promise<Vill
     dispose: () => {
       disposed = true;
       clearCrackerBrandingCache();
+      window.clearTimeout(weatherStartTimer);
       window.clearInterval(skyWeatherTimer);
+      window.clearTimeout(skylineWarmupTimer);
+      window.clearTimeout(engineStopTimer);
       stopEngine();
       if (engineCtx) void engineCtx.close().catch(() => {});
       rooms.dispose();
@@ -12142,6 +12080,7 @@ export async function createVillaScene(options: VillaSceneOptions): Promise<Vill
       window.removeEventListener('resize', handleResize);
       document.removeEventListener('visibilitychange', onVisibilityChange);
       window.removeEventListener('pagehide', onPageHide);
+      window.removeEventListener('pageshow', onPageShow);
       controls.removeEventListener('start', onControlsStart);
       controls.removeEventListener('change', onControlsChange);
       controls.removeEventListener('end', onControlsEnd);
@@ -12170,9 +12109,10 @@ export async function createVillaScene(options: VillaSceneOptions): Promise<Vill
       window.clearTimeout(warmupTimer);
       const cancelIdle = (window as unknown as { cancelIdleCallback?: (id: number) => void }).cancelIdleCallback;
       if (warmupIdle && cancelIdle) cancelIdle(warmupIdle);
+      if (skylineWarmupIdle && cancelIdle) cancelIdle(skylineWarmupIdle);
       window.clearTimeout(contextLostTimer);
       mirrors.dispose();
-      merchTextureCache.forEach((t) => t.dispose());
+      merchTextureCache.forEach((t) => disposeTextureFully(t));
       merchTextureCache.clear();
       textures.disposeAll();
       markers.forEach((m) => {
@@ -12188,11 +12128,7 @@ export async function createVillaScene(options: VillaSceneOptions): Promise<Vill
           if ((val as THREE.Texture)?.isTexture && !disposedTex.has(val as THREE.Texture)) {
             const tex = val as THREE.Texture;
             disposedTex.add(tex);
-            const img = tex.image as HTMLCanvasElement | undefined;
-            tex.dispose();
-            if (img && typeof HTMLCanvasElement !== 'undefined' && img instanceof HTMLCanvasElement) {
-              releaseCanvas(img);
-            }
+            disposeTextureFully(tex);
           }
         }
         mat.dispose();

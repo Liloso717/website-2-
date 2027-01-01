@@ -28,7 +28,6 @@ export function buildFrontRooms(): FrontRoomsHandle {
   const rand = seeded(41);
   const paint = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, metalness: 0.04 });
   const leafy = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.86, side: THREE.DoubleSide });
-  const shine = new THREE.MeshBasicMaterial({ vertexColors: true });
 
   const ink = tint(0x1b1f26);
   const teal = tint(0x12646a);
@@ -113,39 +112,9 @@ export function buildFrontRooms(): FrontRoomsHandle {
   plant(-0.05, G, 1.05 + DEEPER, 1.05);
 
   // =========================================================
-  // LOFT: a pool table with room to walk all the way round, and a bar on the wall
+  // LOFT: bar on the wall (pool table moved to rooftop patio deck)
   // =========================================================
   const U = 3.6;
-  // East wall bed/desk bay (Mike: pool table blocking walkway, again):
-  // south loft walkway now 1.31m clear, west corridor 2.06m, lamp follows
-  const tableX = 4.52;
-  const tableZ = -0.38;
-  piece((box, join) => {
-    [-0.95, 0.95].forEach((dz) => [-0.48, 0.48].forEach((dx) => box(0.16, 0.62, 0.16, tableX + dx, U + 0.31, tableZ + dz, ink, 0.02)));
-    box(1.36, 0.2, 2.5, tableX, U + 0.7, tableZ, walnut, 0.04);
-    box(1.1, 0.02, 2.24, tableX, U + 0.808, tableZ, tint(0x0f7f78), 0);
-    // Cushions, with gaps for the pockets
-    [-0.6, 0.6].forEach((dx) => [-0.58, 0.58].forEach((dz) => box(0.1, 0.08, 1.02, tableX + dx, U + 0.84, tableZ + dz, walnut, 0.02)));
-    [-1.17, 1.17].forEach((dz) => box(1.0, 0.08, 0.1, tableX, U + 0.84, tableZ + dz, walnut, 0.02));
-    [-0.56, 0.56].forEach((dx) => [-1.13, 0, 1.13].forEach((dz) => join.add(place(new THREE.CylinderGeometry(0.062, 0.062, 0.012, 18), tableX + dx, U + 0.822, tableZ + dz), ink)));
-    // Balls racked, and the cue ball waiting
-    const colors = [0xf4b93a, 0x2456c9, 0xd83a34, 0x6b2fa8, 0xe2622a, 0x1c7a45, 0x7a2230, 0x16181d, 0xf4b93a, 0x2456c9];
-    let k = 0;
-    for (let r = 0; r < 4; r++)
-      for (let c = 0; c <= r; c++) join.add(place(new THREE.SphereGeometry(0.036, 14, 10), tableX + (c - r / 2) * 0.074, U + 0.854, tableZ - 0.5 - r * 0.065), tint(colors[k++]));
-    join.add(place(new THREE.SphereGeometry(0.036, 14, 10), tableX + 0.06, U + 0.854, tableZ + 0.62), tint(0xffffff));
-    // A cue lying across the corner
-    join.add(place(new THREE.CylinderGeometry(0.008, 0.015, 1.4, 10).rotateX(Math.PI / 2).rotateY(0.35), tableX + 0.3, U + 0.9, tableZ + 0.35), tint(0xe0b878));
-  });
-  // Long lamp over it, hung from the steel
-  const lamp = new Joiner();
-  lamp.add(place(softBox(0.3, 0.09, 1.7, 0.03, 1), tableX, U + 2.0, tableZ), ink);
-  [-0.7, 0.7].forEach((dz) => lamp.add(place(new THREE.CylinderGeometry(0.008, 0.008, 0.86, 6), tableX, U + 2.47, tableZ + dz), ink));
-  const lampMesh = new THREE.Mesh(lamp.build(), paint);
-  overhead.add(lampMesh);
-  const lampGlow = new Joiner();
-  lampGlow.add(place(softBox(0.22, 0.012, 1.6, 0.004, 1), tableX, U + 1.95, tableZ), tint(0xffe2b4, 1.3));
-  overhead.add(new THREE.Mesh(lampGlow.build(), shine));
 
   // The bar, along the left wall past the doorway
   const barZ = 6.15;

@@ -139,11 +139,11 @@ export function createMirrors(specs: MirrorSpec[], { renderer, scene, isMobile, 
   // Render-target fallback ladder. Desktop uses HalfFloat + MSAA + mipmaps when supported.
   // Mobile starts directly at UnsignedByte without MSAA/mipmaps to prevent HalfFloat+MSAA
   // framebuffer OOM and WebGL context loss on iOS WebKit and low-RAM mobile GPUs.
-  let targetLevel = floats ? 0 : 1;
+  let targetLevel = isMobile ? 2 : floats ? 0 : 1;
   const makeTarget = (wide: number) => {
     const target = new THREE.WebGLRenderTarget(wide, tall, {
       type: targetLevel === 0 ? THREE.HalfFloatType : THREE.UnsignedByteType,
-      samples: targetLevel < 2 ? (isMobile ? 2 : 4) : 0,
+      samples: targetLevel < 2 ? 4 : 0,
     });
     target.texture.generateMipmaps = targetLevel < 2;
     target.texture.minFilter = targetLevel < 2 ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter;

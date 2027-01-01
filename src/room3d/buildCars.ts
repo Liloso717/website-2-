@@ -42,16 +42,16 @@ export function buildDrivewayCars(): DrivewayCarsHandle {
   const carClickTargets: THREE.Object3D[] = [];
 
   const tintedGlassMat = new THREE.MeshPhysicalMaterial({
-    color: 0x151c26,
-    roughness: 0.12,
-    metalness: 0.18,
-    clearcoat: 0.85,
-    clearcoatRoughness: 0.12,
+    color: 0x131a24,
+    roughness: 0.08,
+    metalness: 0.22,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.06,
   });
   const chromeMat = new THREE.MeshStandardMaterial({
-    color: 0xe6ecf2,
-    roughness: 0.16,
-    metalness: 0.92,
+    color: 0xebf0f5,
+    roughness: 0.1,
+    metalness: 0.96,
   });
 
   // =========================================================
@@ -66,17 +66,17 @@ export function buildDrivewayCars(): DrivewayCarsHandle {
 
   const champagneLowerMat = new THREE.MeshPhysicalMaterial({
     color: 0xdecbb5,
-    roughness: 0.26,
-    metalness: 0.55,
-    clearcoat: 0.85,
-    clearcoatRoughness: 0.16,
+    roughness: 0.22,
+    metalness: 0.58,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.09,
   });
   const copperUpperMat = new THREE.MeshPhysicalMaterial({
     color: 0x9b644a,
-    roughness: 0.24,
-    metalness: 0.62,
-    clearcoat: 0.88,
-    clearcoatRoughness: 0.14,
+    roughness: 0.2,
+    metalness: 0.66,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.08,
   });
 
   // Lower champagne body
@@ -202,10 +202,10 @@ export function buildDrivewayCars(): DrivewayCarsHandle {
 
   const tealPaintMat = new THREE.MeshPhysicalMaterial({
     color: 0x16a7be,
-    roughness: 0.26,
-    metalness: 0.42,
-    clearcoat: 0.72,
-    clearcoatRoughness: 0.22,
+    roughness: 0.22,
+    metalness: 0.5,
+    clearcoat: 0.95,
+    clearcoatRoughness: 0.08,
   });
   const darkIntakeMat = new THREE.MeshStandardMaterial({
     color: 0x14181e,

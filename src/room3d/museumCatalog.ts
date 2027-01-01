@@ -57,11 +57,11 @@ const boardroomUrl = '/assets/aistudio/temp_image_209A0C9C-96B0-4974-81B6-EB93BB
 // Real-life human Biggs IRL photos for the 2F Museum walls
 const irlChildhoodUrl = '/assets/aistudio/IMG_4375_2f1f7a27.jpeg';
 const irlGraduationUrl = '/assets/aistudio/IMG_1617_ac3c0f1b.jpeg';
-const irlOceanUrl = '/assets/aistudio/IMG_4869_d628a7ee.png';
-const irlGulchSkylineUrl = '/assets/aistudio/IMG_3523_f7a743dc.jpeg';
-const irlGulchWSignUrl = '/assets/aistudio/IMG_3524_2014f502.jpeg';
-const irlDaybedLoungeUrl = '/assets/aistudio/IMG_3237_3ed8b92b.jpeg';
-const irlBroadwayCrosswalkUrl = '/assets/aistudio/Untitled-4_9ac06774.jpeg';
+const irlOceanUrl = '/assets/villa/irl-ocean.webp';
+const irlGulchSkylineUrl = '/assets/villa/irl-gulch-skyline.webp';
+const irlGulchWSignUrl = '/assets/villa/irl-gulch-w-sign.webp';
+const irlDaybedLoungeUrl = '/assets/villa/irl-daybed-lounge.webp';
+const irlBroadwayCrosswalkUrl = '/assets/villa/irl-broadway-crosswalk.webp';
 import monochromeUrl from '../assets/images/villa_photo_monochrome.webp';
 import onsetUrl from '../assets/images/villa_photo_onset.webp';
 import portraitUrl from '../assets/images/villa_photo_portrait.webp';

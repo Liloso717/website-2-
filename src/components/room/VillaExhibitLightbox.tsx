@@ -258,6 +258,7 @@ export const VillaExhibitLightbox = React.memo(function VillaExhibitLightbox({
               key={activePhoto.item}
               src={activePhoto.url}
               alt={activePhoto.title}
+              decoding="async"
               referrerPolicy="no-referrer"
               className="max-h-[54dvh] sm:max-h-[58dvh] max-w-full w-auto h-auto object-contain rounded-lg border border-white/10 shadow-[0_14px_36px_rgba(0,0,0,0.55)]"
             />
@@ -266,6 +267,7 @@ export const VillaExhibitLightbox = React.memo(function VillaExhibitLightbox({
               key={activeChannel.id}
               src={activeChannel.videoUrl}
               poster={activeChannel.coverUrl}
+              preload="metadata"
               controls
               autoPlay
               muted
@@ -328,6 +330,7 @@ export const VillaExhibitLightbox = React.memo(function VillaExhibitLightbox({
                         src={photo.url}
                         alt={photo.title}
                         loading="lazy"
+                        decoding="async"
                         referrerPolicy="no-referrer"
                         className="w-full h-full object-cover"
                       />
