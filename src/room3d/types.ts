@@ -158,7 +158,7 @@ export interface RoomSceneStateSnapshot {
   tryingOnItemId?: string | null;
   focusedPropLabel?: string | null;
   isDancing?: boolean;
-  driving?: { name: string; speedMph: number; driverPov?: boolean } | null;
+  driving?: { name: string; speedMph: number; driverPov?: boolean; arriving?: boolean } | null;
   /** On foot at Nashville street level (free-roam map + orbit apply) */
   cityWalk?: boolean;
   /** In a car or out in Nashville — the house TV remote and its sound stay in the house */
