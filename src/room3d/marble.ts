@@ -5,6 +5,7 @@
 
 import * as THREE from 'three';
 import { releaseCanvas } from '../dressup/utils/mobilePerf';
+import { useRichGraphics } from './graphicsDetail';
 
 /**
  * Mike's floor, from his reference photo: glossy teal epoxy resin with deep
@@ -201,6 +202,24 @@ const DECODE = `
 let sharedPour: THREE.DataTexture | undefined;
 const pour = () => (sharedPour ??= pourEpoxy());
 
+
+/**
+ * Rich detail for the epoxy (skipped on Light Mode and old weak GPUs): the pour gets gentle relief, so the
+ * swirls and the tiger stripes catch the light like resin with depth instead of a flat print. It uses the
+ * colour already worked out plus screen-space derivatives, so no extra texture reads. Tiger colours stay.
+ */
+const RICH_RELIEF = /* glsl */ `
+  {
+    float reliefH = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
+    vec3 dpdx = dFdx(-vViewPosition);
+    vec3 dpdy = dFdy(-vViewPosition);
+    vec3 r1 = cross(dpdy, normal);
+    vec3 r2 = cross(normal, dpdx);
+    float det = dot(dpdx, r1);
+    vec3 grad = sign(det) * (dFdx(reliefH) * r1 + dFdy(reliefH) * r2);
+    normal = normalize(abs(det) * normal - grad * 0.9);
+  }`;
+
 export function createMarbleFloors(): MarbleFloors {
   const picture = { value: pour() };
 
@@ -214,7 +233,8 @@ export function createMarbleFloors(): MarbleFloors {
       envMapIntensity: 1.35,
     });
     mat.userData.noZoneGlow = true;
-    mat.customProgramCacheKey = () => 'epoxy-floor';
+    const rich = useRichGraphics();
+    mat.customProgramCacheKey = () => (rich ? 'epoxy-floor-rich' : 'epoxy-floor');
     mat.onBeforeCompile = (shader: any) => {
       shader.uniforms.epoxy = picture;
       shader.vertexShader = shader.vertexShader
@@ -231,9 +251,11 @@ export function createMarbleFloors(): MarbleFloors {
     // a mipmapped texture is another old-Intel-Mac wrong-colour path, and
     // nothing here needs it
     vec3 poured = epoxyDecode(texture(epoxy, at).rgb);
+    ${rich ? 'poured = clamp((poured - vec3(0.10)) * 1.14 + vec3(0.10), 0.0, 1.0);' : ''}
     diffuseColor.rgb *= poured;
   }`
         );
+      if (rich) shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + RICH_RELIEF);
     };
     return mat;
   };
@@ -487,8 +509,10 @@ function makeEpoxyTiger(solid: boolean, strongPrint: boolean, clearer = false): 
     releaseStripesUniform();
   });
   mat.userData.noZoneGlow = true;
+  const rich = useRichGraphics();
   mat.customProgramCacheKey = () =>
-    solid ? 'solid-tiger-epoxy-floor' : clearer ? 'epoxy-tiger-roof-floor' : strongPrint ? 'epoxy-tiger-floor' : 'epoxy-tiger-wall';
+    (solid ? 'solid-tiger-epoxy-floor' : clearer ? 'epoxy-tiger-roof-floor' : strongPrint ? 'epoxy-tiger-floor' : 'epoxy-tiger-wall') +
+    (rich ? '-rich' : '');
   mat.onBeforeCompile = (shader: any) => {
     shader.uniforms.epoxy = epoxy;
     shader.uniforms.stripes = stripes;
@@ -521,6 +545,7 @@ function makeEpoxyTiger(solid: boolean, strongPrint: boolean, clearer = false): 
     // dark-teal-on-teal vanishes into the swirls
     float tiger = 1.0 - smoothstep(${strongPrint ? '0.15, 0.30' : '0.13, 0.24'}, dot(print, vec3(0.2126, 0.7152, 0.0722)));
     diffuseColor.rgb = mix(poured${strongPrint ? ' * 1.06' : ''}, print${strongPrint ? ' * 0.30' : ''}, tiger);
+
     ${
       solid
         ? ''
@@ -536,6 +561,7 @@ function makeEpoxyTiger(solid: boolean, strongPrint: boolean, clearer = false): 
     }
   }`
       );
+    if (rich) shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + RICH_RELIEF);
   };
   return mat;
 }

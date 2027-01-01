@@ -4,6 +4,7 @@
  */
 
 import * as THREE from 'three';
+import { useRichGraphics } from './graphicsDetail';
 import { Joiner, leaves, place, seeded, tint, type Tint } from '../squads/shapes';
 import { buildSmoothBottle } from './buildHandProps';
 import { BAR, ROOF } from './houseSize';
@@ -169,7 +170,7 @@ export function buildHydrationBar(): THREE.Group {
   [-1, 1].forEach((end) => {
     const z = Z + end * (L / 2 + 0.42);
     post(0.17, 0.4, BX - 0.02, Y + 0.2, z, deepTeal, solid, 20);
-    [0.62, 0.9].forEach((h, i) => green.add(place(leaves(rand, 0.27 - i * 0.07, 2, 70), BX - 0.02, Y + h, z), tint(0x3f7d45, 0.9 + i * 0.2)));
+    [0.62, 0.9].forEach((h, i) => green.add(place(leaves(rand, 0.27 - i * 0.07, 2, 70, useRichGraphics()), BX - 0.02, Y + h, z), tint(0x3f7d45, 0.9 + i * 0.2)));
   });
 
   const finish = (joiner: Joiner, mat: THREE.Material, shadow: boolean) => {

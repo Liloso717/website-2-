@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { useRichGraphics } from './graphicsDetail';
 import { drawPcFeed, type BiggsPost } from './socialScreens';
 import { extractCanvasRgbaAndRelease, releaseCanvas } from '../dressup/utils/mobilePerf';
 
@@ -108,7 +109,9 @@ export function createVillaTextures(isMobile = false): VillaTextures {
   // 1. Cobblestone paver driveway (color + bump) matching IMG_4312
   const [cobCanvas, cobCtx] = makeCanvas(512, 512, archScale);
   const [cobBumpCanvas, cobBumpCtx] = makeCanvas(512, 512, bumpScale);
-  cobCtx.fillStyle = '#554e46';
+  // Rich detail: cleaner, lighter stone and joints, so the paving reads as stone rather than mud
+  const richGround = useRichGraphics();
+  cobCtx.fillStyle = richGround ? '#8d857a' : '#554e46';
   cobCtx.fillRect(0, 0, 512, 512);
   cobBumpCtx.fillStyle = '#181818';
   cobBumpCtx.fillRect(0, 0, 512, 512);
@@ -118,7 +121,9 @@ export function createVillaTextures(isMobile = false): VillaTextures {
   const cols = 8;
   const rowH = 512 / rows;
   const colW = 512 / cols;
-  const tones = ['#a89b8b', '#988c7d', '#8e8374', '#b2a695', '#827769', '#a29584', '#9c8f7f'];
+  const tones = richGround
+    ? ['#b9ad9c', '#ab9f8f', '#a2978a', '#c3b7a6', '#978d80', '#b3a695', '#ada08f']
+    : ['#a89b8b', '#988c7d', '#8e8374', '#b2a695', '#827769', '#a29584', '#9c8f7f'];
 
   for (let r = 0; r < rows; r++) {
     const offset = (r % 2) * (colW * 0.5);
@@ -198,17 +203,18 @@ export function createVillaTextures(isMobile = false): VillaTextures {
   // 2b. Manicured architectural villa lawn (mower-stripe variation + grass blade stipple & bump)
   const [lawnCanvas, lawnCtx] = makeCanvas(512, 512, bumpScale);
   const [lawnBumpCanvas, lawnBumpCtx] = makeCanvas(512, 512, bumpScale);
-  lawnCtx.fillStyle = '#4e6f3d';
+  const richLawn = useRichGraphics();
+  lawnCtx.fillStyle = richLawn ? '#4a7238' : '#4e6f3d';
   lawnCtx.fillRect(0, 0, 512, 512);
   // Soft alternating estate mower bands
   for (let b = 0; b < 4; b++) {
-    lawnCtx.fillStyle = b % 2 === 0 ? 'rgba(114, 152, 78, 0.22)' : 'rgba(42, 66, 32, 0.14)';
+    lawnCtx.fillStyle = b % 2 === 0 ? (richLawn ? 'rgba(126, 168, 82, 0.36)' : 'rgba(114, 152, 78, 0.22)') : (richLawn ? 'rgba(34, 60, 26, 0.26)' : 'rgba(42, 66, 32, 0.14)');
     lawnCtx.fillRect(0, b * 128, 512, 128);
   }
   lawnBumpCtx.fillStyle = '#808080';
   lawnBumpCtx.fillRect(0, 0, 512, 512);
   const randLawn = seededRand(8821);
-  const bladeCount = isMobile ? 2200 : 4800;
+  const bladeCount = (isMobile ? 2200 : 4800) * (richLawn ? 2 : 1);
   const grassPalette = ['#5e8247', '#4b6c39', '#6b9150', '#3f5d31', '#779957'];
   for (let i = 0; i < bladeCount; i++) {
     const gx = randLawn() * 512;

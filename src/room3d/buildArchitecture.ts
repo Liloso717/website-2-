@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { useRichGraphics } from './graphicsDetail';
 import { buildEntryHall, type EntryHallHandle } from './buildEntryHall';
 import { buildCloset, type ClosetHandle } from './buildCloset';
 import { buildFrontRooms } from './buildFrontRooms';
@@ -272,6 +273,13 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
     clearcoat: 0.65,
     clearcoatRoughness: 0.12,
   });
+  if (useRichGraphics()) {
+    // Rich detail: gold trim and frames pick up the room and the lights instead of looking like flat yellow paint
+    brushedGoldMat.roughness = 0.12;
+    brushedGoldMat.clearcoat = 1;
+    brushedGoldMat.clearcoatRoughness = 0.06;
+    brushedGoldMat.envMapIntensity = 1.9;
+  }
   const glassMat = new THREE.MeshPhysicalMaterial({
     color: 0xbdd4df,
     roughness: 0.05,

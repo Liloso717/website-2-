@@ -4,6 +4,7 @@
  */
 
 import * as THREE from 'three';
+import { useRichGraphics } from './graphicsDetail';
 import { Joiner, leaves, place, seeded, tint, type Tint } from '../squads/shapes';
 import { buildHydrationBar } from './buildHydrationBar';
 import { buildAquarium } from './buildAquarium';
@@ -140,7 +141,7 @@ export function buildRoofDeck(): RoofDeckHandle {
   // Plants in two corners, and string lights over it all
   [[x1 - 0.45, z0 + 0.45], [x1 - 0.45, z1 - 0.45]].forEach(([x, z]) => {
     box(solid, 0.46, 0.44, 0.46, x, Y + 0.22, z, ink, 0.02);
-    [0.72, 1.05, 1.34].forEach((up, i) => green.add(place(leaves(rand, 0.34 - i * 0.06, 2, 80), x, Y + up, z), tint(0x44784d, 0.85 + i * 0.13)));
+    [0.72, 1.05, 1.34].forEach((up, i) => green.add(place(leaves(rand, 0.34 - i * 0.06, 2, 80, useRichGraphics()), x, Y + up, z), tint(0x44784d, 0.85 + i * 0.13)));
   });
   const POST = 2.35;
   const corners: [number, number][] = [[x0 + 0.1, z0 + 0.15], [x1 - 0.14, z0 + 0.15], [x1 - 0.14, z1 - 0.12], [x0 + 0.1, z1 - 0.12]];

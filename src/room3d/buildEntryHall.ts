@@ -4,6 +4,7 @@
  */
 
 import * as THREE from 'three';
+import { useRichGraphics } from './graphicsDetail';
 import { Joiner, leaves, place, seeded, tint, type Tint } from '../squads/shapes';
 import { DOOR } from './buildBackyard';
 import { BACK_WAY, CLOSET, DEEPER, FRONT_DOOR, HALL, HALL_DOORWAY, LANDING_DOORWAY, LANDING_WAY, STAIRS } from './houseSize';
@@ -95,7 +96,7 @@ export function buildEntryHall({ black, gold, glow, plaster, floor }: HallMateri
   // One tall plant, in the far corner, clear of the doors and the doorways
   solid.add(place(new THREE.CylinderGeometry(0.2, 0.15, 0.42, 20), HALL.x0 + 0.27, 0.27, HALL.z0 + 0.3), ink);
   const green = new Joiner();
-  [0.9, 1.3, 1.7].forEach((y, i) => green.add(place(leaves(rand, 0.26 - i * 0.04, 2, 70), HALL.x0 + 0.27, y, HALL.z0 + 0.3), tint(0x3f7048, 0.85 + i * 0.12)));
+  [0.9, 1.3, 1.7].forEach((y, i) => green.add(place(leaves(rand, 0.26 - i * 0.04, 2, 70, useRichGraphics()), HALL.x0 + 0.27, y, HALL.z0 + 0.3), tint(0x3f7048, 0.85 + i * 0.12)));
   // Two steel lamps
   [3.1, 5.1].forEach((z) => {
     solid.add(place(new THREE.CylinderGeometry(0.01, 0.01, 0.36, 6), midX, 2.98, z), ink);
