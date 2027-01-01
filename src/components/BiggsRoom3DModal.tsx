@@ -1820,6 +1820,7 @@ export function BiggsRoom3DModal({
   // Keep joystick visible while playing radio music so Biggs can keep walking around (only hide for full-hand iPod).
   const joystickShown =
     !hudHidden && !isPanelOpen && !quickBooking && !snapshot.holdingBookingFolder && !biggsMenu && !bagDrawerOpen && !lookbookOpen && !careerTab && activeAudioDevice !== 'ipod' && !snapshot.driving;
+  const [jogOn, setJogOn] = useState(false);
   const moveBiggs = useCallback((x: number, y: number) => controllerRef.current?.setJoystick(x, y), []);
   const pickNavDestination = useCallback((id: string | null) => controllerRef.current?.setNavDestination(id), []);
   const dropNavWaypoint = useCallback((at: [number, number] | null) => controllerRef.current?.setNavWaypoint(at), []);
@@ -1828,6 +1829,21 @@ export function BiggsRoom3DModal({
     setActiveAudioDevice((cur) => (cur === 'radio' ? null : cur));
     onTriggerHaptic?.(8);
   }, [onTriggerHaptic]);
+  const toggleJog = useCallback(() => {
+    setJogOn((prev) => {
+      const next = !prev;
+      controllerRef.current?.setJogging(next);
+      return next;
+    });
+    setShowHint(false);
+    onTriggerHaptic?.(8);
+  }, [onTriggerHaptic]);
+  useEffect(() => {
+    if (!joystickShown && jogOn) {
+      setJogOn(false);
+      controllerRef.current?.setJogging(false);
+    }
+  }, [joystickShown, jogOn]);
 
   const isClothingHudVisible =
     clothingHudActive &&
@@ -2641,14 +2657,34 @@ export function BiggsRoom3DModal({
         </div>
       )}
 
-      {/* INDEPENDENT BOTTOM-LEFT JOYSTICK — anchored to corner so bottom action bars never push it over Biggs */}
+      {/* INDEPENDENT BOTTOM-LEFT JOYSTICK + JOG TOGGLE — anchored to corner so bottom action bars never push it over Biggs */}
       {joystickShown && !closet && !showtime && (
-        <VillaJoystick
-          isDarkSky={isDarkSky}
-          small={snapshot.readingWall}
-          onMove={moveBiggs}
-          onGrab={grabJoystick}
-        />
+        <>
+          {!snapshot.readingWall && (
+            <button
+              type="button"
+              onClick={toggleJog}
+              aria-pressed={jogOn}
+              aria-label={jogOn ? 'Stop jogging' : 'Toggle jog'}
+              title="Jog (or hold Shift)"
+              className={`pointer-events-auto fixed left-2.5 sm:left-4 bottom-[calc(env(safe-area-inset-bottom,0px)+192px)] sm:bottom-[calc(env(safe-area-inset-bottom,0px)+240px)] z-20 min-w-[64px] h-9 px-3 rounded-full border text-[11px] font-black uppercase tracking-wider select-none cursor-pointer active:scale-95 transition-all whitespace-nowrap ${
+                jogOn
+                  ? 'bg-[#0C3A3D] text-[#F4D482] border-[#D8B15A] shadow-[0_6px_18px_rgba(0,0,0,0.35)]'
+                  : isDarkSky
+                  ? 'bg-black/40 text-white border-white/30 hover:bg-black/55'
+                  : 'bg-white/80 text-[#0C3A3D] border-slate-900/20 shadow-[0_4px_14px_rgba(0,0,0,0.16)] hover:bg-white/95'
+              }`}
+            >
+              {jogOn ? 'Jog ON' : 'Jog'}
+            </button>
+          )}
+          <VillaJoystick
+            isDarkSky={isDarkSky}
+            small={snapshot.readingWall}
+            onMove={moveBiggs}
+            onGrab={grabJoystick}
+          />
+        </>
       )}
 
       {/* BOTTOM FLOATING DOCK — CONTEXTUAL AUDIO DECK, SINGLE-PIECE HUD, BAG, OR MINIMAL POV/CAMERA */}

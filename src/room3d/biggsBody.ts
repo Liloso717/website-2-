@@ -77,19 +77,18 @@ function shrinkTextureIfNeeded(
     releaseCanvas(canvas);
     return tex;
   }
-  ctx.drawImage(img as CanvasImageSource, 0, 0, nw, nh);
-  if (typeof (img as ImageBitmap).close === 'function') {
-    try {
-      (img as ImageBitmap).close();
-    } catch {
-      // Ignore already-closed ImageBitmap
-    }
+  try {
+    ctx.drawImage(img as CanvasImageSource, 0, 0, nw, nh);
+  } catch {
+    releaseCanvas(canvas);
+    return tex;
   }
   if (isMobile) {
     const baked = extractCanvasRgbaAndRelease(canvas);
     if (baked) {
       const dt = new THREE.DataTexture(baked.data, baked.width, baked.height, THREE.RGBAFormat, THREE.UnsignedByteType);
       dt.colorSpace = tex.colorSpace;
+      dt.channel = tex.channel;
       dt.flipY = tex.flipY;
       dt.wrapS = tex.wrapS;
       dt.wrapT = tex.wrapT;
@@ -102,8 +101,15 @@ function shrinkTextureIfNeeded(
       dt.magFilter = THREE.LinearFilter;
       dt.anisotropy = anisotropy;
       dt.needsUpdate = true;
-      tex.dispose();
       return dt;
+    }
+    return tex;
+  }
+  if (typeof (img as ImageBitmap).close === 'function') {
+    try {
+      (img as ImageBitmap).close();
+    } catch {
+      // Ignore already-closed ImageBitmap
     }
   }
   tex.image = canvas;
@@ -170,37 +176,54 @@ export function loadBiggsBody(
           gltf.scene.traverse((o) => {
             if ((o as THREE.SkinnedMesh).isSkinnedMesh) found.push(o as THREE.SkinnedMesh);
           });
-          // Keep color albedo sharp while capping secondary normal/AO/roughness maps so GPU RAM stays lean
-          const resizedTextures = new Set<THREE.Texture>();
+          // Keep color albedo sharp while capping secondary normal/AO/roughness maps so GPU RAM stays lean.
+          // Map original -> resized texture so shared ORM textures (roughnessMap/metalnessMap/aoMap on BiggsHead)
+          // are resized ONCE and never drawn from a closed ImageBitmap.
+          const remappedTextures = new Map<THREE.Texture, THREE.Texture>();
+          const retiredTextures = new Set<THREE.Texture>();
+          const seenMaterials = new Set<THREE.Material>();
+          const resizeSlot = (
+            sm: THREE.MeshStandardMaterial,
+            slot: 'map' | 'normalMap' | 'roughnessMap' | 'metalnessMap' | 'aoMap' | 'emissiveMap',
+            limit: number
+          ) => {
+            const orig = sm[slot];
+            if (!orig) return;
+            const existing = remappedTextures.get(orig);
+            if (existing) {
+              sm[slot] = existing;
+              return;
+            }
+            const nextTex = shrinkTextureIfNeeded(orig, limit, anisotropy, isMobile, createdCanvases) || orig;
+            remappedTextures.set(orig, nextTex);
+            sm[slot] = nextTex;
+            if (nextTex !== orig) {
+              retiredTextures.add(orig);
+            }
+          };
+
           found.forEach((mesh) => {
             const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
             mats.forEach((mat) => {
-              if (!mat) return;
+              if (!mat || seenMaterials.has(mat)) return;
+              seenMaterials.add(mat);
               const sm = mat as THREE.MeshStandardMaterial;
               if (sm.name === 'BiggsGold') {
                 sm.envMapIntensity = 1.85;
               } else if (sm.name === 'BiggsHead') {
                 sm.envMapIntensity = 1.0;
+                // BiggsHead's baked AO averages ~0.58 vs ~0.84 on the body texture;
+                // soften aoMapIntensity so his face, neck, and locs match his shoulders and never turn dark.
+                sm.aoMapIntensity = 0.42;
               }
-              if (sm.map && !resizedTextures.has(sm.map)) {
-                const nextTex = shrinkTextureIfNeeded(sm.map, maxColorSize, anisotropy, isMobile, createdCanvases);
-                if (nextTex) {
-                  sm.map = nextTex;
-                  resizedTextures.add(nextTex);
-                }
-              }
+              resizeSlot(sm, 'map', maxColorSize);
               (['normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'emissiveMap'] as const).forEach((slot) => {
-                const tex = sm[slot];
-                if (tex && !resizedTextures.has(tex)) {
-                  const nextTex = shrinkTextureIfNeeded(tex, maxDataSize, anisotropy, isMobile, createdCanvases);
-                  if (nextTex) {
-                    sm[slot] = nextTex;
-                    resizedTextures.add(nextTex);
-                  }
-                }
+                resizeSlot(sm, slot, maxDataSize);
               });
             });
           });
+          // Dispose replaced textures/bitmaps only after every material slot has been swapped
+          retiredTextures.forEach((tex) => disposeTextureBacking(tex));
 
           // Big enough for any pose, so it never drops out of view
           const reach = new THREE.Sphere(new THREE.Vector3(0, 0.9, 0), 1.7);
