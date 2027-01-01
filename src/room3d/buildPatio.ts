@@ -4,6 +4,7 @@
  */
 
 import * as THREE from 'three';
+import { useRichGraphics } from './graphicsDetail';
 import sealUrl from '../assets/images/villa_seal_512.webp';
 import { Joiner, leaves, palm, place, seeded, tint, type Tint } from '../squads/shapes';
 import { buildSmoothBottle } from './buildHandProps';
@@ -487,7 +488,7 @@ export function buildPatio(): PatioHandle {
     for (let i = 0; i < many; i++) {
       const t = (i + 0.5) / many - 0.5;
       green.add(
-        place(leaves(rand, 0.2 + rand() * 0.06, 2, 40), x + (w > d ? t * w : 0), 0.56 + rand() * 0.08, z + (w > d ? 0 : t * d)),
+        place(leaves(rand, 0.2 + rand() * 0.06, 2, 40, useRichGraphics()), x + (w > d ? t * w : 0), 0.56 + rand() * 0.08, z + (w > d ? 0 : t * d)),
         tint(rand() < 0.5 ? 0x4f9440 : 0x3d7f3b, 0.9 + rand() * 0.4),
         (y) => 0.55 + y * 0.7
       );

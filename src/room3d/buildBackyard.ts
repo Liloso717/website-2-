@@ -4,6 +4,7 @@
  */
 
 import * as THREE from 'three';
+import { useRichGraphics } from './graphicsDetail';
 import { Joiner, leaves, paintGameSign, palm, place, seeded, TEAM_HEX, tint, type Tint } from '../squads/shapes';
 import { BACK_WINDOWS, wallPieces } from './houseSize';
 import { BLANK_ROOM_DOOR } from './buildBlankRoom';
@@ -409,7 +410,7 @@ export function buildBackyard(): BackyardHandle {
       part(long, 0.36, deep, 0.22, tint(0xb9684a), 0.05);
       for (let i = 0; i < 6; i++) {
         const lx = x + -long / 2 + 0.22 + (i * (long - 0.44)) / 5;
-        green.add(place(leaves(rand, 0.25 + rand() * 0.06, 2, 46), lx, 0.56 + rand() * 0.06, z), tint(rand() < 0.5 ? 0x4f9440 : 0x3d7f3b, 0.9 + rand() * 0.4), (y) => 0.5 + y * 0.8);
+        green.add(place(leaves(rand, 0.25 + rand() * 0.06, 2, 46, useRichGraphics()), lx, 0.56 + rand() * 0.06, z), tint(rand() < 0.5 ? 0x4f9440 : 0x3d7f3b, 0.9 + rand() * 0.4), (y) => 0.5 + y * 0.8);
       }
     } else if (kind === 'speakers') {
       [0, 0.62].forEach((up, i) => {

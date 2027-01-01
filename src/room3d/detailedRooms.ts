@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { createGltfLoader } from '../utils/gltfLoader';
 import { isMobileOrLowMemDevice } from '../dressup/utils/mobilePerf';
+import { useRichGraphics } from './graphicsDetail';
 import { DEEPER } from './houseSize';
 import { lightForGallery } from './galleryLight';
 import { extractDetailedCars, type DetailedDriveCar } from './detailedCars';
@@ -76,8 +77,102 @@ export interface DetailedRoomsHandle {
  * joined per area, and are what you see until the file is in, from far away, and if it can't be loaded.
  * They always take the taps, which is far quicker to check.
  */
+
+/**
+ * Rich detail for the modelled plants (topiary, shrubs, potted trees): grows small leaf cards out of the
+ * leaf surface, so the stacked clumps get a leafy, broken-up outline instead of smooth blobs.
+ * Cards go into the same geometry, so there's no extra draw call. Only on capable devices and phones.
+ */
+function addLeafTufts(mesh: THREE.Mesh): void {
+  const geo = mesh.geometry as THREE.BufferGeometry;
+  const pos = geo.getAttribute('position');
+  const nor = geo.getAttribute('normal');
+  const col = geo.getAttribute('color');
+  if (!pos || !nor || geo.getAttribute('uv')) return;
+  // The packed files store positions as whole numbers and scale the node down to metres
+  mesh.updateWorldMatrix(true, false);
+  const unit = mesh.getWorldScale(new THREE.Vector3()).x || 1;
+  const index = geo.getIndex();
+  const triCount = Math.floor((index ? index.count : pos.count) / 3);
+  if (!triCount) return;
+  const stride = Math.max(1, Math.floor(triCount / 2600));
+  const extra = Math.ceil(triCount / stride);
+  const newPos = new Float32Array((pos.count + extra * 3) * 3);
+  const newNor = new Float32Array((pos.count + extra * 3) * 3);
+  const itemSize = col ? col.itemSize : 0;
+  const newCol = col ? new Float32Array((pos.count + extra * 3) * itemSize) : null;
+  for (let i = 0; i < pos.count; i++) {
+    newPos[i * 3] = pos.getX(i);
+    newPos[i * 3 + 1] = pos.getY(i);
+    newPos[i * 3 + 2] = pos.getZ(i);
+    newNor[i * 3] = nor.getX(i);
+    newNor[i * 3 + 1] = nor.getY(i);
+    newNor[i * 3 + 2] = nor.getZ(i);
+    if (col && newCol) for (let k = 0; k < itemSize; k++) newCol[i * itemSize + k] = col.getComponent(i, k);
+  }
+  const oldIndex = index ? Array.from(index.getArray()) : Array.from({ length: pos.count }, (_, i) => i);
+  const newIndex = oldIndex.slice();
+  let rand = 1337;
+  const next = () => ((rand = (rand * 16807) % 2147483647) / 2147483647);
+  const a = new THREE.Vector3();
+  const b = new THREE.Vector3();
+  const c = new THREE.Vector3();
+  const centre = new THREE.Vector3();
+  const normal = new THREE.Vector3();
+  const side = new THREE.Vector3();
+  const tip = new THREE.Vector3();
+  const up = new THREE.Vector3(0, 1, 0);
+  let at = pos.count;
+  for (let t = 0; t < triCount; t += stride) {
+    const ia = index ? index.getX(t * 3) : t * 3;
+    const ib = index ? index.getX(t * 3 + 1) : t * 3 + 1;
+    const ic = index ? index.getX(t * 3 + 2) : t * 3 + 2;
+    a.fromBufferAttribute(pos, ia);
+    b.fromBufferAttribute(pos, ib);
+    c.fromBufferAttribute(pos, ic);
+    centre.copy(a).add(b).add(c).multiplyScalar(1 / 3);
+    normal.fromBufferAttribute(nor, ia).add(b.fromBufferAttribute(nor, ib)).add(c.fromBufferAttribute(nor, ic));
+    if (normal.lengthSq() < 1e-8) continue;
+    normal.normalize();
+    // Leaves point out and a little up or down, turned differently each time
+    tip.copy(normal).addScaledVector(up, (next() - 0.35) * 0.9);
+    side.set(next() - 0.5, next() - 0.5, next() - 0.5).cross(tip);
+    if (side.lengthSq() < 1e-8) side.crossVectors(tip, up);
+    side.normalize();
+    tip.normalize();
+    const len = (0.045 + next() * 0.04) / unit;
+    const wide = len * (0.22 + next() * 0.1);
+    centre.addScaledVector(normal, 0.004 / unit);
+    const mid = centre.clone().addScaledVector(tip, len * 0.5);
+    const end = centre.clone().addScaledVector(tip, len);
+    const l = mid.clone().addScaledVector(side, wide);
+    const r = mid.clone().addScaledVector(side, -wide);
+    const shade = 0.86 + next() * 0.34;
+    [centre, l, end, centre, end, r].forEach((q, k) => {
+      const o = (at + k) * 3;
+      newPos[o] = q.x;
+      newPos[o + 1] = q.y;
+      newPos[o + 2] = q.z;
+      newNor[o] = normal.x;
+      newNor[o + 1] = normal.y + 0.25;
+      newNor[o + 2] = normal.z;
+      if (col && newCol) for (let j = 0; j < itemSize; j++) newCol[(at + k) * itemSize + j] = Math.min(1, col.getComponent(ia, j) * shade * (j === 1 ? 1.04 : 1));
+    });
+    newIndex.push(at, at + 1, at + 2, at + 3, at + 4, at + 5);
+    at += 6;
+  }
+  const out = new THREE.BufferGeometry();
+  out.setAttribute('position', new THREE.BufferAttribute(newPos.subarray(0, at * 3), 3));
+  out.setAttribute('normal', new THREE.BufferAttribute(newNor.subarray(0, at * 3), 3));
+  if (newCol) out.setAttribute('color', new THREE.BufferAttribute(newCol.subarray(0, at * itemSize), itemSize, col!.normalized));
+  out.setIndex(newIndex);
+  mesh.geometry = out;
+  geo.dispose();
+}
+
 export function detailedRooms({ parent, standIns, shared, onReady, driveCars }: DetailedRoomsOptions): DetailedRoomsHandle {
   const isMobile = isMobileOrLowMemDevice();
+  const rich = useRichGraphics();
   const anisotropy = isMobile ? 4 : 8;
   let disposed = false;
   let mobileLoading = false;
@@ -127,13 +222,59 @@ export function detailedRooms({ parent, standIns, shared, onReady, driveCars }: 
   const dress = (mat: THREE.Material, area: DetailArea) => {
     const glow = GLOW[area] ?? 0;
     const sways = area === 'outside' && mat.name === 'leaf';
-    if (!glow && !sways) return;
-    mat.customProgramCacheKey = () => `detail-${glow}-${sways}`;
+    // Rich detail: leaf clumps get mottled light and shade, furniture fabrics a soft cloth sheen
+    const richLeaf = rich && mat.name === 'leaf';
+    const richCloth = rich && ['plush', 'satin', 'leather', 'velvet', 'linen', 'throw', 'cloth'].includes(mat.name);
+    const richMetal = rich && ['metal', 'gold', 'chrome'].includes(mat.name);
+    if (richMetal) {
+      const m = mat as THREE.MeshStandardMaterial;
+      m.envMapIntensity = Math.max(m.envMapIntensity ?? 1, 2.0);
+      m.roughness = Math.min(m.roughness ?? 0.26, 0.12);
+    }
+    if (!glow && !sways && !richLeaf && !richCloth) return;
+    mat.customProgramCacheKey = () => `detail-${glow}-${sways}${richLeaf ? '-leaf' : ''}${richCloth ? '-cloth' : ''}`;
     mat.onBeforeCompile = (shader: any) => {
+      if (richLeaf) {
+        shader.vertexShader = shader.vertexShader
+          .replace('#include <common>', '#include <common>\nvarying vec3 vLeafAt;')
+          .replace('#include <begin_vertex>', '#include <begin_vertex>\n  vLeafAt = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+        shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vLeafAt;');
+      }
       if (glow) {
         shader.fragmentShader = shader.fragmentShader.replace(
           '#include <emissivemap_fragment>',
           `#include <emissivemap_fragment>\n  totalEmissiveRadiance += diffuseColor.rgb * ${glow.toFixed(3)};`
+        );
+      }
+      if (richLeaf) {
+        shader.fragmentShader = shader.fragmentShader.replace(
+          '#include <color_fragment>',
+          `#include <color_fragment>
+  {
+    vec3 leafP = (vec4(vLeafAt, 1.0)).xyz;
+    float mottle = sin(leafP.x * 37.0 + leafP.y * 11.0) * sin(leafP.z * 31.0 - leafP.y * 23.0) * 0.5 + 0.5;
+    float fine = sin(leafP.x * 91.0 + leafP.z * 67.0) * sin(leafP.y * 83.0 + leafP.x * 29.0) * 0.5 + 0.5;
+    diffuseColor.rgb *= 0.78 + 0.34 * mottle + 0.12 * fine;
+    diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.12, 1.18, 0.72), smoothstep(0.62, 0.95, mottle) * 0.5);
+  }`
+        );
+        shader.fragmentShader = shader.fragmentShader.replace(
+          '#include <lights_fragment_end>',
+          `#include <lights_fragment_end>
+  {
+    float leafRim = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 3.0);
+    reflectedLight.indirectDiffuse += diffuseColor.rgb * vec3(0.9, 1.15, 0.45) * leafRim * 0.35;
+  }`
+        );
+      }
+      if (richCloth) {
+        shader.fragmentShader = shader.fragmentShader.replace(
+          '#include <lights_fragment_end>',
+          `#include <lights_fragment_end>
+  {
+    float clothRim = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 2.2);
+    reflectedLight.indirectSpecular += diffuseColor.rgb * clothRim * 0.28 + vec3(0.04) * clothRim;
+  }`
         );
       }
       if (sways) {
@@ -274,6 +415,7 @@ export function detailedRooms({ parent, standIns, shared, onReady, driveCars }: 
             if (entry.area === 'museum') lightForGallery(own);
           }
           if (!shared[own.name]) materials.add(mesh.material as THREE.MeshStandardMaterial);
+          if (rich && own.name === 'leaf') addLeafTufts(mesh);
           mesh.castShadow = !isMobile && own.name !== 'lamp';
           mesh.receiveShadow = true;
           mesh.raycast = () => {};

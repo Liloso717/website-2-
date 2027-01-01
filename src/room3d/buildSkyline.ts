@@ -4,6 +4,7 @@
  */
 
 import * as THREE from 'three';
+import { useRichGraphics } from './graphicsDetail';
 import { releaseCanvas } from '../dressup/utils/mobilePerf';
 import { seeded } from '../squads/shapes';
 import { buildBridges, buildShowboat } from './city/bridges';
@@ -365,7 +366,10 @@ export function buildSkyline(light = false): SkylineHandle {
     clouds: { value: cloudPicture(rand, light ? 96 : 128) },
     board: { value: boards.picture },
   };
-  const material = (vertexShader: string, fragmentShader: string, more: Record<string, unknown> = {}) => new THREE.ShaderMaterial({ uniforms, vertexShader, fragmentShader, ...more });
+  // Rich detail on capable devices and phones; Light Mode and old weak GPUs keep the original shaders
+  const richCity = useRichGraphics() ? { RICH_CITY: 1 } : {};
+  const material = (vertexShader: string, fragmentShader: string, more: { defines?: Record<string, unknown> } & Record<string, unknown> = {}) =>
+    new THREE.ShaderMaterial({ uniforms, vertexShader, fragmentShader, ...more, defines: { ...richCity, ...(more.defines ?? {}) } });
   const inWater = { defines: { IN_WATER: 1 } };
 
   // ---------- on land ----------

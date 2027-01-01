@@ -4,6 +4,7 @@
  */
 
 import * as THREE from 'three';
+import { useRichGraphics } from './graphicsDetail';
 import { Joiner, leaves, place, seeded, tint, type Tint } from '../squads/shapes';
 import { buildSmoothBottle } from './buildHandProps';
 import { DEEPER } from './houseSize';
@@ -52,7 +53,7 @@ export function buildFrontRooms(): FrontRoomsHandle {
     piece((_, join) => join.add(place(new THREE.CylinderGeometry(0.24 * size, 0.18 * size, 0.46 * size, 22), x, y + 0.23 * size, z), ink));
     const green = new Joiner();
     [0.85, 1.25, 1.65].forEach((up, i) =>
-      green.add(place(leaves(rand, (0.4 - i * 0.07) * size, 2, 90), x + (rand() - 0.5) * 0.12, y + up * size, z + (rand() - 0.5) * 0.12), tint(0x44784d, 0.8 + i * 0.14))
+      green.add(place(leaves(rand, (0.4 - i * 0.07) * size, 2, 90, useRichGraphics()), x + (rand() - 0.5) * 0.12, y + up * size, z + (rand() - 0.5) * 0.12), tint(0x44784d, 0.8 + i * 0.14))
     );
     const mesh = new THREE.Mesh(green.build(), leafy);
     mesh.castShadow = true;

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { createGltfLoader } from '../utils/gltfLoader';
 import { extractCanvasRgbaAndRelease, isMobileOrLowMemDevice, releaseCanvas } from '../dressup/utils/mobilePerf';
+import { useRichGraphics } from './graphicsDetail';
 
 /**
  * Biggs's sculpted 3D body, made from his own picture and fitted to the joints in buildCharacter.ts by
@@ -117,6 +118,52 @@ function collectMaterialTextures(mat: THREE.Material): (THREE.Texture | null | u
   return [m.map, m.normalMap, m.roughnessMap, m.metalnessMap, m.aoMap, m.emissiveMap];
 }
 
+
+/**
+ * Rich-detail finish for his sculpted body (skipped on Light Mode and old weak GPUs).
+ * One material paints skin, locs, shades and clothes, so the shader tells them apart by colour:
+ *  - locs: dark reddish strands get a stronger normal map and a narrow, soft sheen along each strand
+ *  - skin: a touch rougher and less mirror-like, with a warm tint where light grazes, so it reads less like plastic
+ *  - shades: left glossy
+ * No extra textures, passes or geometry; a few instructions per pixel.
+ */
+function dressBiggsSurface(sm: THREE.MeshStandardMaterial, meshName: string, isMobile: boolean): void {
+  const head = meshName === 'BiggsHead' || meshName === 'BiggsNeck';
+  if (sm.normalMap) {
+    const boost = head ? (isMobile ? 1.35 : 1.6) : 1.25;
+    sm.normalScale.set(sm.normalScale.x * boost, sm.normalScale.y * boost);
+  }
+  sm.customProgramCacheKey = () => `biggs-rich-${head ? 'head' : 'body'}`;
+  sm.onBeforeCompile = (shader: any) => {
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <roughnessmap_fragment>',
+        `#include <roughnessmap_fragment>
+  float biggsLum = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
+  // Reddish and dark: the locs. Skin is lighter and less red-dominant than the hair, cloth is white or teal
+  float biggsHair = ${head ? '1.0' : '0.0'} * (1.0 - smoothstep(0.10, 0.24, biggsLum)) * smoothstep(0.02, 0.08, diffuseColor.r - diffuseColor.b);
+  float biggsSkin = smoothstep(0.12, 0.22, biggsLum) * (1.0 - smoothstep(0.55, 0.7, biggsLum))
+    * step(diffuseColor.b, diffuseColor.r) * step(diffuseColor.g, diffuseColor.r) * (1.0 - biggsHair);
+  roughnessFactor = mix(roughnessFactor, clamp(roughnessFactor * 0.78, 0.28, 0.6), biggsHair);
+  roughnessFactor = mix(roughnessFactor, clamp(roughnessFactor * 1.12 + 0.04, 0.0, 1.0), biggsSkin);`
+      )
+      .replace(
+        '#include <lights_fragment_end>',
+        `#include <lights_fragment_end>
+  {
+    // Soft sheen along the locs, strongest where the strand turns away from the eye
+    float facing = clamp(dot(normal, geometryViewDir), 0.0, 1.0);
+    float rim = pow(1.0 - facing, 2.5);
+    reflectedLight.directSpecular += vec3(0.55, 0.26, 0.16) * rim * biggsHair * 0.55;
+    reflectedLight.indirectSpecular += vec3(0.35, 0.16, 0.10) * rim * biggsHair * 0.35;
+    // Warm scatter at the edge of skin, like light through the surface
+    reflectedLight.indirectDiffuse += vec3(0.10, 0.035, 0.02) * rim * biggsSkin;
+  }`
+      );
+  };
+  sm.needsUpdate = true;
+}
+
 /** Hangs the body on `joints` (by name) under `root`. Null if it can't be loaded, so the simple Biggs stays. */
 export function loadBiggsBody(
   root: THREE.Object3D,
@@ -127,6 +174,7 @@ export function loadBiggsBody(
   const maxColorSize = options?.maxTextureSize ?? (isMobile ? 1024 : 2048);
   const maxDataSize = Math.min(maxColorSize, isMobile ? 512 : 1024);
   const anisotropy = isMobile ? 4 : 8;
+  const rich = useRichGraphics();
 
   return new Promise((resolve) => {
     createGltfLoader().load(
@@ -181,6 +229,12 @@ export function loadBiggsBody(
                 sm.envMapIntensity = 1.85;
               } else if (sm.name === 'BiggsHead') {
                 sm.envMapIntensity = 1.0;
+              }
+              if (rich && (sm.name === 'BiggsHead' || sm.name === 'Biggs')) {
+                dressBiggsSurface(sm, mesh.name, isMobile);
+              } else if (rich && sm.name === 'BiggsGold') {
+                // Chain and pendant: a little sharper highlight, same reflections otherwise
+                sm.roughness = Math.min(sm.roughness, 0.18);
               }
               if (sm.map && !resizedTextures.has(sm.map)) {
                 const nextTex = shrinkTextureIfNeeded(sm.map, maxColorSize, anisotropy, isMobile, createdCanvases);

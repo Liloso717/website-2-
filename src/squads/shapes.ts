@@ -67,7 +67,7 @@ export const lathe = (points: [number, number][], seg = 24) =>
   new THREE.LatheGeometry(points.map(([x, y]) => new THREE.Vector2(x, y)), seg);
 
 /** A soft, uneven clump covered in small pointed leaves */
-export function leaves(rand: () => number, r: number, detail = 3, cover = 150): THREE.BufferGeometry {
+export function leaves(rand: () => number, r: number, detail = 3, cover = 150, rich = false): THREE.BufferGeometry {
   const geo = new THREE.IcosahedronGeometry(r, detail);
   const p = geo.getAttribute('position');
   const v = new THREE.Vector3();
@@ -86,12 +86,16 @@ export function leaves(rand: () => number, r: number, detail = 3, cover = 150): 
   const side = new THREE.Vector3();
   const tip = new THREE.Vector3();
   const mid = new THREE.Vector3();
-  for (let i = 0; i < cover; i++) {
+  // Rich detail: more, slightly smaller leaves, plus a second layer of leaves set out past the clump,
+  // so the outline breaks up into leaf tips instead of reading as a smooth blob
+  const leafCount = rich ? Math.round(cover * 1.7) : cover;
+  for (let i = 0; i < leafCount; i++) {
+    const outer = rich && i >= cover;
     n.set(rand() * 2 - 1, rand() * 1.5 - 0.5, rand() * 2 - 1).normalize();
     side.set(rand() * 2 - 1, rand() * 2 - 1, rand() * 2 - 1).cross(n).normalize();
     tip.crossVectors(n, side).addScaledVector(n, 0.55 + rand() * 0.6).normalize();
-    const len = r * (0.22 + rand() * 0.14);
-    v.copy(n).multiplyScalar(r * 0.92);
+    const len = r * (0.22 + rand() * 0.14) * (outer ? 0.8 : 1);
+    v.copy(n).multiplyScalar(r * (outer ? 1.0 : 0.92));
     mid.copy(v).addScaledVector(tip, len * 0.45);
     const end = v.clone().addScaledVector(tip, len);
     const a1 = mid.clone().addScaledVector(side, len * 0.24);

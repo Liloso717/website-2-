@@ -102,7 +102,28 @@ vec3 windows(float kind, vec3 tone, vec2 at, vec2 pitch, float seed, float glow,
   if (glassy) wall *= 0.62;
   // Every so often a floor or a pillar that stands out a little
   if (kind < 0.5) wall *= 0.94 + 0.12 * step(0.75, fract(cell.y * 0.25 + 0.01));
+#ifdef RICH_CITY
+  // Faint vertical piers between windows, and a shaded band under each floor slab
+  if (kind < 0.5 || kind > 11.5) {
+    float pier = 1.0 - smoothstep(0.0, s.x * 1.5 + 0.02, min(f.x, 1.0 - f.x));
+    wall *= 1.0 + pier * (1.0 - blur) * 0.10;
+    wall *= 1.0 - (1.0 - smoothstep(0.0, 0.08, f.y)) * (1.0 - blur) * 0.12;
+  }
+#endif
   if (kind > 11.5) wall *= mix(0.55, 1.12, 1.0 - smoothstep(0.02, 0.2, f.y)) * (1.0 - 0.5 * smoothstep(0.86, 1.0, f.y));
+#ifdef RICH_CITY
+  {
+    // Rich detail: a slim frame down the middle of each pane, a lit ceiling line at the top of lit rooms,
+    // and a little more colour difference between buildings, so towers stop looking like one repeated grid
+    float mid = 1.0 - smoothstep(0.0, s.x * 1.2 + 0.012, abs(f.x - (from.x + to.x) * 0.5));
+    float crisp = (1.0 - blur) * pane;
+    glass = mix(glass, tone * light * 0.8, mid * crisp * 0.55);
+    float ceiling = smoothstep(0.62, 0.8, f.y) * (1.0 - smoothstep(0.8, 0.86, f.y));
+    glass += lamp * on * ceiling * crisp * lamps * 0.35;
+    float warmCool = hash(vec2(seed * 17.0, 3.0)) - 0.5;
+    glass *= vec3(1.0 + warmCool * 0.12, 1.0, 1.0 - warmCool * 0.12);
+  }
+#endif
   return mix(wall, glass, pane);
 }`;
 
@@ -356,6 +377,12 @@ void main() {
   vec2 trunk = fract(tree) - 0.5 + (vec2(hash(floor(tree)), hash(floor(tree) + 3.0)) - 0.5) * 0.5;
   float crown = (1.0 - smoothstep(0.2, 0.46, length(trunk))) * step(0.36, hash(floor(tree) + 9.0));
   vec3 grass = mix(vec3(0.11, 0.17, 0.05), vec3(0.19, 0.26, 0.09), leaves);
+#ifdef RICH_CITY
+  // Rich detail: patches of lighter and darker grass, and mowing bands close to the house
+  float patchy = soft(plan * 0.23 + 3.0);
+  grass *= 0.82 + 0.36 * patchy;
+  grass *= 1.0 + 0.07 * sin(plan.y * 1.3) * fine;
+#endif
   vec3 paved = mix(vec3(0.3, 0.295, 0.28), vec3(0.42, 0.4, 0.37), soft(plan * 0.12));
   // Rows of parked cars, where there's room
   vec2 car = plan / vec2(2.6, 5.6);
@@ -367,6 +394,16 @@ void main() {
   grass = mix(grass, canopy, crown * (1.0 - park * 0.75) * smoothstep(150.0, 420.0, far));
   vec3 color = mix(lot, grass, leafy);
   color = mix(color, vec3(0.5, 0.49, 0.46), walk * mix(0.35, 0.75, busy));
+#ifdef RICH_CITY
+  {
+    // Pavement slabs: thin joints every 1.5 m, and cleaner, lighter concrete
+    vec2 slab = abs(fract(plan / 1.5) - 0.5) * 1.5;
+    float joint = 1.0 - smoothstep(0.0, aa + 0.03, min(slab.x, slab.y));
+    vec3 clean = mix(color, vec3(0.56, 0.55, 0.52), 0.45);
+    clean *= 1.0 - joint * fine * 0.28;
+    color = mix(color, clean, walk);
+  }
+#endif
   color = mix(color, vec3(0.17, 0.175, 0.185) * mix(1.25, 1.0, busy), road);
   float dash = (1.0 - smoothstep(0.1, 0.12 + aa, near)) * step(0.5, fract((to.x < to.y ? plan.y : plan.x) / 9.0));
   color = mix(color, vec3(0.72, 0.62, 0.3), dash * road * fine);
