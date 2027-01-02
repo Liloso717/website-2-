@@ -165,32 +165,24 @@ export function createVillaTextures(isMobile = false): VillaTextures {
   gravBumpCtx.fillRect(0, 0, 512, 512);
   const randGrav = seededRand(7170);
   const pebbleColors = ['#e7e2da', '#d4cdc2', '#bab1a4', '#9e9487', '#f0ece5', '#cac2b6'];
-  const pebbleCount = isMobile ? 2200 : 4200;
-  const pebbleBoost = isMobile ? 1.15 : 1;
+  const pebbleCount = isMobile ? 1100 : 4200;
+  const pebbleBoost = isMobile ? 1.38 : 1;
   for (let i = 0; i < pebbleCount; i++) {
     const px = randGrav() * 512;
     const py = randGrav() * 512;
     const rx = (2 + randGrav() * 4.5) * pebbleBoost;
     const ry = (1.5 + randGrav() * 3.5) * pebbleBoost;
     const rot = randGrav() * Math.PI;
-    gravCtx.save();
-    gravCtx.translate(px, py);
-    gravCtx.rotate(rot);
     gravCtx.fillStyle = pebbleColors[Math.floor(randGrav() * pebbleColors.length)];
     gravCtx.beginPath();
-    gravCtx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+    gravCtx.ellipse(px, py, rx, ry, rot, 0, Math.PI * 2);
     gravCtx.fill();
-    gravCtx.restore();
 
     const pb = 145 + Math.floor(randGrav() * 95);
-    gravBumpCtx.save();
-    gravBumpCtx.translate(px, py);
-    gravBumpCtx.rotate(rot);
     gravBumpCtx.fillStyle = `rgb(${pb},${pb},${pb})`;
     gravBumpCtx.beginPath();
-    gravBumpCtx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+    gravBumpCtx.ellipse(px, py, rx, ry, rot, 0, Math.PI * 2);
     gravBumpCtx.fill();
-    gravBumpCtx.restore();
   }
   const gravel = track(configureRepeat(toStaticTexture(gravCanvas, isMobile, true, aniso), 3.2, 1.4, true, aniso));
   const gravelBump = track(configureRepeat(toStaticTexture(gravBumpCanvas, isMobile, false, bumpAniso), 3.2, 1.4, false, bumpAniso));
@@ -208,7 +200,7 @@ export function createVillaTextures(isMobile = false): VillaTextures {
   lawnBumpCtx.fillStyle = '#808080';
   lawnBumpCtx.fillRect(0, 0, 512, 512);
   const randLawn = seededRand(8821);
-  const bladeCount = isMobile ? 2200 : 4800;
+  const bladeCount = isMobile ? 1400 : 4800;
   const grassPalette = ['#5e8247', '#4b6c39', '#6b9150', '#3f5d31', '#779957'];
   for (let i = 0; i < bladeCount; i++) {
     const gx = randLawn() * 512;
@@ -249,7 +241,7 @@ export function createVillaTextures(isMobile = false): VillaTextures {
     concCtx.fillRect(mx - mr, my - mr, mr * 2, mr * 2);
   }
   // Fine mineral aggregate texture
-  const concSpecks = isMobile ? 2200 : 4200;
+  const concSpecks = isMobile ? 1200 : 4200;
   for (let i = 0; i < concSpecks; i++) {
     const x = randConc() * 512;
     const y = randConc() * 512;

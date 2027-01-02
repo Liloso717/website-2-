@@ -89,6 +89,7 @@ import {
 } from '../services/cable99';
 import { BiggsMenu, type BiggsMenuChoice } from './room/BiggsMenu';
 import { BookingFolderHud } from './room/BookingFolderHud';
+import { ArtAlbumHud } from './room/ArtAlbumHud';
 import { StudioCamera } from './room/StudioCamera';
 import type { VillaSocialDevice } from './room/BiggsSocialDeviceOverlay';
 import { GlassStarLoader } from './GlassStarLoader';
@@ -785,6 +786,7 @@ export function BiggsRoom3DModal({
   const [studioPhotoOpen, setStudioPhotoOpen] = useState(false);
   const [lookbookOpen, setLookbookOpen] = useState(false);
   const [artBookOpen, setArtBookOpen] = useState(false);
+  const [artBookPlateIndex, setArtBookPlateIndex] = useState<number | undefined>(undefined);
   /** Orange vs Purple, played out in the backyard */
   const [squadBattleOpen, setSquadBattleOpen] = useState(false);
   /** Iron Meridian on the man cave's TV: 'turning' while the view goes over to the screen */
@@ -1572,9 +1574,20 @@ export function BiggsRoom3DModal({
         if (el && prompt) {
           const vw = window.innerWidth;
           const vh = window.innerHeight;
-          const padX = Math.min(110, vw / 2);
-          const safeX = Math.max(padX, Math.min(vw - padX, prompt.x));
-          const safeY = Math.max(176, Math.min(vh - 88, prompt.y));
+          const hasChoices = Boolean(prompt.choices && prompt.choices.length > 0);
+          const isMobile = vw < 640;
+          const padX = hasChoices ? Math.min(isMobile ? 104 : 140, vw / 2) : Math.min(110, vw / 2);
+          let safeX = Math.max(padX, Math.min(vw - padX, prompt.x));
+          let safeY = Math.max(176, Math.min(vh - (hasChoices ? 78 : 88), prompt.y));
+          // Keep prompts clear of the mobile left HUD rail (minimap + joystick + Jog button)
+          if (isMobile) {
+            if (hasChoices) {
+              const minClearX = Math.min(vw / 2 + 40, 196);
+              safeX = Math.max(minClearX, Math.min(vw - 104, safeX));
+            } else if (safeX < 186 && safeY > vh - 242) {
+              safeY = Math.min(safeY, vh - 242);
+            }
+          }
           el.style.transform = `translate3d(${safeX.toFixed(1)}px, ${safeY.toFixed(1)}px, 0)`;
         }
         lastPromptLabelRef.current = prompt?.label ?? null;
@@ -1739,16 +1752,15 @@ export function BiggsRoom3DModal({
             }
             innerCleanup = cleanup;
             if (!cleanup) return;
-            // Let the first frames (shader compile + texture upload) happen
-            // under the loading overlay, not as a hitch on first input.
-            requestAnimationFrame(() => requestAnimationFrame(() => {
+            // Reveal right after the first rendered frame paints so mobile opens fast
+            requestAnimationFrame(() => {
               if (!cancelled) setSceneReady(true);
-            }));
+            });
           })
           .catch(() => {
             if (!cancelled) setWebglUnavailable(true);
           });
-      }, weakGpu ? 120 : 30);
+      }, weakGpu ? 40 : 0);
     });
     return () => {
       cancelled = true;
@@ -2508,7 +2520,6 @@ export function BiggsRoom3DModal({
           location={snapshot.statusText}
           skyLabel={snapshot.skyLabel}
           isDarkSky={isDarkSky}
-          onOpenPhone={onOpenSocialApp}
         />
       )}
 
@@ -2522,9 +2533,9 @@ export function BiggsRoom3DModal({
         }}
       >
         {promptUi && (
-          <div key={promptUi.choices ? 'choices' : promptUi.disabled ? 'status' : promptUi.secondary ? 'dual' : 'single'} className="villa-prompt-in flex flex-col items-center gap-2 w-max max-w-[calc(100vw-24px)] -translate-x-1/2 -translate-y-full">
+          <div key={promptUi.choices ? 'choices' : promptUi.disabled ? 'status' : promptUi.secondary ? 'dual' : 'single'} className="villa-prompt-in flex flex-col items-center gap-1.5 sm:gap-2 w-max max-w-[calc(100vw-24px)] -translate-x-1/2 -translate-y-full">
             {promptUi.choices && (
-              <div className="grid grid-cols-2 sm:flex sm:items-center gap-1.5 sm:gap-2">
+              <div className="flex flex-wrap justify-center items-center gap-1.5 sm:gap-2">
                 {promptUi.choices.map((choice, i) => (
                   <button
                     key={choice}
@@ -2533,7 +2544,7 @@ export function BiggsRoom3DModal({
                       onTriggerHaptic?.(10);
                       controllerRef.current?.usePromptChoice(i);
                     }}
-                    className="pointer-events-auto min-h-[46px] sm:min-h-[52px] min-w-[84px] sm:min-w-[92px] px-3 sm:px-4 py-1.5 sm:py-2 rounded-2xl bg-[#0C3A3D]/95 text-white text-xs sm:text-sm font-extrabold whitespace-nowrap shadow-[0_6px_18px_rgba(0,0,0,0.4)] border border-white/25 active:scale-95 transition-transform cursor-pointer"
+                    className="pointer-events-auto min-h-[38px] sm:min-h-[46px] min-w-[72px] sm:min-w-[92px] px-3 sm:px-4 py-1.5 sm:py-2 rounded-xl sm:rounded-2xl bg-[#0C3A3D]/95 text-white text-[11.5px] sm:text-sm font-extrabold whitespace-nowrap shadow-[0_6px_18px_rgba(0,0,0,0.4)] border border-white/25 active:scale-95 transition-transform cursor-pointer"
                   >
                     {choice}
                   </button>
@@ -2549,7 +2560,7 @@ export function BiggsRoom3DModal({
                 onTriggerHaptic?.(8);
                 controllerRef.current?.usePrompt();
               }}
-              className={`pointer-events-auto min-h-[44px] min-w-[44px] px-3.5 py-1 rounded-xl bg-white/95 text-[#0C3A3D] text-xs font-bold whitespace-nowrap shadow-[0_4px_14px_rgba(0,0,0,0.3)] flex items-center gap-1.5 active:scale-95 transition-transform ${
+              className={`pointer-events-auto min-h-[36px] sm:min-h-[44px] min-w-[44px] px-3 sm:px-3.5 py-1 rounded-xl bg-white/95 text-[#0C3A3D] text-[11px] sm:text-xs font-bold whitespace-nowrap shadow-[0_4px_14px_rgba(0,0,0,0.3)] flex items-center gap-1.5 active:scale-95 transition-transform ${
                 promptUi.disabled ? 'opacity-85 cursor-default' : 'cursor-pointer'
               }`}
             >
@@ -2903,18 +2914,18 @@ export function BiggsRoom3DModal({
           </div>
         ) : isClothingHudVisible && selectedProduct && selectedSpec ? (
           /* GAME-STYLE SINGLE-PIECE INTERACTION BUTTON HUD (Only visible while interacting with a single clothing piece) */
-          <div className="pointer-events-auto flex flex-col items-center gap-2 max-w-[96vw]">
+          <div className="pointer-events-auto flex flex-col items-center gap-1.5 sm:gap-2 w-full max-w-full sm:max-w-[560px]">
             {/* Compact Single-Piece Info + Inline Size Bar */}
-            <div className="flex items-center gap-1.5 sm:gap-2 px-2 py-1.5 rounded-xl bg-[#071b1d]/95 border border-[#d8b15a]/45 text-white shadow-[0_10px_30px_rgba(0,0,0,0.42)] max-w-full">
+            <div className="flex items-center gap-1.5 sm:gap-2 px-2 py-1.5 rounded-xl bg-[#071b1d]/95 border border-[#d8b15a]/45 text-white shadow-[0_10px_30px_rgba(0,0,0,0.42)] w-full max-w-full sm:w-auto">
               {shopProducts.length > 1 && (
                 <button
                   type="button"
                   onClick={() => handleCycleSinglePiece(-1)}
-                  className="w-7 h-7 rounded-lg bg-white/8 hover:bg-white/18 active:scale-95 flex items-center justify-center text-[#f4d482] transition-all cursor-pointer shrink-0"
+                  className="w-6 h-6 sm:w-7 sm:h-7 rounded-lg bg-white/8 hover:bg-white/18 active:scale-95 flex items-center justify-center text-[#f4d482] transition-all cursor-pointer shrink-0"
                   aria-label="Previous piece"
                   title="Previous piece (←)"
                 >
-                  <ChevronLeft className="w-4 h-4" />
+                  <ChevronLeft className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                 </button>
               )}
 
@@ -2922,13 +2933,20 @@ export function BiggsRoom3DModal({
                 <img
                   src={getShopThumbUrl(selectedProduct)}
                   alt={selectedProduct.title}
-                  loading="lazy"
+                  loading="eager"
+                  fetchPriority="high"
                   decoding="async"
+                  onError={(e) => {
+                    const img = e.currentTarget;
+                    if (img.dataset.fallbackApplied) return;
+                    img.dataset.fallbackApplied = '1';
+                    img.src = selectedSpec.frontImageUrl;
+                  }}
                   className="w-full h-full object-contain p-0.5"
                 />
               </div>
 
-              <div className="min-w-0 max-w-[155px] sm:max-w-[210px] pr-1">
+              <div className="min-w-0 flex-1 sm:flex-none sm:max-w-[210px] pr-0.5 sm:pr-1">
                 <div className="text-[11px] sm:text-xs font-bold leading-tight truncate text-white">
                   {selectedProduct.title}
                 </div>
@@ -2941,7 +2959,7 @@ export function BiggsRoom3DModal({
               </div>
 
               {selectedSizes.length > 0 && (
-                <div className="flex items-center gap-1 pl-1.5 border-l border-white/15 overflow-x-auto no-scrollbar max-w-[110px] sm:max-w-none">
+                <div className="flex items-center gap-0.5 sm:gap-1 pl-1 sm:pl-1.5 border-l border-white/15 overflow-x-auto no-scrollbar max-w-[82px] sm:max-w-none shrink-0">
                   {selectedSizes.map((entry) => {
                     const active = activeVariant?.size === entry.size;
                     return (
@@ -2953,7 +2971,7 @@ export function BiggsRoom3DModal({
                           onTriggerHaptic?.(5);
                           setSelectedSize(entry.size);
                         }}
-                        className={`min-w-[26px] h-6 px-1.5 rounded-md text-[10px] font-extrabold uppercase tracking-wide transition-all cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed active:scale-95 ${
+                        className={`min-w-[22px] sm:min-w-[26px] h-6 px-1 sm:px-1.5 rounded-md text-[9.5px] sm:text-[10px] font-extrabold uppercase tracking-wide transition-all cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed active:scale-95 ${
                           active
                             ? 'bg-[#d8b15a] text-[#071b1d]'
                             : 'bg-white/8 text-white/80 hover:bg-white/18'
@@ -2970,28 +2988,28 @@ export function BiggsRoom3DModal({
                 <button
                   type="button"
                   onClick={() => handleCycleSinglePiece(1)}
-                  className="w-7 h-7 rounded-lg bg-white/8 hover:bg-white/18 active:scale-95 flex items-center justify-center text-[#f4d482] transition-all cursor-pointer shrink-0"
+                  className="w-6 h-6 sm:w-7 sm:h-7 rounded-lg bg-white/8 hover:bg-white/18 active:scale-95 flex items-center justify-center text-[#f4d482] transition-all cursor-pointer shrink-0"
                   aria-label="Next piece"
                   title="Next piece (→)"
                 >
-                  <ChevronRight className="w-4 h-4" />
+                  <ChevronRight className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                 </button>
               )}
             </div>
 
             {/* Tactile Game Action Button Strip */}
-            <div className="flex items-center justify-center gap-1.5 sm:gap-2 flex-wrap">
+            <div className="flex items-center justify-center gap-1 sm:gap-2 flex-wrap max-w-full">
               {/* Primary action: he puts it on */}
               <button
                 type="button"
                 onClick={handleTryOnSelected}
-                className="group flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#d8b15a] hover:bg-[#e5c372] active:scale-95 text-[#071b1d] text-[11px] font-black uppercase tracking-wider shadow-[0_6px_20px_rgba(0,0,0,0.38)] transition-all cursor-pointer"
+                className="group flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-xl bg-[#d8b15a] hover:bg-[#e5c372] active:scale-95 text-[#071b1d] text-[10px] sm:text-[11px] font-black uppercase tracking-wider shadow-[0_6px_20px_rgba(0,0,0,0.38)] transition-all cursor-pointer"
                 title="Put it on him (E)"
               >
                 <span className="hidden sm:inline-flex items-center justify-center w-4 h-4 rounded bg-[#071b1d]/20 text-[9px] font-black">
                   E
                 </span>
-                <Shirt className="w-3.5 h-3.5" />
+                <Shirt className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
                 <span>Try On</span>
               </button>
 
@@ -3000,13 +3018,13 @@ export function BiggsRoom3DModal({
                 <button
                   type="button"
                   onClick={handleToggleFlip}
-                  className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#071b1d]/95 hover:bg-[#0e3236] active:scale-95 border border-white/20 text-white text-[11px] font-extrabold uppercase tracking-wider shadow-[0_6px_20px_rgba(0,0,0,0.35)] transition-all cursor-pointer"
+                  className="flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl bg-[#071b1d]/95 hover:bg-[#0e3236] active:scale-95 border border-white/20 text-white text-[10px] sm:text-[11px] font-extrabold uppercase tracking-wider shadow-[0_6px_20px_rgba(0,0,0,0.35)] transition-all cursor-pointer"
                   title="Flip front / back print (F)"
                 >
                   <span className="hidden sm:inline-flex items-center justify-center w-4 h-4 rounded bg-white/15 text-[#f4d482] text-[9px] font-black">
                     F
                   </span>
-                  <FlipIcon className="w-3.5 h-3.5 text-[#f4d482]" />
+                  <FlipIcon className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-[#f4d482]" />
                   <span>Flip</span>
                 </button>
               )}
@@ -3016,7 +3034,7 @@ export function BiggsRoom3DModal({
                 type="button"
                 disabled={!activeVariant?.available}
                 onClick={handleAddSelectedToBag}
-                className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-teal-700 hover:bg-teal-600 active:scale-95 disabled:opacity-45 border border-teal-400/35 text-white text-[11px] font-extrabold uppercase tracking-wider shadow-[0_6px_20px_rgba(0,0,0,0.35)] transition-all cursor-pointer"
+                className="flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl bg-teal-700 hover:bg-teal-600 active:scale-95 disabled:opacity-45 border border-teal-400/35 text-white text-[10px] sm:text-[11px] font-extrabold uppercase tracking-wider shadow-[0_6px_20px_rgba(0,0,0,0.35)] transition-all cursor-pointer"
                 title="Add piece to Bag (B)"
               >
                 <span className="hidden sm:inline-flex items-center justify-center w-4 h-4 rounded bg-black/25 text-[9px] font-black">
@@ -3024,12 +3042,12 @@ export function BiggsRoom3DModal({
                 </span>
                 {justAddedId === selectedProduct.itemId ? (
                   <>
-                    <Check className="w-3.5 h-3.5" />
+                    <Check className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
                     <span>Bagged</span>
                   </>
                 ) : (
                   <>
-                    <ShoppingBag className="w-3.5 h-3.5" />
+                    <ShoppingBag className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
                     <span>Bag</span>
                   </>
                 )}
@@ -3039,13 +3057,13 @@ export function BiggsRoom3DModal({
               <button
                 type="button"
                 onClick={handlePutDownAndRoam}
-                className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#071b1d]/95 hover:bg-rose-950/90 active:scale-95 border border-white/20 text-white/90 text-[11px] font-extrabold uppercase tracking-wider shadow-[0_6px_20px_rgba(0,0,0,0.35)] transition-all cursor-pointer"
+                className="flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl bg-[#071b1d]/95 hover:bg-rose-950/90 active:scale-95 border border-white/20 text-white/90 text-[10px] sm:text-[11px] font-extrabold uppercase tracking-wider shadow-[0_6px_20px_rgba(0,0,0,0.35)] transition-all cursor-pointer"
                 title="Put clothes down and continue free roam (Q)"
               >
-                <span className="hidden sm:inline-flex items-center justify-center w-4 h-4 rounded bg-white/15 text-[9px] font-black">
+                <span className="hidden sm:inline-flex items-center justify-center w-4 h-4 rounded bg-white/15 text-[#f4d482] text-[9px] font-black">
                   Q
                 </span>
-                <ArrowDown className="w-3.5 h-3.5" />
+                <ArrowDown className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
                 <span>{snapshot.holdingItemId ? 'Put Down' : 'Roam'}</span>
               </button>
             </div>
@@ -3063,6 +3081,31 @@ export function BiggsRoom3DModal({
             onPutAway={() => {
               onTriggerHaptic?.(6);
               controllerRef.current?.putAwayBookingFolder();
+            }}
+          />
+        ) : snapshot.holdingArtAlbum ? (
+          <ArtAlbumHud
+            page={snapshot.artAlbumPage ?? 0}
+            closeView={Boolean(snapshot.artAlbumCloseView)}
+            onTurn={(nextPage) => {
+              onTriggerHaptic?.(6);
+              controllerRef.current?.turnArtAlbumPage(nextPage);
+            }}
+            onToggleView={() => {
+              onTriggerHaptic?.(8);
+              playIpodSound('select');
+              controllerRef.current?.toggleArtAlbumView();
+            }}
+            onOpenFullBook={(plateIdx) => {
+              onTriggerHaptic?.(10);
+              playIpodSound('select');
+              setArtBookPlateIndex(plateIdx);
+              setArtBookOpen(true);
+            }}
+            onRoom={(room) => controllerRef.current?.setArtAlbumRoom(room)}
+            onPutDown={() => {
+              onTriggerHaptic?.(6);
+              controllerRef.current?.putAwayArtAlbum();
             }}
           />
         ) : !hudHidden && activeAudioDevice !== 'ipod' && cityAt === null ? (
@@ -3086,16 +3129,33 @@ export function BiggsRoom3DModal({
               const showClosetAction = snapshot.place === 'closet' && !snapshot.isMoving;
               const showIronMeridian = onManCaveSofa && ironMeridianUp;
               const showVipLounge = (onManCaveSofa || (snapshot.place === 'vip' && !snapshot.isMoving));
+              const showKingThroneBook = Boolean(
+                snapshot.onKingThrone && !snapshot.holdingArtAlbum && !snapshot.isMoving
+              );
               const showRoofControls =
                 snapshot.roamingRoof && !snapshot.sittingDown && !snapshot.isMoving;
               const showSitControl =
                 !showRoofControls &&
                 (snapshot.sittingDown || (snapshot.canSit && !snapshot.isMoving && !snapshot.readingWall));
-              if (!showYardGame && !showClosetAction && !showIronMeridian && !showVipLounge && !showRoofControls && !showSitControl) {
+              if (!showYardGame && !showClosetAction && !showIronMeridian && !showVipLounge && !showKingThroneBook && !showRoofControls && !showSitControl) {
                 return null;
               }
               return (
                 <div className="pointer-events-auto self-start flex items-center justify-start gap-1.5 flex-wrap max-w-full">
+                  {showKingThroneBook && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onTriggerHaptic?.(8);
+                        playIpodSound('select');
+                        controllerRef.current?.openArtAlbum();
+                      }}
+                      className="h-9 sm:h-10 px-3.5 sm:px-4 rounded-full bg-[#d8b15a] hover:bg-[#e5c372] border border-[#081d1f]/40 text-[#071b1d] text-xs sm:text-sm font-black flex items-center gap-1.5 shadow-[0_6px_18px_rgba(0,0,0,0.34)] cursor-pointer active:scale-95 transition-transform"
+                    >
+                      <BookOpen className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                      Hold Art Album
+                    </button>
+                  )}
                   {showYardGame && (
                     <button
                       type="button"
@@ -3213,7 +3273,7 @@ export function BiggsRoom3DModal({
                   {snapshot.driving.driverPov ? 'Chase cam' : 'Passenger POV'}
                 </button>
               </div>
-            ) : (
+            ) : !socialOpen ? (
               <VillaHudDock
                 view={view}
                 isDarkSky={isDarkSky}
@@ -3228,7 +3288,7 @@ export function BiggsRoom3DModal({
                   setLightingOpen((open) => !open);
                 }}
               />
-            )}
+            ) : null}
           </>
         ) : null}
       </div>
@@ -3407,6 +3467,10 @@ export function BiggsRoom3DModal({
         onRemotePress={(index) => controllerRef.current?.pressRemoteButton(index)}
         showIronMeridian={onManCaveSofa}
         onPickIronMeridian={() => { closeExhibit(); playIronMeridian(); }}
+        onAdvertise={() => {
+          closeExhibit();
+          setAdSpace('shop-tv');
+        }}
       />
       </Suspense>
 
@@ -3435,9 +3499,11 @@ export function BiggsRoom3DModal({
       )}
       {artBookOpen && (
         <ArtPhotoBook
+          initialPlateIndex={artBookPlateIndex}
           onClose={() => {
             onTriggerHaptic?.(6);
             setArtBookOpen(false);
+            setArtBookPlateIndex(undefined);
           }}
           onTurn={() => {
             onTriggerHaptic?.(6);
@@ -3695,6 +3761,8 @@ export function BiggsRoom3DModal({
             }
           }}
           onTriggerHaptic={onTriggerHaptic}
+          view={view}
+          onSelectView={handleSetView}
           vipPhone={{
             skyLabel: snapshot.skyLabel,
             isDarkSky,

@@ -286,7 +286,13 @@ export function detailedRooms({ parent, standIns, shared, onReady, driveCars }: 
         if (entry.area === 'showroom') {
           // The showroom mirror is the blank room doorway now: drop the detailed
           // file's old mirror frame triangles out of the opening (text-only fix,
-          // the GLB itself is unchanged).
+          // the GLB itself is unchanged). Pre-filter with Box3 so non-overlapping
+          // meshes skip per-triangle checks completely on mobile.
+          const doorCutBox = new THREE.Box3(
+            new THREE.Vector3(2.0, 0.15, -3.7),
+            new THREE.Vector3(3.1, 2.4, -3.4)
+          );
+          const meshBox = new THREE.Box3();
           const v = new THREE.Vector3();
           gltf.scene.traverse((o) => {
             const mesh = o as THREE.Mesh;
@@ -294,6 +300,11 @@ export function detailedRooms({ parent, standIns, shared, onReady, driveCars }: 
             const geo = mesh.geometry as THREE.BufferGeometry;
             const pos = geo.getAttribute('position');
             if (!pos) return;
+            if (!geo.boundingBox) geo.computeBoundingBox();
+            if (geo.boundingBox) {
+              meshBox.copy(geo.boundingBox).applyMatrix4(mesh.matrixWorld);
+              if (!meshBox.intersectsBox(doorCutBox)) return;
+            }
             const index = geo.getIndex();
             const triCount = Math.floor((index ? index.count : pos.count) / 3);
             const keep: number[] = [];
@@ -306,6 +317,48 @@ export function detailedRooms({ parent, standIns, shared, onReady, driveCars }: 
                 cx += v.x / 3; cy += v.y / 3; cz += v.z / 3;
               }
               if (cx > 2.0 && cx < 3.1 && cy > 0.15 && cy < 2.4 && cz > -3.7 && cz < -3.4) dropped++;
+              else for (let k = 0; k < 3; k++) keep.push(index ? index.getX(tri * 3 + k) : tri * 3 + k);
+            }
+            if (dropped) geo.setIndex(keep);
+          });
+        }
+        if (entry.area === 'museum') {
+          // Excess museum gallery benches and the front-corner giant chainlink statue were removed
+          // to make room for the centerpiece King Jumbo Throne: drop all three baked footprints from museum.glb.
+          const removedCutBoxes = [
+            new THREE.Box3(new THREE.Vector3(-5.9, 3.58, -1.72), new THREE.Vector3(-4.26, 4.24, -0.98)),
+            new THREE.Box3(new THREE.Vector3(-2.82, 3.58, -2.1), new THREE.Vector3(-1.42, 4.24, -1.4)),
+            new THREE.Box3(new THREE.Vector3(-4.48, 3.58, 0.06), new THREE.Vector3(-3.56, 5.4, 0.94)),
+          ];
+          const meshBox = new THREE.Box3();
+          const v = new THREE.Vector3();
+          gltf.scene.traverse((o) => {
+            const mesh = o as THREE.Mesh;
+            if (!mesh.isMesh) return;
+            const geo = mesh.geometry as THREE.BufferGeometry;
+            const pos = geo.getAttribute('position');
+            if (!pos) return;
+            if (!geo.boundingBox) geo.computeBoundingBox();
+            if (geo.boundingBox) {
+              meshBox.copy(geo.boundingBox).applyMatrix4(mesh.matrixWorld);
+              if (!removedCutBoxes.some((b) => meshBox.intersectsBox(b))) return;
+            }
+            const index = geo.getIndex();
+            const triCount = Math.floor((index ? index.count : pos.count) / 3);
+            const keep: number[] = [];
+            let dropped = 0;
+            for (let tri = 0; tri < triCount; tri++) {
+              let cx = 0, cy = 0, cz = 0;
+              for (let k = 0; k < 3; k++) {
+                const vi = index ? index.getX(tri * 3 + k) : tri * 3 + k;
+                v.fromBufferAttribute(pos, vi).applyMatrix4(mesh.matrixWorld);
+                cx += v.x / 3; cy += v.y / 3; cz += v.z / 3;
+              }
+              const inRemoved =
+                (cx > -5.9 && cx < -4.26 && cy > 3.58 && cy < 4.24 && cz > -1.72 && cz < -0.98) ||
+                (cx > -2.82 && cx < -1.42 && cy > 3.58 && cy < 4.24 && cz > -2.1 && cz < -1.4) ||
+                (cx > -4.48 && cx < -3.56 && cy > 3.58 && cy < 5.4 && cz > 0.06 && cz < 0.94);
+              if (inRemoved) dropped++;
               else for (let k = 0; k < 3; k++) keep.push(index ? index.getX(tri * 3 + k) : tri * 3 + k);
             }
             if (dropped) geo.setIndex(keep);
@@ -350,10 +403,10 @@ export function detailedRooms({ parent, standIns, shared, onReady, driveCars }: 
     const outside = areas.find((entry) => entry.area === 'outside');
     if (outside && !outside.asked) {
       if (isMobile) {
-        // Let the first frame & base textures finish uploading before parsing outside.glb on mobile
+        // Let showroom.glb, Biggs body.glb, and first frames finish before fetching outside.glb on mobile
         outsideBootTimer = window.setTimeout(() => {
           if (!disposed && !outside.asked) fetchArea(outside);
-        }, 500);
+        }, 1800);
       } else {
         fetchArea(outside);
       }

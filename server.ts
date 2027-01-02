@@ -632,6 +632,7 @@ async function fetchInstagramStats(): Promise<InstagramChannelStats> {
 
 async function fetchTwitterStats(): Promise<TwitterChannelStats> {
   const screenName = 'biggs717o';
+  const knownUserId = '29606992'; // Verified @biggs717o X account ID
   const base: TwitterChannelStats = {
     ok: true,
     liveStatsAvailable: false,
@@ -644,7 +645,50 @@ async function fetchTwitterStats(): Promise<TwitterChannelStats> {
     likes: null,
   };
 
-  // 1. Live public X profile metadata (followers, following, posts, likes)
+  // 0. Official X API v2 user lookup when X_BEARER_TOKEN is configured
+  const rawBearer = (process.env.X_BEARER_TOKEN || '').replace(/^Bearer\s+/i, '').trim();
+  const bearerToken =
+    rawBearer && !/^your[_-]/i.test(rawBearer) && !/^<.*>$/.test(rawBearer) ? rawBearer : '';
+  if (bearerToken) {
+    try {
+      const apiRes = await fetch(
+        `https://api.x.com/2/users/${knownUserId}?user.fields=name,public_metrics`,
+        {
+          headers: { Authorization: `Bearer ${bearerToken}` },
+          signal: AbortSignal.timeout(6500),
+        }
+      );
+      if (apiRes.ok) {
+        const apiJson = (await apiRes.json()) as {
+          data?: {
+            name?: string;
+            public_metrics?: {
+              followers_count?: number;
+              following_count?: number;
+              tweet_count?: number;
+              like_count?: number;
+            };
+          };
+        };
+        const pm = apiJson?.data?.public_metrics;
+        if (pm && typeof pm.followers_count === 'number') {
+          return {
+            ...base,
+            liveStatsAvailable: true,
+            name: apiJson.data?.name?.trim() || base.name,
+            followers: formatCompactCount(pm.followers_count),
+            following: typeof pm.following_count === 'number' ? formatCompactCount(pm.following_count) : null,
+            posts: typeof pm.tweet_count === 'number' ? formatCompactCount(pm.tweet_count) : null,
+            likes: typeof pm.like_count === 'number' ? formatCompactCount(pm.like_count) : null,
+          };
+        }
+      }
+    } catch {
+      // Fall through to public endpoints
+    }
+  }
+
+  // 1. Live public X profile metadata via fxtwitter
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
       const fxRes = await fetch(`https://api.fxtwitter.com/${screenName}`, {
@@ -653,7 +697,7 @@ async function fetchTwitterStats(): Promise<TwitterChannelStats> {
             'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
           Accept: 'application/json',
         },
-        signal: AbortSignal.timeout(8000),
+        signal: AbortSignal.timeout(7000),
       });
       if (fxRes.ok) {
         const fxJson = (await fxRes.json()) as {
@@ -679,42 +723,75 @@ async function fetchTwitterStats(): Promise<TwitterChannelStats> {
         }
       }
     } catch {
-      // Retry once, then fall through to syndication endpoint
+      // Retry once, then fall through to syndication profile
     }
   }
 
-  // 2. Fallback: Twitter syndication followbutton info
-  try {
-    const res = await fetch(
-      `https://cdn.syndication.twimg.com/widgets/followbutton/info.json?screen_names=${screenName}`,
-      {
+  // 2. Live fallback: X syndication timeline-profile __NEXT_DATA__ (reliable when fxtwitter 404s)
+  for (const syndUrl of [
+    `https://syndication.twitter.com/srv/timeline-profile/user-id/${knownUserId}`,
+    `https://syndication.twitter.com/srv/timeline-profile/screen-name/${screenName}`,
+  ]) {
+    try {
+      const syndRes = await fetch(syndUrl, {
         headers: {
           'User-Agent':
             'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
-          Accept: 'application/json',
+          Accept: 'text/html,application/xhtml+xml',
         },
-        signal: AbortSignal.timeout(5500),
-      }
-    );
-    if (res.ok) {
-      const json = (await res.json()) as Array<{
-        followers_count?: number;
-        formatted_followers_count?: string;
-      }>;
-      const entry = Array.isArray(json) ? json[0] : null;
-      if (entry && typeof entry.followers_count === 'number') {
-        return {
-          ...base,
-          liveStatsAvailable: true,
-          followers: formatCompactCount(entry.followers_count),
+        signal: AbortSignal.timeout(7000),
+      });
+      if (!syndRes.ok) continue;
+      const html = await syndRes.text();
+      const match = html.match(/<script id="__NEXT_DATA__" type="application\/json">([\s\S]*?)<\/script>/);
+      if (!match) continue;
+      const parsed = JSON.parse(match[1]) as {
+        props?: {
+          pageProps?: {
+            timeline?: {
+              entries?: Array<{
+                content?: {
+                  tweet?: {
+                    user?: {
+                      name?: string;
+                      screen_name?: string;
+                      followers_count?: number;
+                      friends_count?: number;
+                      statuses_count?: number;
+                      favourites_count?: number;
+                    };
+                  };
+                };
+              }>;
+            };
+          };
         };
+      };
+      const entries = parsed?.props?.pageProps?.timeline?.entries ?? [];
+      for (const entry of entries) {
+        const u = entry?.content?.tweet?.user;
+        if (
+          u &&
+          String(u.screen_name ?? '').toLowerCase() === screenName &&
+          typeof u.followers_count === 'number'
+        ) {
+          return {
+            ...base,
+            liveStatsAvailable: true,
+            name: u.name?.trim() || base.name,
+            followers: formatCompactCount(u.followers_count),
+            following: typeof u.friends_count === 'number' ? formatCompactCount(u.friends_count) : null,
+            posts: typeof u.statuses_count === 'number' ? formatCompactCount(u.statuses_count) : null,
+            likes: typeof u.favourites_count === 'number' ? formatCompactCount(u.favourites_count) : null,
+          };
+        }
       }
+    } catch {
+      // Try next fallback URL
     }
-  } catch {
-    // Fall through to cached or base
   }
 
-  return cachedPayload?.twitter ?? base;
+  return cachedPayload?.twitter?.followers ? cachedPayload.twitter : base;
 }
 
 async function fetchLatestTweets(forceRefresh = false): Promise<TwitterFeedPayload> {
@@ -2666,6 +2743,12 @@ async function startServer() {
     }
   });
 
+  // Bounded in-memory cache for resized shop product images (avoids repeat upstream Shopify fetches on mobile).
+  const shopImageCache = new Map<string, { buf: Buffer; contentType: string; expiresAt: number }>();
+  const SHOP_IMAGE_CACHE_MAX = 48;
+  const SHOP_IMAGE_CACHE_MAX_BYTES = 512 * 1024;
+  const SHOP_IMAGE_CACHE_TTL_MS = 30 * 60 * 1000;
+
   // Same-origin product image proxy keyed strictly by validated live Shopify handles:
   // serves the product's live Shopify CDN mockup photos (?index=N or ?side=back)
   // when Shopify is connected, falling back to the backup mockup URL for index 0.
@@ -2687,6 +2770,20 @@ async function startServer() {
         }
         requestedIndex = Number.parseInt(rawIndex, 10);
       }
+
+      const width = ['360', '720', '1024'].find((w) => w === req.query.w);
+      const cacheKey = `${itemId}|${rawSide}|${requestedIndex}|${width ?? 'full'}`;
+      const cachedImg = shopImageCache.get(cacheKey);
+      if (cachedImg && cachedImg.expiresAt > Date.now()) {
+        // Refresh LRU order
+        shopImageCache.delete(cacheKey);
+        shopImageCache.set(cacheKey, cachedImg);
+        res.setHeader('Content-Type', cachedImg.contentType);
+        res.setHeader('Cache-Control', 'public, max-age=86400, stale-while-revalidate=604800');
+        res.send(cachedImg.buf);
+        return;
+      }
+      if (cachedImg) shopImageCache.delete(cacheKey);
 
       let targetUrl: string | undefined;
       let knownProduct = Object.prototype.hasOwnProperty.call(SHOP_FALLBACK_IMAGES, itemId);
@@ -2720,9 +2817,8 @@ async function startServer() {
         res.status(404).send('Image unavailable');
         return;
       }
-      // ?w=720 or ?w=1024 asks Shopify for a phone-sized copy instead of the full mockup
+      // ?w=360, ?w=720, or ?w=1024 asks Shopify for a right-sized copy instead of the full mockup
       let fetchUrl = targetUrl;
-      const width = ['720', '1024'].find((w) => w === req.query.w);
       if (width && new URL(targetUrl).hostname === 'cdn.shopify.com') {
         const sized = new URL(targetUrl);
         sized.searchParams.set('width', width);
@@ -2742,6 +2838,18 @@ async function startServer() {
       if (buf.byteLength > 6 * 1024 * 1024) {
         res.status(413).send('Image too large');
         return;
+      }
+      if (buf.byteLength <= SHOP_IMAGE_CACHE_MAX_BYTES) {
+        shopImageCache.set(cacheKey, {
+          buf,
+          contentType,
+          expiresAt: Date.now() + SHOP_IMAGE_CACHE_TTL_MS,
+        });
+        while (shopImageCache.size > SHOP_IMAGE_CACHE_MAX) {
+          const oldestKey = shopImageCache.keys().next().value;
+          if (oldestKey === undefined) break;
+          shopImageCache.delete(oldestKey);
+        }
       }
       res.setHeader('Content-Type', contentType);
       res.setHeader('Cache-Control', 'public, max-age=86400, stale-while-revalidate=604800');

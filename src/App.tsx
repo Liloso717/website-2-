@@ -235,6 +235,7 @@ import {
   SiteIndexModal,
   LoyaltyRewardsModal,
   BiggsRoom3DModal,
+  preloadBiggsRoom,
   FanBookingChatWidget,
 } from './app/lazyComponents';
 import {
@@ -260,6 +261,28 @@ export default function App() {
   const [isTabVisible, setIsTabVisible] = useState<boolean>(() =>
     typeof document === 'undefined' ? true : !document.hidden
   );
+
+  // Warm the 3D House JS chunks in the background once the home screen is painted
+  // so tapping "3D House" doesn't stall on a long cold download spinner.
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const navConn = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
+    if (navConn?.saveData) return;
+    let idleId: number | null = null;
+    const timer = window.setTimeout(() => {
+      const ric = (window as Window & { requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number }).requestIdleCallback;
+      if (typeof ric === 'function') {
+        idleId = ric(() => preloadBiggsRoom(), { timeout: 1500 });
+      } else {
+        preloadBiggsRoom();
+      }
+    }, 350);
+    return () => {
+      window.clearTimeout(timer);
+      const cancelRic = (window as Window & { cancelIdleCallback?: (id: number) => void }).cancelIdleCallback;
+      if (idleId !== null && typeof cancelRic === 'function') cancelRic(idleId);
+    };
+  }, []);
 
   useEffect(() => {
     if (typeof window !== 'undefined' && window.matchMedia) {
@@ -5443,7 +5466,7 @@ export default function App() {
                         ? 'light'
                         : 'dark'
                     }
-                    label="Loading"
+                    label={activeModal === 'room' ? 'Opening 3D House' : 'Loading'}
                   />
                 </div>
               }

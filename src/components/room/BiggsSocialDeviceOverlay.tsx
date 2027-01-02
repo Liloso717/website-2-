@@ -5,15 +5,20 @@
 
 import React, { Suspense, useEffect, useState } from 'react';
 import {
+  ArrowBigUp,
+  Building2,
   Cloud,
+  Eye,
   Maximize2,
   Minimize2,
   Monitor,
   Smartphone,
+  User,
   Wifi,
   X,
 } from 'lucide-react';
 import { playIpodSound } from '../../utils/ipodSounds';
+import type { VillaView } from '../../room3d/types';
 import { BiggsPcScreenBoot, BiggsPhoneScreenBoot } from './BiggsPhoneBootLoader';
 import { BiggsVipPhone, type VipPhoneApp, type VipPhoneData } from './BiggsVipPhone';
 
@@ -28,8 +33,18 @@ interface BiggsSocialDeviceOverlayProps {
   onTriggerHaptic?: (ms?: number) => void;
   /** Biggs's VIP phone: home screen, apps, weather/stats widgets, sponsor slot */
   vipPhone?: VipPhoneData;
+  /** Current 3D camera POV so users can watch Biggs on his phone from every angle */
+  view?: VillaView;
+  onSelectView?: (view: VillaView) => void;
   children: React.ReactNode;
 }
+
+const PHONE_POVS: { id: VillaView; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
+  { id: 'behind', label: 'Behind', icon: ArrowBigUp },
+  { id: 'facing', label: 'Facing', icon: User },
+  { id: 'eyes', label: 'Eyes', icon: Eye },
+  { id: 'house', label: 'House', icon: Building2 },
+];
 
 function formatClock(now: Date): string {
   return now.toLocaleTimeString('en-US', { timeZone: 'America/Chicago', hour: 'numeric', minute: '2-digit' });
@@ -49,9 +64,12 @@ export const BiggsSocialDeviceOverlay: React.FC<BiggsSocialDeviceOverlayProps> =
   onSwitchDevice,
   onTriggerHaptic,
   vipPhone,
+  view,
+  onSelectView,
   children,
 }) => {
   const [compactPc, setCompactPc] = useState(false);
+  const [peekBiggs, setPeekBiggs] = useState(false);
   const [phoneApp, setPhoneApp] = useState<VipPhoneApp>('home');
   const [clockText, setClockText] = useState(() => formatClock(new Date()));
 
@@ -63,6 +81,7 @@ export const BiggsSocialDeviceOverlay: React.FC<BiggsSocialDeviceOverlayProps> =
   useEffect(() => {
     if (device === 'phone') {
       setPhoneApp('home');
+      setPeekBiggs(false);
     }
   }, [device]);
 
@@ -236,12 +255,76 @@ export const BiggsSocialDeviceOverlay: React.FC<BiggsSocialDeviceOverlayProps> =
   }
 
   // =========================================================================
+  // PEEK MODE — Full 3D view & free orbit while Biggs keeps using his phone
+  // =========================================================================
+  if (peekBiggs) {
+    return (
+      <div
+        data-villa-panel="true"
+        className="fixed inset-x-0 bottom-0 z-40 flex flex-col items-center gap-2 px-3 pb-[calc(env(safe-area-inset-bottom,0px)+14px)] pointer-events-none"
+      >
+        <div
+          onPointerDown={(e) => e.stopPropagation()}
+          className="pointer-events-auto flex items-center gap-1.5 rounded-full bg-[#07191C]/92 border border-[#D8B15A]/55 p-1 shadow-[0_10px_28px_rgba(0,0,0,0.45)]"
+        >
+          <button
+            type="button"
+            onClick={() => {
+              onTriggerHaptic?.(6);
+              playIpodSound('select', { enabled: true });
+              setPeekBiggs(false);
+            }}
+            className="min-h-[38px] px-3 rounded-full bg-[#D8B15A] hover:bg-[#E5C372] text-[#07191C] text-xs font-extrabold flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+          >
+            <Smartphone className="w-3.5 h-3.5" />
+            <span>Show Phone</span>
+          </button>
+          {onSelectView && (
+            <div role="radiogroup" aria-label="Phone camera angle" className="flex items-center gap-0.5">
+              {PHONE_POVS.map(({ id, label, icon: Icon }) => {
+                const active = view === id;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    role="radio"
+                    aria-checked={active}
+                    onClick={() => {
+                      onTriggerHaptic?.(6);
+                      onSelectView(id);
+                    }}
+                    className={`min-h-[38px] px-2.5 rounded-full text-[11px] font-bold flex items-center gap-1 cursor-pointer whitespace-nowrap transition-colors ${
+                      active ? 'bg-emerald-600 text-white' : 'text-white/85 hover:bg-white/12'
+                    }`}
+                  >
+                    <Icon className="w-3.5 h-3.5" />
+                    <span className="hidden xs:inline sm:inline">{label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Put phone back in pocket"
+            title="Put phone away"
+            className="min-h-[38px] min-w-[38px] rounded-full bg-white/12 hover:bg-white/22 text-white flex items-center justify-center cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  // =========================================================================
   // FULL-VIEW PHONE IN HAND — Styled Directly After Reference Composition
   // =========================================================================
   return (
     <div
       data-villa-panel="true"
-      className="fixed inset-0 z-40 flex items-center justify-center sm:justify-end px-6 sm:pr-12 lg:pr-20 py-6 pointer-events-none overflow-hidden"
+      className="fixed inset-0 z-40 flex flex-col items-center justify-center sm:items-end px-6 sm:pr-12 lg:pr-20 py-4 gap-2.5 pointer-events-none overflow-hidden"
     >
       {/* Subtle non-blocking room tint so the live 3D villa & Biggs stay visible behind the full phone in hand */}
       <div
@@ -254,7 +337,7 @@ export const BiggsSocialDeviceOverlay: React.FC<BiggsSocialDeviceOverlayProps> =
       <div
         onPointerDown={(e) => e.stopPropagation()}
         onWheel={(e) => e.stopPropagation()}
-        className="biggs-phone-rise relative z-10 pointer-events-auto flex items-center justify-center w-[min(84vw,372px)] sm:w-[378px] max-h-[84dvh] -rotate-[2deg] sm:-rotate-[3deg]"
+        className="biggs-phone-rise relative z-10 pointer-events-auto flex items-center justify-center w-[min(84vw,372px)] sm:w-[378px] max-h-[78dvh] -rotate-[2deg] sm:-rotate-[3deg]"
       >
         {/* BACK OF HAND, PALM CRADLE & FOREARM WRIST EXITING CLEANLY BOTTOM-RIGHT (Matching reference angle!) */}
         <svg
@@ -427,6 +510,19 @@ export const BiggsSocialDeviceOverlay: React.FC<BiggsSocialDeviceOverlayProps> =
                 )}
                 <button
                   type="button"
+                  onClick={() => {
+                    onTriggerHaptic?.(6);
+                    playIpodSound('select', { enabled: true });
+                    setPeekBiggs(true);
+                  }}
+                  aria-label="Watch Biggs use phone"
+                  title="Watch Biggs use phone from any angle"
+                  className="min-h-[36px] min-w-[36px] sm:min-h-[32px] sm:min-w-[32px] px-1.5 rounded-full bg-white/12 hover:bg-white/22 active:scale-95 text-[#F4D482] flex items-center justify-center cursor-pointer"
+                >
+                  <Eye className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
                   onClick={onClose}
                   aria-label="Put phone back in pocket"
                   title="Put phone back in pocket"
@@ -498,6 +594,39 @@ export const BiggsSocialDeviceOverlay: React.FC<BiggsSocialDeviceOverlayProps> =
           </div>
         </section>
       </div>
+
+      {/* Live POV Switcher so users can watch Biggs use his phone from Behind, Facing, Eyes, or House */}
+      {onSelectView && (
+        <div
+          onPointerDown={(e) => e.stopPropagation()}
+          role="radiogroup"
+          aria-label="Watch Biggs camera angle"
+          className="relative z-10 pointer-events-auto flex items-center gap-0.5 rounded-full bg-[#07191C]/90 border border-[#D8B15A]/45 p-1 shadow-[0_8px_22px_rgba(0,0,0,0.42)]"
+        >
+          {PHONE_POVS.map(({ id, label, icon: Icon }) => {
+            const active = view === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                role="radio"
+                aria-checked={active}
+                onClick={() => {
+                  onTriggerHaptic?.(6);
+                  onSelectView(id);
+                  setPeekBiggs(true);
+                }}
+                className={`min-h-[34px] px-2.5 rounded-full text-[11px] font-bold flex items-center gap-1 cursor-pointer whitespace-nowrap transition-colors ${
+                  active ? 'bg-emerald-600 text-white' : 'text-white/85 hover:bg-white/12'
+                }`}
+              >
+                <Icon className="w-3 h-3" />
+                <span>{label}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 };

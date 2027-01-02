@@ -62,7 +62,7 @@ export interface InteractiveZoneHit {
     | 'link'
     | 'exhibit'
     | 'tv'
-    | 'museumBench'
+    | 'kingThrone'
     | 'library'
     | 'globe'
     | 'city'
@@ -1251,10 +1251,8 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   museum.exhibits.forEach(({ object, label }) =>
     tagInteractable(object, { action: 'exhibit', label, to: 'media' }, interactables)
   );
-  museum.benches.forEach(({ object, label, zone }) =>
-    tagInteractable(object, { action: 'museumBench', label, to: zone }, interactables)
-  );
-  tagInteractable(museum.artBookStand, { action: 'artbook', label: 'Biggs Art Photo Book' }, interactables);
+  tagInteractable(museum.throne, { action: 'kingThrone', label: 'King Jumbo Throne' }, interactables);
+  tagInteractable(museum.artBookStand, { action: 'artbook', label: 'Jumbo Art Album' }, interactables);
   // Nothing to see: it's what the museum's floating icon opens, bringing Biggs into the museum
   const gallery = new THREE.Object3D();
   tagInteractable(gallery, { action: 'exhibit', label: 'Museum', to: 'media' }, interactables);
@@ -1262,6 +1260,8 @@ export function buildVillaArchitecture(textures: VillaTextures): VillaArchitectu
   tagInteractable(library.group, { action: 'library', label: 'Library' }, interactables);
   group.add(museum.group, gallery, library.group);
   const cornerTv = buildCornerTv({ black: mullionMat, metal: darkMetalMat }, videoCovers);
+  tagInteractable(cornerTv.group, { action: 'tv', label: 'Showroom TV', to: 'shop' }, interactables);
+  tagInteractable(cornerTv.rooms.loft, { action: 'tv', label: 'Biggs Room TV', to: 'loft' }, interactables);
   tagInteractable(cornerTv.rooms.museum, { action: 'tv', label: 'Museum TV', to: 'museum' }, interactables);
   tagInteractable(cornerTv.rooms.cave, { action: 'tv', label: 'Man cave TV', to: 'cave' }, interactables);
   group.add(cornerTv.group, ...Object.values(cornerTv.rooms));

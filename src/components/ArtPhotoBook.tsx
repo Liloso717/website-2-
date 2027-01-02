@@ -10,6 +10,8 @@ import { BIGGS_ART_BOOK, type ArtBookChapter, type ArtBookPiece } from '../room3
 interface ArtPhotoBookProps {
   onClose: () => void;
   onTurn?: () => void;
+  /** Optional 0-based plate index in BIGGS_ART_BOOK to open directly on */
+  initialPlateIndex?: number;
 }
 
 type BookPage =
@@ -31,7 +33,7 @@ const CHAPTERS: ArtBookChapter[] = [
  * Houses all cartoon, 3D character, and illustrated Biggs works separately
  * from the real-life (IRL) artist photography hanging on the 2F Museum walls.
  */
-export function ArtPhotoBook({ onClose, onTurn }: ArtPhotoBookProps) {
+export function ArtPhotoBook({ onClose, onTurn, initialPlateIndex }: ArtPhotoBookProps) {
   const [viewportW, setViewportW] = useState<number>(() =>
     typeof window !== 'undefined' ? window.innerWidth : 1024
   );
@@ -57,7 +59,12 @@ export function ArtPhotoBook({ onClose, onTurn }: ArtPhotoBookProps) {
    * Current page index (0 = closed hardcover cover).
    * In spread mode, index 0 shows cover alone; odd indices (1, 3, 5...) are left pages paired with index + 1 on the right.
    */
-  const [pageIdx, setPageIdx] = useState(0);
+  const [pageIdx, setPageIdx] = useState(() => {
+    if (typeof initialPlateIndex !== 'number') return 0;
+    const raw = Math.max(0, Math.min(BIGGS_ART_BOOK.length - 1, initialPlateIndex)) + 2;
+    if (spread) return raw % 2 === 1 ? raw : raw - 1;
+    return raw;
+  });
   const swipeStartRef = useRef<{ x: number; y: number } | null>(null);
   const stripRef = useRef<HTMLDivElement | null>(null);
 

@@ -174,21 +174,13 @@ function DeferredAppRoot() {
       done = true;
       setShouldMount(true);
     };
-    const cap = window.setTimeout(start, 1200);
-    if (document.readyState === 'complete') {
-      // Already loaded: one frame so the hero shell is on screen first
-      const raf = window.requestAnimationFrame(start);
-      return () => {
-        window.clearTimeout(cap);
-        window.cancelAnimationFrame(raf);
-      };
-    }
-    window.addEventListener('load', start, { once: true });
+    const raf = window.requestAnimationFrame(start);
+    const cap = window.setTimeout(start, 60);
     window.addEventListener('pointerdown', start, { once: true, passive: true });
     window.addEventListener('keydown', start, { once: true });
     return () => {
+      window.cancelAnimationFrame(raf);
       window.clearTimeout(cap);
-      window.removeEventListener('load', start);
       window.removeEventListener('pointerdown', start);
       window.removeEventListener('keydown', start);
     };

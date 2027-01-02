@@ -1216,16 +1216,23 @@ export function buildBiggsCharacter(
   heldBacking.position.set(0, -0.23, 0);
   heldBacking.castShadow = true;
 
-  const heldDisplayMat = new THREE.MeshStandardMaterial({
+  const heldFrontMat = new THREE.MeshStandardMaterial({
     color: 0xffffff,
     roughness: 0.72,
     metalness: 0.04,
     transparent: true,
     alphaTest: 0.05,
   });
-  const heldFaceOut = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.48), heldDisplayMat);
+  const heldBackMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    roughness: 0.72,
+    metalness: 0.04,
+    transparent: true,
+    alphaTest: 0.05,
+  });
+  const heldFaceOut = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.48), heldFrontMat);
   heldFaceOut.position.set(0, -0.23, 0.008);
-  const heldFaceIn = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.48), heldDisplayMat);
+  const heldFaceIn = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.48), heldBackMat);
   heldFaceIn.position.set(0, -0.23, -0.008);
   heldFaceIn.rotation.y = Math.PI;
 
@@ -1240,9 +1247,12 @@ export function buildBiggsCharacter(
   let heldFlipTargetY = 0;
 
   const syncHeldTexture = () => {
-    const activeTex = heldFlipped && heldBackTex ? heldBackTex : heldFrontTex;
-    heldDisplayMat.map = activeTex;
-    heldDisplayMat.needsUpdate = true;
+    const front = heldFrontTex ?? heldBackTex;
+    const back = heldBackTex ?? heldFrontTex;
+    heldFrontMat.map = front;
+    heldBackMat.map = back;
+    heldFrontMat.needsUpdate = true;
+    heldBackMat.needsUpdate = true;
   };
 
   let heldProp: THREE.Object3D | null = null;
@@ -1270,8 +1280,8 @@ export function buildBiggsCharacter(
     heldFaceOut.scale.set(isHat ? 0.78 : 1, isHat ? 0.72 : 1, 1);
     heldFaceIn.scale.set(isHat ? 0.78 : 1, isHat ? 0.72 : 1, 1);
     syncHeldTexture();
-    // Never the picture first: an empty hanger until the piece itself is ready
-    const picture = spec.clothes === null;
+    // Show the textured card immediately while the 3D garment loads (never an empty hanger!)
+    const picture = !heldClothes && Boolean(heldFrontTex || heldBackTex);
     heldPicture.forEach((part) => {
       part.visible = picture;
     });
@@ -3285,7 +3295,7 @@ export function buildBiggsCharacter(
       heldSpinGroup.rotation.y = THREE.MathUtils.lerp(
         heldSpinGroup.rotation.y,
         // Through his own eyes the front of a shirt faces him
-        heldFlipTargetY + (firstPersonMode && heldClothes ? Math.PI : 0),
+        heldFlipTargetY + (firstPersonMode ? Math.PI : 0),
         Math.min(1, dt * 8.5)
       );
       desiredHoldPos.set(

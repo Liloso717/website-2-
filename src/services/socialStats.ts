@@ -19,7 +19,7 @@ export const DEFAULT_SOCIAL_METRICS: BioSocialMetrics = {
   youtubeViews: null,
   twitchFollowers: null,
   twitchLive: false,
-  twitterFollowers: null,
+  twitterFollowers: '16.2K',
   tiktokFollowers: '4.5K',
   instagramFollowers: '1,009',
 };
@@ -35,7 +35,7 @@ export async function fetchSocialMetrics(): Promise<BioSocialMetrics | null> {
       youtubeViews: data?.youtube?.views || null,
       twitchFollowers: data?.twitch?.followers || null,
       twitchLive: Boolean(data?.twitch?.isLive),
-      twitterFollowers: data?.twitter?.followers || null,
+      twitterFollowers: data?.twitter?.followers || DEFAULT_SOCIAL_METRICS.twitterFollowers,
       tiktokFollowers: data?.tiktok?.followers || DEFAULT_SOCIAL_METRICS.tiktokFollowers,
       instagramFollowers: data?.instagram?.followers || DEFAULT_SOCIAL_METRICS.instagramFollowers,
     };

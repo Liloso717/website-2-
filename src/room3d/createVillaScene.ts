@@ -26,7 +26,6 @@ import { BODY, HEADING, siteFonts } from './wallPictures';
 import type { VillaAd, VillaAdSpaceId } from './adSpaces';
 import { buildVillaArchitecture } from './buildArchitecture';
 import { buildDrivewayCars } from './buildCars';
-import type { CarInteriorHandle } from './buildCarInterior';
 import { CAR_BAYS, CITY_EXIT_SPOT, footprintOf, footprintSeparation, sameDriveLevel, SPARE_BAYS, type CarBay, type VehicleSpec, type VehicleState } from './driveVehicles';
 import { NAV_DESTINATIONS, planRoute, planRouteToPoint, routeProgress, type NavProgress, type NavRoute } from './cityNav';
 import { planChauffeurArrival, type ChauffeurArrivalPlan } from './chauffeurArrival';
@@ -69,7 +68,8 @@ import { BITCOIN_BOARD } from './buildBitcoinBoard';
 import type { BtcPrice } from '../services/btcPrice';
 import { CARD_WIDTH } from './buildScheduleWall';
 import type { IpodColorTheme } from '../utils/ipodColors';
-import { SEAT_HEIGHT, SEATS, type Seat } from './seats';
+import { KING_THRONE_SEAT, SEAT_HEIGHT, SEATS, type Seat } from './seats';
+import { KING_THRONE_LAYOUT } from './buildArtThrone';
 import { SHOP_CLOCK } from './buildShopClock';
 import { CAVE_SOFA, DONUT, IRON_MERIDIAN, POOL, STUDIO_ROOM, TREADMILL } from './buildUgcStudio';
 import { BAR, GARAGE, GLOBE, LEDGE, SCOPE, TRUCK, JEWELRY_CASE, LANDING_WAY, SCHEDULE_WALL, STAIRS, STAIRWELL, LIBRARY, LOOKBOOK_SHELF, SHOP_RACK_AT, BOWL, CLOSET, DEEPER, DIVE, FRONT_DOOR, HALL, ROOF, TALL_HALL, TRAP_DOOR } from './houseSize';
@@ -280,6 +280,18 @@ export interface VillaSceneController {
   /** Pixels of the screen above the panel while he's reading, or null when it isn't in the way */
   setReadingRoom: (room: number | null) => void;
   leaveLibrary: () => void;
+  /** Walks Biggs to the 2F Museum King Jumbo Throne to sit royally */
+  goToKingThrone: (withBook?: boolean) => void;
+  /** Opens/holds the oversized Jumbo Art Album in Biggs's hands on the King Throne */
+  openArtAlbum: (page?: number) => void;
+  /** Flips the held Jumbo Art Album to a specific plate */
+  turnArtAlbumPage: (page: number) => void;
+  /** Toggles between Close Reading View (1st-person) and King Throne View */
+  toggleArtAlbumView: () => void;
+  /** Pixels of the screen above the bottom HUD on mobile while reading the Jumbo Art Album */
+  setArtAlbumRoom: (room: number | null) => void;
+  /** Puts the Jumbo Art Album back onto its royal lectern */
+  putAwayArtAlbum: () => void;
   /** Over to the shop's clock, with the live visits under it */
   goToClock: () => void;
   /** Through the old mirror doorway into the empty blank room */
@@ -522,8 +534,8 @@ const SCHEDULE_STOPS = {
 
 const MUSEUM_STOP: PoseTarget = {
   floor: 'upstairs',
-  // Between two photos, so he doesn't hide either, and turned to the big one
-  pos: new THREE.Vector3(-5.66, UPPER_Y, -2.15),
+  // Clear of the King Jumbo Throne, turned toward the photo wall
+  pos: new THREE.Vector3(-5.96, UPPER_Y, -2.05),
   facingY: 2.76,
   clip: 'showroom',
   label: 'In the photo museum',
@@ -580,23 +592,6 @@ const MUSEUM_VIDEO_STOP: PoseTarget = {
   facingY: Math.PI,
   clip: 'showroom',
   label: 'Watching the video wall',
-};
-
-const MUSEUM_BENCH_STOPS: Record<'photos' | 'videos', PoseTarget> = {
-  photos: {
-    floor: 'upstairs',
-    pos: new THREE.Vector3(-5.08, UPPER_Y, -1.35),
-    facingY: Math.PI,
-    clip: 'lounge',
-    label: 'Seated in the Photo Gallery',
-  },
-  videos: {
-    floor: 'upstairs',
-    pos: new THREE.Vector3(-2.12, UPPER_Y, -1.75),
-    facingY: Math.PI,
-    clip: 'lounge',
-    label: 'Seated at the Video Wall',
-  },
 };
 
 const SHOP_TV_STOP: PoseTarget = {
@@ -1103,6 +1098,13 @@ const CAMERA_PRESETS: Record<CameraPreset, CameraView> = {
     fit: [2.9, 3.4],
     inside: true,
   },
+  // Front hero framing of the King Jumbo Throne & Biggs holding the Jumbo Art Album in the freed corner
+  'king-throne': {
+    pos: new THREE.Vector3(-4.52, 5.14, -1.68),
+    target: new THREE.Vector3(KING_THRONE_LAYOUT.x + 0.14, 4.68, KING_THRONE_LAYOUT.z - 0.05),
+    fit: [2.15, 2.25],
+    inside: true,
+  },
   // From over the pool table, with Biggs beside it
   globe: {
     pos: new THREE.Vector3(GLOBE.x + 0.3, 5.5, 2.6),
@@ -1344,7 +1346,7 @@ const SHOWROOM_PHONE_VIEW = {
 };
 
 // Renamed when the steps changed, so nobody keeps a too-blurry level saved by the old ones
-const QUALITY_KEY = 'wcb-villa-sharpness';
+const QUALITY_KEY = 'wcb-villa-sharpness-720p';
 
 /** Starts one step above where this device settled last time: close enough not to stutter, never stuck low. */
 function loadQuality(levels: number): number {
@@ -1367,6 +1369,7 @@ function saveQuality(level: number) {
 export async function createVillaScene(options: VillaSceneOptions): Promise<VillaSceneController> {
   const { container } = options;
   let disposed = false;
+  let contextLost = false;
   // False until the whole build finishes: async callbacks (weather,
   // visibility, context restore) must not touch state declared later
   // in this 12k-line build (TDZ ReferenceErrors during load).
@@ -1428,7 +1431,7 @@ export async function createVillaScene(options: VillaSceneOptions): Promise<Vill
     isWeakGpu
       ? [1, 0.85, 0.7]
       : isMobile
-      ? [1.2, 1.05, 0.9, 0.75]
+      ? [1.85, 1.5, 1.2, 0.9]
       : [1.75, 1.4, 1.15, 1]
   ).map((q) => Math.min(screenRatio, q));
   let quality = loadQuality(RATIO_STEPS.length);
@@ -1513,9 +1516,21 @@ export async function createVillaScene(options: VillaSceneOptions): Promise<Vill
       return null;
     }
   };
-  let reflections = isWeakGpu ? null : buildReflections();
+  let reflections = isWeakGpu || isMobile ? null : buildReflections();
   scene.environment = reflections?.texture ?? null;
   scene.environmentIntensity = 0.34;
+  // On mobile, bake the PMREM environment map right after frame 1 paints so
+  // the 6-face cubemap + mip blur never stalls opening the 3D house modal.
+  let reflectionsWarmupTimer = 0;
+  const scheduleReflectionsWarmup = () => {
+    if (!isMobile || isWeakGpu || reflections || disposed || reflectionsWarmupTimer) return;
+    reflectionsWarmupTimer = window.setTimeout(() => {
+      reflectionsWarmupTimer = 0;
+      if (disposed || isGlLost() || reflections || !sceneBuildReady) return;
+      reflections = buildReflections();
+      scene.environment = reflections?.texture ?? null;
+    }, 250);
+  };
 
   const baseFrustumSize = 13.8;
   const getAspect = () => Math.max(0.35, viewW / viewH);
@@ -1973,7 +1988,6 @@ export async function createVillaScene(options: VillaSceneOptions): Promise<Vill
   let mirrorItem: string | null = null;
   let paused = false;
   let docHidden = typeof document !== 'undefined' ? document.hidden : false;
-  let contextLost = false;
   const isLoopHalted = () => disposed || paused || docHidden || contextLost;
   /** Seconds left of the first-person view turning with him */
   let fpFollow = 0;
@@ -2067,7 +2081,6 @@ export async function createVillaScene(options: VillaSceneOptions): Promise<Vill
     seat: { x: number; y: number; z: number; scale: number };
     wheels: { group: THREE.Object3D; front: boolean; radius: number; spin: number }[];
     steeringWheel: THREE.Object3D | null;
-    interior: CarInteriorHandle | null;
     chauffeur?: THREE.Group;
   }
   const driveVehicles: DriveVehicle[] = [];
@@ -2311,9 +2324,15 @@ export async function createVillaScene(options: VillaSceneOptions): Promise<Vill
       if (m?.map) inUse.add(m.map);
     });
     if (holdingItemSpec) {
+      const frontCut = merchTextureCache.get(`cutout::${holdingItemSpec.itemId}::${holdingItemSpec.frontImageUrl}`);
       const front = merchTextureCache.get(holdingItemSpec.frontImageUrl);
+      const backCut = holdingItemSpec.backImageUrl
+        ? merchTextureCache.get(`cutout::${holdingItemSpec.itemId}::${holdingItemSpec.backImageUrl}`)
+        : undefined;
       const back = holdingItemSpec.backImageUrl ? merchTextureCache.get(holdingItemSpec.backImageUrl) : undefined;
+      if (frontCut) inUse.add(frontCut);
       if (front) inUse.add(front);
+      if (backCut) inUse.add(backCut);
       if (back) inUse.add(back);
     }
     for (const [key, tex] of merchTextureCache) {
@@ -2418,12 +2437,21 @@ export async function createVillaScene(options: VillaSceneOptions): Promise<Vill
     });
   };
   const showHeldPiece = (spec: ShowroomMerchSpec) => {
+    const cachedFront =
+      merchTextureCache.get(`cutout::${spec.itemId}::${spec.frontImageUrl}`) ??
+      merchTextureCache.get(spec.frontImageUrl) ??
+      null;
+    const cachedBack = spec.backImageUrl
+      ? merchTextureCache.get(`cutout::${spec.itemId}::${spec.backImageUrl}`) ??
+        merchTextureCache.get(spec.backImageUrl) ??
+        null
+      : null;
     biggs.setHeldGarment({
-      frontTex: merchTextureCache.get(spec.frontImageUrl) ?? null,
-      backTex: spec.backImageUrl ? merchTextureCache.get(spec.backImageUrl) ?? null : null,
+      frontTex: cachedFront,
+      backTex: cachedBack,
       flipped: holdingItemFlipped,
       category: spec.category,
-      clothes: heldPiece?.itemId === spec.itemId ? heldPiece.clothes : null,
+      clothes: heldPiece?.itemId === spec.itemId ? heldPiece.clothes ?? null : null,
     });
     if (heldPiece?.clothes && !isSoftwareGpu) renderer.shadowMap.needsUpdate = true;
   };
@@ -2735,6 +2763,172 @@ export async function createVillaScene(options: VillaSceneOptions): Promise<Vill
     book.scale.setScalar(THREE.MathUtils.lerp(0.45, close ? 0.85 : 1.15, out));
     book.position.set(0, THREE.MathUtils.lerp(-0.42, close ? -0.02 : -0.2, out), THREE.MathUtils.lerp(-0.2, close ? 0 : -0.09, out));
     book.rotation.set(THREE.MathUtils.lerp(1.1, 0.42, out), 0, 0);
+  }
+
+  /** At the 2F Museum King Jumbo Throne: sitting down and holding the oversized Jumbo Art Album */
+  let artAlbumVisit: 'soon' | 'now' | null = null;
+  let artAlbumPage = 0;
+  let artAlbumOut = 0;
+  let artAlbumRoom: number | null = null;
+  let artAlbumClose = false;
+  let povBeforeArtAlbum: ShowroomPovMode | null = null;
+  let artAlbumSeen = false;
+  const artBookEye = new THREE.Vector3();
+  const artBookAxis = new THREE.Vector3();
+  const artBookTurn = new THREE.Quaternion();
+  const artBookEyeNow = new THREE.Vector3();
+  const artBookTurnNow = new THREE.Quaternion();
+
+  const isOnKingThrone = () => Boolean(satDown && seat?.spot === KING_THRONE_SEAT && seat.part !== 'off');
+
+  /** Frames the open 3D Jumbo Art Album square-on in 1st-person Close Reading View */
+  function lookAtArtAlbumPage(dt: number) {
+    const { spots, pageSize, heldBook } = villa.museum.artThrone;
+    const phoneScreen = getAspect() < 0.8;
+    const spot = phoneScreen ? (artAlbumPage % 2 ? spots.right : spots.left) : spots.both;
+    spot.updateWorldMatrix(true, false);
+    spot.getWorldPosition(artBookEye);
+    spot.getWorldQuaternion(artBookTurn);
+    const size = heldBook.scale.x;
+    const top = phoneScreen ? 64 : 84;
+    const room = phoneScreen ? Math.max(artAlbumRoom ?? 0, viewH * 0.56) : viewH - 185;
+    const across = phoneScreen ? viewW * 0.96 : Math.min(viewW * 0.92, 1180);
+    const tall = Math.max(180, room - top - 12);
+    const pixelsPerMetre = Math.min(
+      (across * 0.95) / ((phoneScreen ? pageSize.w : pageSize.w * 2.12) * size),
+      tall / (pageSize.h * size)
+    );
+    const lens = 2 * Math.tan(THREE.MathUtils.degToRad(fpCamera.fov / 2));
+    artBookEye.addScaledVector(artBookAxis.set(0, 0, 1).applyQuaternion(artBookTurn), viewH / (pixelsPerMetre * lens));
+    artBookEye.addScaledVector(
+      artBookAxis.set(0, 1, 0).applyQuaternion(artBookTurn),
+      -(viewH / 2 - (top + tall / 2)) / pixelsPerMetre
+    );
+    if (!artAlbumSeen) {
+      artAlbumSeen = true;
+      artBookEyeNow.copy(fpCamera.position);
+      artBookTurnNow.copy(fpCamera.quaternion);
+    }
+    const ease = 1 - Math.exp(-7.5 * dt);
+    artBookEyeNow.lerp(artBookEye, ease);
+    artBookTurnNow.slerp(artBookTurn, ease);
+    fpCamera.position.copy(artBookEyeNow);
+    fpCamera.quaternion.copy(artBookTurnNow);
+  }
+
+  function pickUpArtAlbumNow(page = artAlbumPage, closeView = false) {
+    villa.museum.hangPhotos();
+    artAlbumVisit = 'now';
+    artAlbumPage = THREE.MathUtils.clamp(page, 0, villa.museum.artThrone.totalPages - 1);
+    artAlbumOut = 0;
+    artAlbumSeen = false;
+    artAlbumClose = closeView;
+    villa.museum.artThrone.setHeld(true, artAlbumPage);
+    biggs.setHeldProp(villa.museum.artThrone.heldBook, villa.museum.artThrone.heldBookGrip);
+    if (closeView) {
+      if (!povBeforeArtAlbum) povBeforeArtAlbum = povMode;
+      if (povMode !== 'first-person') applyPovMode('first-person', false);
+    } else if (povMode === 'third-person') {
+      triggerCameraPreset('king-throne');
+    } else if (povMode === 'second-person') {
+      freeLook = false;
+    }
+    emitStateSnapshot(true);
+  }
+
+  function putAwayArtAlbum(restorePov = true) {
+    const wasActive = artAlbumVisit !== null;
+    if (artAlbumVisit === 'now') {
+      biggs.setHeldProp(null);
+      villa.museum.artThrone.setHeld(false);
+    }
+    artAlbumVisit = null;
+    artAlbumClose = false;
+    artAlbumRoom = null;
+    artAlbumSeen = false;
+    if (restorePov && povBeforeArtAlbum) {
+      const back = povBeforeArtAlbum;
+      povBeforeArtAlbum = null;
+      if (povMode !== back) applyPovMode(back, false);
+    } else if (!restorePov) {
+      povBeforeArtAlbum = null;
+    }
+    if (wasActive) emitStateSnapshot(true);
+  }
+
+  function goToKingThrone(withBook = false, page = artAlbumPage) {
+    villa.museum.hangPhotos();
+    if (isOnKingThrone()) {
+      if (withBook) {
+        pickUpArtAlbumNow(page, povMode === 'first-person');
+      } else if (povMode === 'third-person') {
+        triggerCameraPreset('king-throne');
+      }
+      emitStateSnapshot(true);
+      return;
+    }
+    goToSeat(KING_THRONE_SEAT);
+    if (withBook) {
+      artAlbumPage = THREE.MathUtils.clamp(page, 0, villa.museum.artThrone.totalPages - 1);
+      artAlbumVisit = 'soon';
+    }
+    if (povMode === 'third-person') triggerCameraPreset('king-throne');
+    emitStateSnapshot(true);
+  }
+
+  function toggleArtAlbumView() {
+    if (artAlbumVisit !== 'now') return;
+    artAlbumClose = !artAlbumClose;
+    artAlbumSeen = false;
+    if (artAlbumClose) {
+      if (!povBeforeArtAlbum) povBeforeArtAlbum = povMode;
+      if (povMode !== 'first-person') applyPovMode('first-person', false);
+    } else {
+      const targetPov = povBeforeArtAlbum && povBeforeArtAlbum !== 'first-person' ? povBeforeArtAlbum : 'second-person';
+      povBeforeArtAlbum = null;
+      applyPovMode(targetPov, false);
+      if (targetPov === 'third-person') triggerCameraPreset('king-throne');
+      else {
+        freeLook = false;
+        fpTargetYaw = 0;
+        fpTargetPitch = 0.08;
+      }
+    }
+    emitStateSnapshot(true);
+  }
+
+  function updateArtAlbum(dt: number) {
+    if (!artAlbumVisit) return;
+    if (artAlbumVisit === 'soon') {
+      if (seat?.spot === KING_THRONE_SEAT && seat.part === 'sat') {
+        pickUpArtAlbumNow(artAlbumPage, povMode === 'first-person');
+      } else if (seatNext !== KING_THRONE_SEAT && seat?.spot !== KING_THRONE_SEAT) {
+        artAlbumVisit = null;
+      }
+      return;
+    }
+    // Keep Close View synced if the user switches POVs manually via the dock
+    if (povMode === 'first-person' && !artAlbumClose) {
+      artAlbumClose = true;
+      artAlbumSeen = false;
+      emitStateSnapshot(true);
+    } else if (povMode !== 'first-person' && artAlbumClose) {
+      artAlbumClose = false;
+      povBeforeArtAlbum = null;
+      emitStateSnapshot(true);
+    }
+    villa.museum.artThrone.update(dt);
+    artAlbumOut = Math.min(1, artAlbumOut + dt * 2.2);
+    const out = 1 - (1 - artAlbumOut) ** 3;
+    const close = povMode === 'first-person';
+    const { heldBook } = villa.museum.artThrone;
+    heldBook.scale.setScalar(THREE.MathUtils.lerp(0.48, close ? 0.92 : 1.08, out));
+    heldBook.position.set(
+      0,
+      THREE.MathUtils.lerp(-0.42, close ? -0.02 : -0.22, out),
+      THREE.MathUtils.lerp(-0.18, close ? 0.04 : 0.06, out)
+    );
+    heldBook.rotation.set(THREE.MathUtils.lerp(1.05, close ? 0.36 : 0.46, out), 0, 0);
   }
 
   function goToClock() {
@@ -3369,8 +3563,8 @@ export async function createVillaScene(options: VillaSceneOptions): Promise<Vill
         fpTargetYaw = arrivalFacingY;
         fpTargetPitch = -0.16;
       } else {
-        fpTargetYaw = 0;
-        fpTargetPitch = 0.1;
+        fpTargetYaw = closeSide === 'behind' ? Math.PI + 0.32 : 0;
+        fpTargetPitch = closeSide === 'behind' ? 0.08 : 0.1;
       }
       emitStateSnapshot(true);
     }
@@ -4613,6 +4807,7 @@ export async function createVillaScene(options: VillaSceneOptions): Promise<Vill
     atSchedule = null;
     releaseFolder(); // it goes back to its stand
     putBookBack();
+    putAwayArtAlbum(true);
     letGoOfGlobe();
     letGoOfMap();
     if (portrait?.ready) endPortrait();
@@ -5133,6 +5328,11 @@ export async function createVillaScene(options: VillaSceneOptions): Promise<Vill
       holdingItemId: holdingItemSpec?.itemId ?? null,
       holdingItemFlipped,
       holdingBookingFolder: holdingFolder,
+      onKingThrone: isOnKingThrone(),
+      holdingArtAlbum: artAlbumVisit === 'now',
+      artAlbumPage,
+      artAlbumTotal: villa.museum.artThrone.totalPages,
+      artAlbumCloseView: artAlbumVisit === 'now' && artAlbumClose,
       readingWall: readingWall(),
       studioSet: act && !roofWalk && !STUDIO_SETS[act.set].moves[act.step] ? act.set : null,
       roamingRoof: roofWalk !== null,
@@ -5157,7 +5357,7 @@ export async function createVillaScene(options: VillaSceneOptions): Promise<Vill
       cityWalk,
       awayFromHouse: driving !== null || cityWalk,
     };
-    const key = `${snap.resolvedPose}|${snap.floor}|${snap.isMoving}|${snap.resolvedTimeSlot}|${snap.skyLabel}|${snap.statusText}|${snap.shoppingSpotLabel ?? ''}|${snap.baggedCount}|${snap.povMode ?? ''}|${snap.view}|${snap.holdingItemId}|${snap.holdingItemFlipped}|${snap.holdingBookingFolder}|${snap.readingWall}|${snap.studioSet}|${snap.roamingRoof}|${snap.canSit}|${snap.sitLabel}|${snap.sittingDown}|${snap.inYard}|${snap.place}|${snap.usingPhone}|${snap.writingBooking}|${snap.tryingOnItemId}|${snap.focusedPropLabel ?? ''}|${snap.isDancing}|${snap.driving ? `${snap.driving.name}:${snap.driving.driverPov ? 1 : 0}:${snap.driving.arriving ? 1 : 0}` : ''}|${snap.cityWalk ? 1 : 0}|${snap.awayFromHouse ? 1 : 0}`;
+    const key = `${snap.resolvedPose}|${snap.floor}|${snap.isMoving}|${snap.resolvedTimeSlot}|${snap.skyLabel}|${snap.statusText}|${snap.shoppingSpotLabel ?? ''}|${snap.baggedCount}|${snap.povMode ?? ''}|${snap.view}|${snap.holdingItemId}|${snap.holdingItemFlipped}|${snap.holdingBookingFolder}|${snap.onKingThrone ? 1 : 0}|${snap.holdingArtAlbum ? 1 : 0}|${snap.artAlbumPage ?? 0}|${snap.artAlbumCloseView ? 1 : 0}|${snap.readingWall}|${snap.studioSet}|${snap.roamingRoof}|${snap.canSit}|${snap.sitLabel}|${snap.sittingDown}|${snap.inYard}|${snap.place}|${snap.usingPhone}|${snap.writingBooking}|${snap.tryingOnItemId}|${snap.focusedPropLabel ?? ''}|${snap.isDancing}|${snap.driving ? `${snap.driving.name}:${snap.driving.driverPov ? 1 : 0}:${snap.driving.arriving ? 1 : 0}` : ''}|${snap.cityWalk ? 1 : 0}|${snap.awayFromHouse ? 1 : 0}`;
     // force means "check now", not "re-render the whole modal regardless":
     // 115 forced call sites were bypassing the key gate during play.
     void force;
@@ -5228,6 +5428,7 @@ export async function createVillaScene(options: VillaSceneOptions): Promise<Vill
     const lean = new THREE.Vector3(p.pos.x - p.target.x, 0, p.pos.z - p.target.z).normalize();
     lean.set(lean.z * aside, 0, -lean.x * aside);
     setViewInside(false);
+    turnLimits(null);
     followWalk = houseTurned = false;
     camTransition = {
       startPos: camera.position.clone(),
@@ -5240,8 +5441,8 @@ export async function createVillaScene(options: VillaSceneOptions): Promise<Vill
       onComplete: () => {
         insideZoom = zoom;
         setViewInside(Boolean(p.inside));
-        // In a room there's a wall behind you, so it only turns part of the way round
-        if (p.inside && !cutawayEnabled) turnLimits(Math.atan2(p.pos.x - p.target.x, p.pos.z - p.target.z));
+        // Always allow full 360° orbiting so users can inspect the whole house from every side including the back.
+        turnLimits(null);
       },
     };
   }
@@ -5292,6 +5493,7 @@ export async function createVillaScene(options: VillaSceneOptions): Promise<Vill
   /** Normally the camera also draws what's behind it, which from inside a room would be the wall. */
   function setViewInside(inside: boolean, from = 0.01) {
     camera.near = inside ? from : -40;
+    if (!inside) turnLimits(null);
     camera.updateProjectionMatrix();
   }
 
@@ -5563,7 +5765,7 @@ export async function createVillaScene(options: VillaSceneOptions): Promise<Vill
       };
       fpYawOffset = initialYaw;
       fpTargetYaw = initialYaw;
-      fpPitchOffset = holdingItemSpec ? -0.14 : -0.04;
+      fpPitchOffset = holdingItemSpec ? -0.14 : usingPhone ? -0.16 : -0.04;
       fpTargetPitch = fpPitchOffset;
       fpTargetFov = holdingItemSpec ? 56 : 66;
       if (animateZoom && povMode === 'third-person') {
@@ -5746,7 +5948,8 @@ export async function createVillaScene(options: VillaSceneOptions): Promise<Vill
       ['music', 'Studio Classic iPod', 'Play music', new THREE.Vector3(3.77, UPPER_Y, 0.88), [3.87, 4.86, 1.54]],
       ['gem', 'Jewelry Display Case', 'See the jewelry', new THREE.Vector3(JEWELRY_CASE.x, LOWER_Y, JEWELRY_CASE.z - 0.93), [JEWELRY_CASE.x + 0.43, 1.42, JEWELRY_CASE.z]],
       ['photos', 'Museum', 'Photos & videos', MUSEUM_STOP.pos, [-4.55, 5.9, -3.3]],
-      ['book', 'Biggs Art Photo Book', 'Open Art Photo Book', new THREE.Vector3(-5.08, UPPER_Y, 0.32), [-5.08, 5.18, -0.25]],
+      ['sofa', 'King Jumbo Throne', 'Sit on King Throne', new THREE.Vector3(KING_THRONE_LAYOUT.from.x, UPPER_Y, KING_THRONE_LAYOUT.from.z), [KING_THRONE_LAYOUT.x, 6.08, KING_THRONE_LAYOUT.z]],
+      ['book', 'Jumbo Art Album', 'Hold Jumbo Art Album', new THREE.Vector3(KING_THRONE_LAYOUT.from.x, UPPER_Y, KING_THRONE_LAYOUT.from.z), [KING_THRONE_LAYOUT.lecternX, 5.18, KING_THRONE_LAYOUT.lecternZ]],
       ['magazine', 'Library', 'See the courses', new THREE.Vector3(LIBRARY.x + 0.95, UPPER_Y, LIBRARY.z), [LIBRARY.x + 0.24, UPPER_Y + LIBRARY.high + 0.12, LIBRARY.z]],
       ['person', 'Artist Bio', 'Read my bio', new THREE.Vector3(2.2, UPPER_Y, -2.6), [3.53, 6.02, -3.4]],
       ['book', 'Booking folder', 'Book Me', new THREE.Vector3(5.12, UPPER_Y, 0.98), [5.01, 4.99, 1.50]],
@@ -5863,6 +6066,7 @@ export async function createVillaScene(options: VillaSceneOptions): Promise<Vill
       !holdingFolder &&
       !fetchingFolder &&
       libraryVisit !== 'now' &&
+      artAlbumVisit !== 'now' &&
       !globeVisit &&
       !mapVisit &&
       !cityVisit &&
@@ -6346,7 +6550,7 @@ export async function createVillaScene(options: VillaSceneOptions): Promise<Vill
         | 'feed'
         | 'city'
         | 'tv'
-        | 'museumBench'
+        | 'kingThrone'
         | 'library'
         | 'globe'
         | 'clock'
@@ -6393,21 +6597,8 @@ export async function createVillaScene(options: VillaSceneOptions): Promise<Vill
         return true;
       }
       if (rawAction === 'artbook') {
-        villa.museum.hangPhotos();
-        activityMode = 'window';
-        targetPose = 'window';
-        activePose = 'window';
-        buildPathTo({
-          floor: 'upstairs',
-          pos: new THREE.Vector3(-5.08, UPPER_Y, 0.32),
-          facingY: Math.PI,
-          clip: 'showroom',
-          label: 'Flipping through Biggs Art Photo Book',
-        });
-        if (povMode === 'third-person') triggerCameraPreset('photos');
-        options.onToast?.('Opening Biggs Art Photo Book');
-        options.onOpenArtBook?.();
-        emitStateSnapshot(true);
+        goToKingThrone(true, artAlbumPage);
+        options.onToast?.('Biggs is opening the Jumbo Art Album on the King Throne');
         return true;
       }
       if (rawAction === 'radio' || rawAction === 'ipod') {
@@ -6617,20 +6808,14 @@ export async function createVillaScene(options: VillaSceneOptions): Promise<Vill
         goToGlobe();
         return true;
       }
-      if (rawAction === 'museumBench') {
-        const zone = obj.userData.villaTo === 'videos' ? 'videos' : 'photos';
-        villa.museum.hangPhotos();
-        activityMode = 'lounge';
-        targetPose = 'lounge';
-        activePose = 'lounge';
-        buildPathTo(MUSEUM_BENCH_STOPS[zone]);
-        if (povMode === 'third-person') triggerCameraPreset(zone);
+      if (rawAction === 'kingThrone') {
+        const alreadySeated = isOnKingThrone();
+        goToKingThrone(alreadySeated && artAlbumVisit !== 'now', artAlbumPage);
         options.onToast?.(
-          zone === 'videos'
-            ? 'Biggs is sitting to watch the Video Wall'
-            : 'Biggs is sitting to view the Photo Gallery'
+          alreadySeated
+            ? 'Biggs is opening the Jumbo Art Album'
+            : 'Biggs is taking his seat on the King Jumbo Throne'
         );
-        emitStateSnapshot(true);
         return true;
       }
       if (rawAction === 'page') {
@@ -6840,15 +7025,6 @@ export async function createVillaScene(options: VillaSceneOptions): Promise<Vill
     const dist = Math.hypot(ev.clientX - pointerDownPos.x, ev.clientY - pointerDownPos.y);
     if (dist > 7) return;
     if (driving) {
-      if (driverPov && driving.interior?.radioScreen) {
-        const rect = renderer.domElement.getBoundingClientRect();
-        ndc.x = ((ev.clientX - rect.left) / rect.width) * 2 - 1;
-        ndc.y = -((ev.clientY - rect.top) / rect.height) * 2 + 1;
-        raycaster.setFromCamera(ndc, fpCamera);
-        if (raycaster.intersectObject(driving.interior.radioScreen, false).length > 0) {
-          options.onCarRadioTap?.();
-        }
-      }
       return; // taps don't reach the house from behind the wheel
     }
 
@@ -7808,9 +7984,8 @@ export async function createVillaScene(options: VillaSceneOptions): Promise<Vill
     const known = DRIVE_SPECS[name];
     if (!known) return;
     car.rotation.order = 'YXZ';
-    const interior = (car.userData.carInterior as CarInteriorHandle | undefined) ?? null;
     const wheels: DriveVehicle['wheels'] = [];
-    let steeringWheel: THREE.Object3D | null = interior?.steeringWheel ?? null;
+    let steeringWheel: THREE.Object3D | null = null;
     car.traverse((o) => {
       if (o.userData.wheel) wheels.push({ group: o, front: Boolean(o.userData.wheel.front), radius: Number(o.userData.wheel.radius) || 0.3, spin: 0 });
       if (!steeringWheel && o.userData.steeringWheel) steeringWheel = o;
@@ -7849,7 +8024,6 @@ export async function createVillaScene(options: VillaSceneOptions): Promise<Vill
       seat: known.seat,
       wheels,
       steeringWheel,
-      interior,
     });
     const chauffeur = buildChauffeur();
     chauffeur.position.set(-known.seat.x, known.seat.y + 0.02, name === 'Maybach Two-Tone' ? -0.13 : known.seat.z);
@@ -8372,17 +8546,6 @@ export async function createVillaScene(options: VillaSceneOptions): Promise<Vill
     if (biggsBlend.t >= 1) biggsBlend = null;
   }
 
-  /** Only the car being driven from inside shows its interior; the glass is opaque from outside */
-  function syncInteriorVisibility() {
-    for (const v of driveVehicles) {
-      if (!v.interior) continue;
-      // Visible in driver POV, and through the short blend in or out of it
-      // so the dash never pops while the camera is still in the cabin
-      v.interior.group.visible =
-        driving === v &&
-        (driverPov || camBlend !== null);
-    }
-  }
   function setDriverPov(on: boolean) {
     if (!driving) return;
     // Arrival is watched from outside so Biggs stepping out stays in
@@ -8400,7 +8563,6 @@ export async function createVillaScene(options: VillaSceneOptions): Promise<Vill
     driverLookHeldUntil = 0;
     chaseReady = false;
     biggs.root.visible = !driverPov;
-    syncInteriorVisibility();
     options.onToast?.(driverPov ? `${driving.name} · Passenger POV (drag to look)` : `${driving.name} · Chase camera`);
     emitStateSnapshot(true);
   }
@@ -8442,7 +8604,6 @@ export async function createVillaScene(options: VillaSceneOptions): Promise<Vill
     showroomFocusHoldTimer = 30;
     if (!biggsBlend) biggs.root.scale.setScalar(v.seat.scale);
     biggs.root.visible = !driverPov;
-    syncInteriorVisibility();
     biggs.playClip('sitFloor', 0.25);
     startEngine();
     if (!quiet) {
@@ -8563,7 +8724,6 @@ export async function createVillaScene(options: VillaSceneOptions): Promise<Vill
     // full body, head on, whatever POV he boarded in
     biggs.root.visible = !inCity || povMode !== 'first-person' || fromArrival;
     if (!inCity || povMode !== 'first-person' || fromArrival) biggs.setFirstPersonMode(false);
-    syncInteriorVisibility();
     if (inCity) emitDriveHud(1, true);
     else options.onDriveHud?.(null);
     // Hand the house camera back clean: target on Biggs, no leftover clip
@@ -8619,49 +8779,6 @@ export async function createVillaScene(options: VillaSceneOptions): Promise<Vill
       wheel.group.rotation.x = wheel.spin;
     });
     if (v.steeringWheel) v.steeringWheel.rotation.z = state.steer * 2.4;
-    if (v.interior && v.interior.group.visible) {
-      const inCity = state.y < -10;
-      const topSpeed = inCity
-        ? THREE.MathUtils.lerp(v.citySpec.maxSpeed, v.highwaySpec.maxSpeed, highwayBlend)
-        : v.spec.maxSpeed;
-      const speedRatio = THREE.MathUtils.clamp(Math.abs(state.speed) / Math.max(1, topSpeed), 0, 1);
-      // The cluster wants signed mph (so R shows in reverse) and real rpm
-      // (so the tach and shift lights move), not ratios
-      const mph = state.speed * (inCity ? 2.24 : 6);
-      const rpm = THREE.MathUtils.clamp(
-        800 + speedRatio * 4600 + Math.max(0, throttle) * 1100 + Math.abs(state.speed) * 18,
-        700,
-        6800
-      );
-      const stationName = runtimeSync.isPlayingMusic ? runtimeSync.currentTrackTitle ?? 'WCLUB 717 FM' : null;
-      const radioPlaying = Boolean(runtimeSync.isPlayingMusic);
-      const timeSlot = liveSkySlot();
-      const isNight = timeSlot === 'night' || timeSlot === 'sunset';
-      v.interior.update({
-        mph,
-        rpm,
-        stationName,
-        stationDial: undefined,
-        stationColor: undefined,
-        radioPlaying,
-        isNight,
-        nav:
-          navRoute && navProgress && driving === v
-            ? {
-                route: navRoute,
-                instruction: navProgress.instruction,
-                instructionIn: navProgress.instructionIn,
-                remaining: navProgress.remaining,
-                turn: navProgress.turn,
-                x: state.x,
-                z: state.z,
-                y: state.y,
-                yaw: state.yaw,
-                cars: driveVehicles.map((o) => ({ name: o.name, x: o.state.x, z: o.state.z, y: o.state.y })),
-              }
-            : null,
-      });
-    }
     v.group.updateMatrixWorld();
   }
 
@@ -8736,7 +8853,6 @@ export async function createVillaScene(options: VillaSceneOptions): Promise<Vill
     biggs.root.visible = true;
     biggs.setFirstPersonMode(false);
     if (driving?.chauffeur) driving.chauffeur.visible = true;
-    syncInteriorVisibility();
   }
 
   /**
@@ -9304,9 +9420,9 @@ export async function createVillaScene(options: VillaSceneOptions): Promise<Vill
       : driving.spec.maxSpeed;
     const speedNorm = THREE.MathUtils.clamp(Math.abs(state.speed) / Math.max(1, topSpeed), 0, 1);
 
-    // Interior Driver POV: locked inside the cockpit behind the wheel, looking out over the dash & hood
+    // Passenger POV: seated eye height looking out over the hood
     if (driverPov && !riding) {
-      const eye = driving.interior?.driverEye ?? {
+      const eye = {
         x: driving.seat.x,
         y: driving.seat.y + 0.85,
         z: driving.seat.z + 0.04,
@@ -9451,8 +9567,6 @@ export async function createVillaScene(options: VillaSceneOptions): Promise<Vill
       if ((o as THREE.Mesh).isMesh) o.frustumCulled = false;
     });
   }
-  // Interiors start hidden: only the driven car in driver POV shows one
-  syncInteriorVisibility();
 
   /**
    * Warm up the city and car interiors while the house is being looked at, so
@@ -9501,7 +9615,6 @@ export async function createVillaScene(options: VillaSceneOptions): Promise<Vill
           }
         });
       if (skyline) collect(skyline.group);
-      for (const v of driveVehicles) if (v.interior) collect(v.interior.group);
       const queue = [...textures];
       const uploadChunk = () => {
         if (isGlLost()) return;
@@ -9550,6 +9663,7 @@ export async function createVillaScene(options: VillaSceneOptions): Promise<Vill
   // He goes into the dark of the museum too
   lightAllForGallery(biggs.root, PERSON_IN_GALLERY);
   lightAllForGallery(heldFolder, PERSON_IN_GALLERY);
+  lightAllForGallery(villa.museum.artThrone.heldBook, PERSON_IN_GALLERY);
 
   // Fingers, laces and the like are too small for their shadows to be seen
   biggs.root.traverse((obj: any) => {
@@ -9938,10 +10052,7 @@ export async function createVillaScene(options: VillaSceneOptions): Promise<Vill
 
   /** Over to a seat and onto it, from wherever he is */
   function goToSeat(spot: Seat) {
-    if (spot.act === 'photos' || spot.act === 'videos') {
-      const bench = prop(spot.act === 'photos' ? 'Photo gallery bench' : 'Video gallery bench');
-      if (bench) interactWith(bench);
-    } else if (spot.act === 'roofSofa') {
+    if (spot.act === 'roofSofa') {
       goToRoof('sit');
     } else if (spot.act) {
       goToStudio(spot.act);
@@ -10001,6 +10112,7 @@ export async function createVillaScene(options: VillaSceneOptions): Promise<Vill
       return;
     }
     if (!satDown) return;
+    if (artAlbumVisit) putAwayArtAlbum(true);
     showroomFocusHoldTimer = 30;
     activityMode = targetPose = activePose = currentFloor === 'downstairs' ? 'showroom' : 'window';
     arrivalClip = activityMode;
@@ -10942,6 +11054,7 @@ export async function createVillaScene(options: VillaSceneOptions): Promise<Vill
       villa.closet.rail.update(elapsed);
     }
     updateReading(dt);
+    updateArtAlbum(dt);
     updateGlobe(dt);
     updateSeat(dt);
     updatePortrait(dt);
@@ -11003,6 +11116,7 @@ export async function createVillaScene(options: VillaSceneOptions): Promise<Vill
       !holdingItemSpec &&
       !holdingFolder &&
       !libraryVisit &&
+      !artAlbumVisit &&
       !globeVisit &&
       !pendingPickup &&
       !biggs.isReaching() &&
@@ -11144,6 +11258,7 @@ export async function createVillaScene(options: VillaSceneOptions): Promise<Vill
       fpEyeTarget.copy(fpCamera.position).addScaledVector(fpLookDir, 2.5);
       fpCamera.lookAt(fpEyeTarget);
       if (libraryVisit === 'now' && povBeforeReading) lookAtPage(dt);
+      else if (artAlbumVisit === 'now' && artAlbumClose) lookAtArtAlbumPage(dt);
 
       // Warm near-field inspection light illuminates close-up hands, watch, iPod LCD & glass locker details!
       fpDetailLight.position.set(
@@ -11151,7 +11266,7 @@ export async function createVillaScene(options: VillaSceneOptions): Promise<Vill
         fpCamera.position.y - 0.16,
         fpCamera.position.z + fpLookDir.z * 0.28
       );
-      fpDetailLight.intensity = THREE.MathUtils.lerp(fpDetailLight.intensity, holdingFolder || usingPhone || libraryVisit === 'now' ? 0.06 : 0.72, Math.min(1, dt * 8));
+      fpDetailLight.intensity = THREE.MathUtils.lerp(fpDetailLight.intensity, holdingFolder || usingPhone || libraryVisit === 'now' || artAlbumVisit === 'now' ? 0.06 : 0.72, Math.min(1, dt * 8));
 
       // Lightweight 8Hz center-reticle probe to surface tactile prop labels as you look around in 1st POV!
       fpFocusProbeTimer += dt;
@@ -11224,20 +11339,22 @@ export async function createVillaScene(options: VillaSceneOptions): Promise<Vill
         markUserCameraNav(350);
       }
 
-      const showingYou = holdingFolder || libraryVisit === 'now' || Boolean(holdingItemSpec) || usingPhone || Boolean(activeAudioInteraction);
+      const phoneOverShoulder = usingPhone && closeSide === 'behind';
+      const showingYou = holdingFolder || libraryVisit === 'now' || artAlbumVisit === 'now' || Boolean(holdingItemSpec) || Boolean(activeAudioInteraction);
       // He's got something to show you, so it comes round to that first. You can still turn it from there
       if (showingYou && !wasShowingYou) freeLook = false;
       wasShowingYou = showingYou;
-      if (waypoints.length > 0 || (act && !roofWalk) || showingYou) parked = false;
+      if (waypoints.length > 0 || (act && !roofWalk) || showingYou || usingPhone) parked = false;
       // Its own angle, until you turn it or walk him somewhere
       const handled =
         freeLook || steering || parked || fpDragActive || keyOrbitDelta !== 0 || activePointers.size > 1 || performance.now() < userCamNavUntil;
       if (!handled) {
         spOrbitFreeYaw = null;
-        fpTargetYaw = showingYou ? 0 : secondPersonYaw();
+        fpTargetYaw = showingYou ? 0 : phoneOverShoulder ? Math.PI + 0.32 : secondPersonYaw();
         fpTargetYaw += roomToSee(biggs.root.rotation.y + fpTargetYaw, spOrbitDist);
         if (watchingBig()) fpTargetPitch = 0.02; // low, to see up to the screen
         else if (inBowl()) fpTargetPitch = 0.78; // over the rim
+        else if (phoneOverShoulder) fpTargetPitch = 0.08;
         else if (!showingYou) fpTargetPitch = CLOSE_VIEW[Math.abs(fpTargetYaw) < 1.2 ? 'facing' : 'behind'].pitch;
       }
       const overHisShoulder = !handled && Math.abs(fpTargetYaw) > 1.9;
@@ -11449,7 +11566,6 @@ export async function createVillaScene(options: VillaSceneOptions): Promise<Vill
     if (driving || cityWalk) frameDrivingCamera(dt);
     if (camBlend) applyCamBlend(dt);
     if (biggsBlend) applyBiggsBlend(dt);
-    syncInteriorVisibility();
     placeIpod();
     updateThingsToUse(activeCam, dt, elapsed);
     const inNashville = (driving !== null && driving.state.y < -10) || cityWalk;
@@ -11628,6 +11744,7 @@ export async function createVillaScene(options: VillaSceneOptions): Promise<Vill
   sceneBuildReady = true;
   applyActivityMode(activityMode);
   animate();
+  scheduleReflectionsWarmup();
 
   return {
     setActivityMode: (mode) => applyActivityMode(mode),
@@ -11638,6 +11755,7 @@ export async function createVillaScene(options: VillaSceneOptions): Promise<Vill
     },
     setCutaway: (enabled) => {
       cutawayEnabled = enabled;
+      turnLimits(null);
       const showShell = !cutawayEnabled;
       villa.cutawayRoofGroup.visible = showShell;
       villa.cutawayWallsGroup.visible = showShell;
@@ -11816,14 +11934,16 @@ export async function createVillaScene(options: VillaSceneOptions): Promise<Vill
         spec,
       };
 
-      // Preload front & back textures in parallel while Biggs walks over and reaches
+      // Preload front & back textures independently so front appears right away (never blocked by back)
       const targetId = spec.itemId;
-      void Promise.all([
-        loadMerchTexture(spec.frontImageUrl),
-        spec.backImageUrl ? loadMerchTexture(spec.backImageUrl) : Promise.resolve(null),
-      ]).then(() => {
+      void loadMerchTexture(spec.frontImageUrl).then(() => {
         if (!disposed && holdingItemSpec?.itemId === targetId) showHeldPiece(holdingItemSpec);
       });
+      if (spec.backImageUrl) {
+        void loadMerchTexture(spec.backImageUrl).then(() => {
+          if (!disposed && holdingItemSpec?.itemId === targetId) showHeldPiece(holdingItemSpec);
+        });
+      }
       fetchHeldPiece(targetId);
 
       if (povMode === 'third-person') {
@@ -12237,6 +12357,20 @@ export async function createVillaScene(options: VillaSceneOptions): Promise<Vill
       biggs.playClip('window', 0.28);
       emitStateSnapshot(true);
     },
+    goToKingThrone: (withBook = false) => goToKingThrone(withBook, artAlbumPage),
+    openArtAlbum: (page = artAlbumPage) => goToKingThrone(true, page),
+    turnArtAlbumPage: (page) => {
+      if (artAlbumVisit !== 'now') return;
+      artAlbumPage = THREE.MathUtils.clamp(page, 0, villa.museum.artThrone.totalPages - 1);
+      villa.museum.artThrone.turnTo(artAlbumPage);
+      options.onPageTurn?.();
+      emitStateSnapshot(true);
+    },
+    toggleArtAlbumView,
+    setArtAlbumRoom: (room) => {
+      artAlbumRoom = room;
+    },
+    putAwayArtAlbum: () => putAwayArtAlbum(true),
     setCourses: villa.library.setCourses,
     takeOutPhone,
     takeOutRemote,
@@ -12372,11 +12506,13 @@ export async function createVillaScene(options: VillaSceneOptions): Promise<Vill
       window.clearTimeout(photosTimer);
       window.clearTimeout(adSpacesTimer);
       window.clearTimeout(warmupTimer);
+      window.clearTimeout(reflectionsWarmupTimer);
       const cancelIdle = (window as unknown as { cancelIdleCallback?: (id: number) => void }).cancelIdleCallback;
       if (warmupIdle && cancelIdle) cancelIdle(warmupIdle);
       if (skylineWarmupIdle && cancelIdle) cancelIdle(skylineWarmupIdle);
       window.clearTimeout(contextLostTimer);
       mirrors.dispose();
+      villa.museum.artThrone.dispose();
       merchTextureCache.forEach((t) => disposeTextureFully(t));
       merchTextureCache.clear();
       textures.disposeAll();

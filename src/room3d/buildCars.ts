@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { buildCarInterior } from './buildCarInterior';
 import { standIn } from './detailedRooms';
 import { softBox } from './softBox';
 
@@ -176,12 +175,6 @@ export function buildDrivewayCars(): DrivewayCarsHandle {
   });
 
   standIn('outside', ...maybach.children);
-  // Not a stand-in: the detailed car has no cabin interior of its own. It only
-  // shows in driver POV (the glass is opaque from outside), so it starts hidden
-  const maybachInterior = buildCarInterior('Maybach Two-Tone');
-  maybachInterior.group.visible = false;
-  maybach.add(maybachInterior.group);
-  maybach.userData.carInterior = maybachInterior;
   const mBeam = new THREE.PointLight(0xfff0cc, 0, 5.5, 1.7);
   mBeam.position.set(0, 0.5, 2.25);
   maybach.add(mBeam);
@@ -311,10 +304,6 @@ export function buildDrivewayCars(): DrivewayCarsHandle {
   });
 
   standIn('outside', ...supercar.children);
-  const supercarInterior = buildCarInterior('Turquoise Supercar');
-  supercarInterior.group.visible = false;
-  supercar.add(supercarInterior.group);
-  supercar.userData.carInterior = supercarInterior;
   const scBeam = new THREE.PointLight(0xdff8ff, 0, 5.5, 1.7);
   scBeam.position.set(0, 0.42, 2.15);
   supercar.add(scBeam);

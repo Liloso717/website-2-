@@ -20,7 +20,7 @@ const SAVED_FIT = 'biggs-3d-merch';
 const FIT_CHANGED = 'biggs-merch-fit';
 
 function getPhotoSize(): number {
-  return isMobileOrLowMemDevice() ? 768 : 1024;
+  return isMobileOrLowMemDevice() ? 720 : 1024;
 }
 
 export type MerchPart = 'top' | 'bottom' | 'under' | 'head';

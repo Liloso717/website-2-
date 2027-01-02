@@ -51,8 +51,9 @@ export const GALLERY_LAMPS: GalleryLamp[] = [
   ].map(
     ([fromZ, z]): GalleryLamp => ({ from: [-1.95, LAMP_Y, fromZ], to: [-0.85, 5.2, z], spread: 0.32, power: 1.3, wall: 'side' })
   ),
-  // Overhead accent spotlight on the Biggs Art Photo Book lectern
-  { from: [-5.08, LAMP_Y, -0.25], to: [-5.08, 4.62, -0.25], spread: 0.38, power: 1.35, wall: 'art' },
+  // Overhead accent spotlight bathing the King Jumbo Throne & Jumbo Art Album in warm gallery light
+  { from: [-3.95, LAMP_Y, -0.55], to: [-3.9, 4.65, 0.36], spread: 0.62, power: 1.65, wall: 'front' },
+  { from: [-2.98, LAMP_Y, -0.25], to: [-2.98, 4.62, 0.42], spread: 0.48, power: 1.45, wall: 'front' },
 ];
 
 const glsl = (n: number) => n.toFixed(4);

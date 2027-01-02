@@ -60,15 +60,19 @@ interface TvPlacement {
   size?: [number, number];
   /** Tipped down towards the room, on a pole from a ceiling this high */
   hungFrom?: number;
+  /** Bolted to a structural wall/mullion point [x, y, z] via an articulated steel arm */
+  wallMount?: [number, number, number];
   /** Just the picture, for a screen that's there already */
   bare?: boolean;
 }
 
 /**
- * The museum corner TV, the big screen by the river, and the man cave's Iron Meridian TV. (The
- * showroom TVs and Biggs's room loft TV were removed.)
+ * Every TV across the villa: Showroom corner TV, Biggs's Room (loft) TV, museum corner TV,
+ * the big screen by the river, and the man cave's Iron Meridian TV.
  */
 const TVS: TvPlacement[] = [
+  { room: 'shop', pos: [4.92, 2.56, -2.62], rotY: -0.62, size: [0.82, 0.82], hungFrom: 3.553 },
+  { room: 'loft', pos: [5.40, 5.22, -0.52], rotY: -1.85, size: [0.80, 0.80], wallMount: [5.74, 5.22, -0.46] },
   { room: 'museum', pos: [-1.34, 6.07, -3.16], rotY: -0.62, size: [0.74, 0.74], hungFrom: 6.55 },
   { room: 'yard', pos: [PATIO_TV.x, PATIO_TV.y, PATIO_TV.z], rotY: 0, size: [PATIO_TV.width / 1.343, PATIO_TV.width / 1.343] },
   { room: 'cave', pos: [CAVE_SCREEN.x + 0.0265, CAVE_SCREEN.y + 0.002, CAVE_SCREEN.z], rotY: -Math.PI / 2, size: [CAVE_SCREEN.width / 1.343, CAVE_SCREEN.height / 0.75], bare: true },
@@ -101,6 +105,11 @@ export function buildCornerTv(
     return mesh;
   };
 
+  const goldTrimMat = new THREE.MeshStandardMaterial({
+    color: 0xd8b15a,
+    roughness: 0.28,
+    metalness: 0.82,
+  });
   let tvState: ShopTvVisualState = { ...DEFAULT_SHOP_TV_STATE };
   let nowPlayingText = 'W Club TV · Remote Ready';
   let loadedThumbYt: string | null = null;
@@ -412,7 +421,7 @@ export function buildCornerTv(
     return [l, 0.3 * (1 - keep), r, 0.3 * (1 - keep) + keep];
   };
 
-  TVS.forEach(({ pos, rotY, room, size, hungFrom, bare }) => {
+  TVS.forEach(({ pos, rotY, room, size, hungFrom, wallMount, bare }) => {
     const tv = new THREE.Group();
     tv.position.set(...pos);
     tv.rotation.order = 'YXZ';
@@ -422,8 +431,15 @@ export function buildCornerTv(
     home.add(tv);
 
     if (!bare) {
+      // Sculpted aluminum-and-obsidian frame, recessed rear VESA plate, and slim brushed-gold chin accent
       add(softBox(1.4, 0.81, 0.055, 0.016, 2), mats.black, 0, 0, 0, tv).castShadow = true;
+      add(new THREE.BoxGeometry(1.36, 0.012, 0.058), goldTrimMat, 0, -0.398, 0.002, tv);
       add(new THREE.BoxGeometry(0.3, 0.2, 0.05), mats.metal, 0, 0.05, -0.05, tv);
+      // Slim soundbar strip tucked seamlessly below the lower bezel on showroom & loft TVs
+      if (room === 'shop' || room === 'loft') {
+        add(softBox(0.92, 0.05, 0.075, 0.012, 2), mats.black, 0, -0.445, 0.012, tv);
+        add(new THREE.BoxGeometry(0.84, 0.008, 0.01), goldTrimMat, 0, -0.445, 0.052, tv);
+      }
     }
 
     // W Club TV triple-panel video wall mode (shown when remote switches to W Club TV)
@@ -447,7 +463,7 @@ export function buildCornerTv(
     add(new THREE.PlaneGeometry(1.343, 0.073), room === 'cave' ? caveBar.material : bar.material, 0, -0.3435, 0.0305, tv);
     if (!bare) add(new THREE.BoxGeometry(0.032, 0.014, 0.012), ledMat, 0.62, -0.39, 0.028, tv);
 
-    // Ceiling mount pole & flange + precomputed world-space screen quad for synced 3D live TV video
+    // Mount hardware + precomputed world-space screen quad for synced 3D live TV video
     tv.updateMatrixWorld(true);
     const halfW = 1.343 * 0.5;
     const halfH = 0.675 * 0.5;
@@ -461,8 +477,22 @@ export function buildCornerTv(
       center: new THREE.Vector3(0, screenCy, screenCz).applyMatrix4(tv.matrixWorld),
       normal: new THREE.Vector3(0, 0, 1).transformDirection(tv.matrixWorld).normalize(),
     });
-    if (!hungFrom) return;
     const mount = new THREE.Vector3(0, 0.05, -0.1).applyMatrix4(tv.matrixWorld);
+    if (wallMount) {
+      const anchor = new THREE.Vector3(...wallMount);
+      const armVec = new THREE.Vector3().subVectors(mount, anchor);
+      const armLen = Math.max(0.05, armVec.length());
+      const arm = add(new THREE.BoxGeometry(0.055, 0.065, armLen), mats.metal, 0, 0, 0, home);
+      arm.position.copy(anchor).addScaledVector(armVec, 0.5);
+      arm.lookAt(mount);
+      // Wall plate bolted to the structural mullion
+      const plate = add(new THREE.BoxGeometry(0.09, 0.24, 0.14), mats.metal, anchor.x, anchor.y, anchor.z, home);
+      plate.rotation.y = 0;
+      // Swivel collar behind the TV VESA plate
+      add(new THREE.CylinderGeometry(0.042, 0.042, 0.09, 12), mats.black, mount.x, mount.y, mount.z, home);
+      return;
+    }
+    if (!hungFrom) return;
     add(
       new THREE.CylinderGeometry(0.022, 0.022, hungFrom - mount.y, 12),
       mats.metal,
@@ -581,6 +611,7 @@ export function buildCornerTv(
       caveBar.material.map?.dispose();
       caveBar.material.dispose();
       ledMat.dispose();
+      goldTrimMat.dispose();
       clear.dispose();
     },
   };

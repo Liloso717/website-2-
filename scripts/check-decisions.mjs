@@ -150,7 +150,7 @@ absent(/buildLogistics|goToLogistics|inLogistics/, 'Logistics room stays removed
 // artwork, phone pixel-ratio steps and shadow map stay at full quality
 present('src/room3d/biggsBody.ts', /isMobile \? 1024 : 2048/, 'Body texture stays full-res on phones');
 present('src/room3d/buildMuseum.ts', /maxDim = 4096/, 'Museum artwork stays full-res');
-present('src/room3d/createVillaScene.ts', /\[1\.2, 1\.05, 0\.9, 0\.75\]/, 'Phone pixel-ratio steps stay full quality');
+present('src/room3d/createVillaScene.ts', /\[1\.85, 1\.5, 1\.2, 0\.9\]/, 'Phone pixel-ratio steps stay at 720p crisp quality');
 present('src/room3d/createVillaScene.ts', /isMobile \? 1024 : 2048/, 'Phone shadow map stays 1024');
 absent(/\battic\b|flip couch/i, 'Secret attic/flip couch stays cancelled');
 
@@ -248,7 +248,10 @@ present('src/components/LiveCalendarModal.tsx', /WorldBookingMap/, 'Tour map sta
   present('src/components/room/BiggsVipPhone.tsx', /wins\.toLocaleString\(\) \} wins|wins\.toLocaleString\(\)/, 'VIP phone wins widget stays');
   present('src/room3d/adSpaces.ts', /'vip-phone'/, 'VIP phone sponsor space stays');
   present('src/components/BiggsRoom3DModal.tsx', /spaceId === 'vip-phone'/, 'VIP phone sponsor ad wiring stays');
-  present('src/components/room/GameplayHud.tsx', /VIP Phone/, 'VIP phone HUD button stays');
+  present('src/components/BiggsRoom3DModal.tsx', /label: 'VIP Phone'/, 'VIP phone stays in Biggs menu');
+  check(!/VIP Phone/.test(files.find((f) => f.path === 'src/components/room/GameplayHud.tsx')?.text ?? ''), 'Duplicate VIP phone HUD button stays removed');
+  check(!/ADVERTISE HERE/.test(files.find((f) => f.path === 'src/components/room/ShopTvRemoteModal.tsx')?.text ?? ''), 'ADVERTISE HERE stays off the main HUD');
+  present('src/components/room/ShopTvRemoteModal.tsx', /Advertise here/, 'Small Advertise here link stays inside TV channel surfer');
 }
 
 // No player driving (Mike 2026-12-30/31): chauffeur only for his cars

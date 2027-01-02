@@ -3,13 +3,14 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { KING_THRONE_LAYOUT, KING_THRONE_SEAT_POS } from './buildArtThrone';
 import { BAR, ROOF } from './houseSize';
 import type { NavFloor, NavPoint } from './villaNav';
 
 /** How he sits: back on a sofa, up at a bar, or stretched out on a lounger */
 export type SeatClip = 'lounge' | 'barSit' | 'recline';
 /** The ones he has his own way of getting on, with something to do once he's there */
-export type SeatAct = 'cave' | 'daybed' | 'fire' | 'photos' | 'videos' | 'roofSofa';
+export type SeatAct = 'cave' | 'daybed' | 'fire' | 'roofSofa';
 
 export interface Seat {
   floor: NavFloor;
@@ -108,6 +109,19 @@ export const LOFT_SOFA: Seat = {
   openBack: true,
 };
 
+/** Centerpiece King Jumbo Throne seat in the 2F Museum */
+export const KING_THRONE_SEAT: Seat = {
+  floor: 'upstairs',
+  label: 'Sit on the King Throne',
+  x: KING_THRONE_SEAT_POS.x,
+  z: KING_THRONE_SEAT_POS.z,
+  top: KING_THRONE_LAYOUT.seatTop,
+  yaw: KING_THRONE_LAYOUT.yaw,
+  from: { x: KING_THRONE_LAYOUT.from.x, z: KING_THRONE_LAYOUT.from.z },
+  clip: 'lounge',
+  doing: 'On the King Jumbo Throne',
+};
+
 /** Everywhere in the house there is to sit */
 export const SEATS: Seat[] = [
   sofa(2.62, 4.95, 1),
@@ -158,9 +172,8 @@ export const SEATS: Seat[] = [
     clip: 'lounge',
     doing: 'On the edge of the bed',
   },
-  // The museum
-  own('photos', 'upstairs', 'Sit on the bench', -5.08, -1.35, UP + 0.45),
-  own('videos', 'upstairs', 'Sit on the bench', -2.12, -1.75, UP + 0.45),
+  // The museum — centerpiece King Jumbo Throne (replaces the old excess gallery benches)
+  KING_THRONE_SEAT,
   // The roof
   own('roofSofa', 'roof', 'Sit on the sofa', ROOF.seat.x - 0.7, ROOF.seat.z, ROOF.y + 0.4),
   own('roofSofa', 'roof', 'Sit on the sofa', ROOF.seat.x + 0.4, ROOF.seat.z, ROOF.y + 0.4),

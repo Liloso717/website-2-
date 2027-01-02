@@ -19,6 +19,7 @@ import {
   releaseCanvas,
 } from '../dressup/utils/mobilePerf';
 import { createEpoxyTigerFloor, createEpoxyTigerWall, createSolidTigerEpoxyFloor } from './marble';
+import { buildArtThrone, type ArtThroneHandle } from './buildArtThrone';
 
 interface MuseumMaterials {
   concrete: THREE.Material;
@@ -37,23 +38,19 @@ export interface MuseumExhibitEntry {
   screenIndex?: number;
 }
 
-export interface MuseumBenchEntry {
-  object: THREE.Object3D;
-  zone: 'photos' | 'videos';
-  label: string;
-}
-
 export interface MuseumHandle {
   group: THREE.Group;
   /** Exterior/interior shell walls, front glass, mullions, and ceiling — hidden in walls-down cutaway mode */
   walls: THREE.Group;
   /** Every photo and screen, for tapping, with which one it is on the Photo & Visuals page */
   exhibits: MuseumExhibitEntry[];
-  /** Tappable benches so Biggs can walk over and sit to admire the gallery */
-  benches: MuseumBenchEntry[];
-  /** Benches, rope posts, the chain, Art Book stand, and the plant, to walk around */
+  /** Centerpiece King Jumbo Throne & interactive held Jumbo Art Album handle */
+  artThrone: ArtThroneHandle;
+  /** Tappable King Jumbo Throne prop */
+  throne: THREE.Group;
+  /** Throne, rope posts, the chain, Art Book stand, and the plant, to walk around */
   obstacles: THREE.Object3D[];
-  /** Tappable museum lectern holding the Biggs Art Photo Book (cartoon & 3D character art) */
+  /** Tappable museum lectern holding the Jumbo Biggs Art Album */
   artBookStand: THREE.Group;
   /** Loads the photos. Kept back so the rest of the house appears first. */
   hangPhotos: () => void;
@@ -96,11 +93,10 @@ export function buildMuseum(mats: MuseumMaterials, covers: VideoCoversHandle): M
   // The walls themselves: the floor's see-through epoxy pour, tiger print kept over it.
   // Shared house-wide; the gallery lighting below only darkens it inside this room.
   const wall = createEpoxyTigerWall();
-  const seat = new THREE.MeshStandardMaterial({ color: 0x23201e, roughness: 0.5 });
   const rope = new THREE.MeshStandardMaterial({ color: 0x138a86, roughness: 0.7 });
   const leaves = new THREE.MeshStandardMaterial({ color: 0x3b633c, roughness: 0.78 });
   // Dark in here, so the pictures and screens stand out under their spotlights
-  [plaster, wall, seat, rope, leaves, mats.black, mats.gold, mats.oak, mats.walnut].forEach((mat) => lightForGallery(mat));
+  [plaster, wall, rope, leaves, mats.black, mats.gold, mats.oak, mats.walnut].forEach((mat) => lightForGallery(mat));
 
   const add = (geo: THREE.BufferGeometry, mat: THREE.Material, x: number, y: number, z: number, parent: THREE.Object3D = group) => {
     const mesh = new THREE.Mesh(geo, mat);
@@ -413,69 +409,19 @@ export function buildMuseum(mats: MuseumMaterials, covers: VideoCoversHandle): M
     ])
   );
 
-  // Hardcover Biggs Art Photo Book resting on a walnut & gold museum reading lectern.
-  // Keeps all cartoon / 3D character art in a tactile photo book, separate from the IRL artist walls.
-  const artBookStand = new THREE.Group();
-  artBookStand.position.set(-5.08, FLOOR_Y, -0.25);
-  artBookStand.rotation.y = 0.2;
-  group.add(artBookStand);
-  // Plinth base + gold collar + fluted column + upper collar
-  box(0.46, 0.05, 0.38, mats.black, 0, 0.025, 0, artBookStand);
-  box(0.36, 0.028, 0.3, mats.gold, 0, 0.064, 0, artBookStand);
-  box(0.14, 0.88, 0.14, mats.walnut, 0, 0.515, 0, artBookStand);
-  box(0.22, 0.032, 0.2, mats.gold, 0, 0.965, 0, artBookStand);
-  // Angled lectern top & book cradle
-  const lectern = new THREE.Group();
-  lectern.position.set(0, 1.02, 0);
-  lectern.rotation.x = 0.42;
-  artBookStand.add(lectern);
-  box(0.54, 0.034, 0.4, mats.walnut, 0, 0, 0, lectern);
-  box(0.54, 0.03, 0.024, mats.gold, 0, 0.028, 0.188, lectern);
-  // Hardcover Biggs Art Photo Book (black cloth cover, cream gilded page block, gold spine & cover foil)
-  box(0.33, 0.044, 0.27, mats.black, 0, 0.04, -0.005, lectern);
-  const pageBlockMat = new THREE.MeshStandardMaterial({ color: 0xebe2ce, roughness: 0.78 });
-  lightForGallery(pageBlockMat);
-  box(0.305, 0.032, 0.252, pageBlockMat, 0.006, 0.04, -0.005, lectern);
-  box(0.026, 0.048, 0.274, mats.gold, -0.156, 0.04, -0.005, lectern);
-  const bookCover = drawnSurface(512, 640);
-  const paintBookCover = () =>
-    bookCover.paint((ctx) => {
-      ctx.fillStyle = '#091416';
-      ctx.fillRect(0, 0, 512, 640);
-      ctx.strokeStyle = '#d8b15a';
-      ctx.lineWidth = 10;
-      ctx.strokeRect(24, 24, 464, 592);
-      ctx.lineWidth = 2;
-      ctx.strokeRect(42, 42, 428, 556);
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillStyle = '#d8b15a';
-      ctx.font = `700 28px ${BODY}`;
-      ctx.fillText('THE W CLUB EDITION', 256, 118);
-      ctx.fillStyle = '#f8e6b4';
-      ctx.font = `800 84px ${HEADING}`;
-      ctx.fillText('BIGGS', 256, 252);
-      ctx.fillStyle = '#ffffff';
-      ctx.font = `800 50px ${HEADING}`;
-      ctx.fillText('ART PHOTO', 256, 344);
-      ctx.fillText('BOOK', 256, 404);
-      ctx.fillStyle = '#d8b15a';
-      ctx.fillRect(156, 462, 200, 3);
-      ctx.fillStyle = '#b7d6d8';
-      ctx.font = `600 24px ${BODY}`;
-      ctx.fillText('32 CHARACTER & 3D WORKS', 256, 516);
-      ctx.fillStyle = '#d8b15a';
-      ctx.font = `700 22px ${BODY}`;
-      ctx.fillText('TAP TO FLIP THROUGH', 256, 560);
-    });
-  const coverMesh = add(new THREE.PlaneGeometry(0.285, 0.245), bookCover.material, 0.008, 0.064, -0.005, lectern);
-  coverMesh.rotation.x = -Math.PI / 2;
+  // Centerpiece King Jumbo Throne + matching royal lectern holding the Jumbo Biggs Art Album.
+  // Replaces the old excess museum gallery benches with one grand royal throne & jumbo book experience.
+  const artThrone = buildArtThrone({
+    black: mats.black,
+    gold: mats.gold,
+    walnut: mats.walnut,
+  });
+  group.add(artThrone.throne, artThrone.artBookStand);
 
   const paintWords = () => {
     paintPhotoCards();
     paintScreenCards();
     paintSign();
-    paintBookCover();
   };
   paintWords();
   void siteFonts().then(paintWords);
@@ -483,26 +429,7 @@ export function buildMuseum(mats: MuseumMaterials, covers: VideoCoversHandle): M
   // No freestanding wall at the entrance — Mike had it removed, and its
   // five pictures rehung on the library back, side wall and front glass
   // (see museumCatalog). The entry sightline stays open.
-  const obstacles: THREE.Object3D[] = [artBookStand];
-
-  // Benches (also tappable so Biggs can sit and admire the photo or video gallery)
-  const benches: MuseumBenchEntry[] = [];
-  (
-    [
-      [-5.08, -1.35, 1.35, 0.44, 'photos', 'Photo gallery bench'],
-      [-2.12, -1.75, 1.05, 0.4, 'videos', 'Video gallery bench'],
-    ] as const
-  ).forEach(([x, z, w, d, zone, label]) => {
-    const bench = new THREE.Group();
-    group.add(bench);
-    obstacles.push(bench);
-    benches.push({ object: bench, zone, label });
-    const top = add(softBox(w, 0.1, d, 0.028, 2), seat, x, FLOOR_Y + 0.4, z, bench);
-    top.castShadow = true;
-    box(w - 0.08, 0.05, d - 0.06, mats.walnut, x, FLOOR_Y + 0.33, z, bench);
-    [-1, 1].forEach((side) => box(0.05, 0.31, d - 0.08, mats.gold, x + side * (w / 2 - 0.14), FLOOR_Y + 0.155, z, bench));
-    standIn('museum', ...bench.children);
-  });
+  const obstacles: THREE.Object3D[] = [...artThrone.obstacles];
 
   // Rope in front of the big photos
   const barrier = new THREE.Group();
@@ -531,26 +458,16 @@ export function buildMuseum(mats: MuseumMaterials, covers: VideoCoversHandle): M
 
   standIn('museum', ...barrier.children);
 
-  // A chain fit for a giant, and a plant in the corner of the glass
-  const plinth = new THREE.Group();
-  plinth.position.set(-4.02, FLOOR_Y, 0.5);
-  box(0.42, 0.92, 0.42, mats.black, 0, 0.46, 0, plinth);
-  [0, 1, 2].forEach((i) => {
-    const link = add(new THREE.TorusGeometry(0.1, 0.032, 8, 20), mats.gold, 0, 1.075 + i * 0.19, 0, plinth);
-    link.rotation.y = i === 1 ? 1.92 : 0.35;
-    link.scale.y = 1.25;
-  });
+  // Corner plant by the front glass (giant chainlink statue removed to open the King Throne corner)
   const plant = new THREE.Group();
   plant.position.set(-6.34, FLOOR_Y, 0.6);
   add(new THREE.CylinderGeometry(0.185, 0.14, 0.31, 14), plaster, 0, 0.155, 0, plant);
   const plantCanopy = add(new THREE.IcosahedronGeometry(0.26, 1), leaves, 0, 1.15, 0, plant);
   plantCanopy.scale.y = 1.6;
   plantCanopy.userData.navPassable = true;
-  [plinth, plant].forEach((piece) => {
-    standIn('museum', ...piece.children);
-    group.add(piece);
-    obstacles.push(piece);
-  });
+  standIn('museum', ...plant.children);
+  group.add(plant);
+  obstacles.push(plant);
 
   // Ceiling track lights
   const can = new THREE.CylinderGeometry(0.038, 0.05, 0.16, 12);
@@ -638,9 +555,10 @@ export function buildMuseum(mats: MuseumMaterials, covers: VideoCoversHandle): M
     group,
     walls,
     exhibits,
-    benches,
+    artThrone,
+    throne: artThrone.throne,
     obstacles,
-    artBookStand,
+    artBookStand: artThrone.artBookStand,
     hangPhotos: () => {
       if (hung) return;
       hung = true;

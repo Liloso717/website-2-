@@ -173,6 +173,8 @@ interface ShopTvRemoteModalProps {
   /** Man cave TV only: Iron Meridian sits in this guide */
   showIronMeridian?: boolean;
   onPickIronMeridian?: () => void;
+  /** Opens the TV ad sheet when tapped from the small link inside the TV surfer/guide */
+  onAdvertise?: () => void;
 }
 
 const PowerGlyph = ({ className = 'w-4 h-4' }: { className?: string }) => (
@@ -247,6 +249,7 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
   onRemotePress,
   showIronMeridian,
   onPickIronMeridian,
+  onAdvertise,
 }: ShopTvRemoteModalProps) {
   // His own channel comes first, and goes live when he does
   const [biggsChannel, setBiggsChannel] = useState<Cable99Channel>(BIGGS_CHANNEL);
@@ -1916,7 +1919,20 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
                 </span>
               </div>
 
-              <div className="flex items-center gap-2 shrink-0">
+              <div className="flex items-center gap-2.5 shrink-0">
+                {onAdvertise && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onTriggerHaptic?.(6);
+                      setGuideOpen(false);
+                      onAdvertise();
+                    }}
+                    className="text-[11px] font-medium text-[#D8B15A]/85 hover:text-[#F4D482] underline underline-offset-2 whitespace-nowrap cursor-pointer"
+                  >
+                    Advertise here
+                  </button>
+                )}
                 <span className="hidden md:inline text-[11px] text-white/50">
                   Keys: ↑↓ channel · 0–9 direct · R zap · G guide · I info · M mute
                 </span>
@@ -2169,55 +2185,54 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
       </section>
     </div>
 
-    {/* COMPACT BACKGROUND TV REMOTE BAR AT z-20 (Tucked cleanly into top-right corner clear of Biggs) */}
+    {/* COMPACT BACKGROUND TV REMOTE BAR AT z-20 (Tucked cleanly below the Nashville clock/weather, clear of Lv1) */}
     {showQuickBar && (
       <div
         onPointerDown={(e) => e.stopPropagation()}
-        className="pointer-events-auto fixed top-[max(3.3rem,calc(env(safe-area-inset-top)+2.85rem))] right-2 sm:right-3.5 z-20 rounded-full bg-[#071619]/92 border border-[#D8B15A]/45 text-white shadow-[0_8px_22px_rgba(0,0,0,0.38)]"
+        className="pointer-events-auto fixed top-[calc(env(safe-area-inset-top,0px)+100px)] sm:top-[calc(env(safe-area-inset-top,0px)+106px)] right-2.5 sm:right-3.5 z-20 rounded-full bg-[#071619]/88 border border-[#D8B15A]/45 text-white shadow-[0_8px_22px_rgba(0,0,0,0.38)]"
       >
-        <div className="flex items-center gap-0.5 sm:gap-1 pl-2 sm:pl-2.5 pr-1 py-0.5 sm:py-1">
-          <button
-            type="button"
-            onClick={() => {
-              onTriggerHaptic?.(6);
-              if (!engaged) onOpen();
-              else if (!tvState.powered) handleTogglePower();
-              else openGuide();
-            }}
-            aria-haspopup="dialog"
-            className="h-7 sm:h-8 flex items-center gap-1 sm:gap-1.5 text-[11px] sm:text-xs font-bold cursor-pointer pr-0.5 sm:pr-1"
-            title={!engaged ? 'Advertise here — tap to watch TV' : tvState.powered ? 'Open the TV guide' : 'Turn TV On'}
-          >
-            <span
-              className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-                tvState.powered ? 'bg-emerald-400' : 'bg-rose-500'
-              }`}
-            />
-            <span className="font-mono text-[#78FF9B] tabular-nums">
-              {!engaged ? (
-                'ADVERTISE HERE'
-              ) : tvState.powered ? (
-                <>
-                  <span className="hidden sm:inline">CH </span>
-                  {formatChannelNumber(tvState.channelNumber)}
-                </>
-              ) : (
-                'TV OFF'
+        <div className={`flex items-center gap-0.5 sm:gap-1 ${engaged ? 'pl-2 sm:pl-2.5 pr-1 py-0.5 sm:py-1' : 'p-1'}`}>
+          {engaged && (
+            <button
+              type="button"
+              onClick={() => {
+                onTriggerHaptic?.(6);
+                if (!tvState.powered) handleTogglePower();
+                else openGuide();
+              }}
+              aria-haspopup="dialog"
+              className="h-7 sm:h-8 flex items-center gap-1 sm:gap-1.5 text-[11px] sm:text-xs font-bold cursor-pointer pr-0.5 sm:pr-1"
+              title={tvState.powered ? 'Open the TV guide' : 'Turn TV On'}
+            >
+              <span
+                className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                  tvState.powered ? 'bg-emerald-400' : 'bg-rose-500'
+                }`}
+              />
+              <span className="font-mono text-[#78FF9B] tabular-nums">
+                {tvState.powered ? (
+                  <>
+                    <span className="hidden sm:inline">CH </span>
+                    {formatChannelNumber(tvState.channelNumber)}
+                  </>
+                ) : (
+                  'TV OFF'
+                )}
+              </span>
+              {tvState.powered && tvState.live && <LiveTag />}
+              {tvState.powered && (
+                <span className="hidden sm:inline text-white/80 max-w-[92px] truncate font-sans font-semibold">
+                  {tvState.callSign}
+                </span>
               )}
-            </span>
-            {engaged && tvState.powered && tvState.live && <LiveTag />}
-            {engaged && tvState.powered && (
-              <span className="hidden sm:inline text-white/80 max-w-[92px] truncate font-sans font-semibold">
-                {tvState.callSign}
-              </span>
-            )}
-            {engaged && tvState.powered && (
-              <span className="hidden sm:inline-flex h-7 px-2.5 rounded-full bg-[#D8B15A] text-[#07191C] items-center gap-1.5 font-sans">
-                <List aria-hidden="true" className="w-3.5 h-3.5" />
-                Guide
-              </span>
-            )}
-          </button>
+              {tvState.powered && (
+                <span className="hidden sm:inline-flex h-7 px-2.5 rounded-full bg-[#D8B15A] text-[#07191C] items-center gap-1.5 font-sans">
+                  <List aria-hidden="true" className="w-3.5 h-3.5" />
+                  Guide
+                </span>
+              )}
+            </button>
+          )}
 
           {engaged && tvState.powered && (
             <button
@@ -2248,11 +2263,11 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
               onOpen();
             }}
             aria-label="Open Shop TV Remote"
-            title="Open TV & Remote"
+            title="Watch TV & surf channels"
             className="h-7 w-7 sm:h-8 sm:w-auto sm:px-2.5 rounded-full bg-white/12 hover:bg-white/20 text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
           >
             <Tv className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">Remote</span>
+            <span className="hidden sm:inline">{engaged ? 'Remote' : 'TV'}</span>
           </button>
         </div>
       </div>
@@ -2345,6 +2360,21 @@ export const ShopTvRemoteModal = React.memo(function ShopTvRemoteModal({
             ))}
             {filteredChannels.length === 0 && <p className="py-8 text-center text-sm text-[#A8C9CC]">No channel matches that. Try another word.</p>}
           </div>
+          {onAdvertise && (
+            <div className="shrink-0 px-4 py-2 border-t border-white/10 bg-[#051316] flex items-center justify-end pb-[max(0.5rem,env(safe-area-inset-bottom))]">
+              <button
+                type="button"
+                onClick={() => {
+                  onTriggerHaptic?.(6);
+                  setGuideOpen(false);
+                  onAdvertise();
+                }}
+                className="text-[11px] font-medium text-[#D8B15A]/80 hover:text-[#F4D482] underline underline-offset-2 cursor-pointer"
+              >
+                Advertise here
+              </button>
+            </div>
+          )}
         </section>
       </div>
     )}

@@ -58,6 +58,7 @@ export type CameraPreset =
   | 'videos'
   | 'library'
   | 'library-open'
+  | 'king-throne'
   | 'globe'
   | 'clock'
   | 'museum-corner'
@@ -136,6 +137,16 @@ export interface RoomSceneStateSnapshot {
   holdingItemId?: string | null;
   holdingItemFlipped?: boolean;
   holdingBookingFolder?: boolean;
+  /** Seated on the 2F Museum King Jumbo Throne */
+  onKingThrone?: boolean;
+  /** Holding the oversized Jumbo Art Album open in his hands */
+  holdingArtAlbum?: boolean;
+  /** Current artwork plate index (0-based) in the held Jumbo Art Album */
+  artAlbumPage?: number;
+  /** Total plates in the Jumbo Art Album */
+  artAlbumTotal?: number;
+  /** True when camera is squared onto the held jumbo book pages in 1st-person close view */
+  artAlbumCloseView?: boolean;
   /** The calendar or tour map on his wall fills the view */
   readingWall?: boolean;
   /** The studio prop he's on, ready to be photographed */

@@ -114,12 +114,22 @@ export const LoyaltyRewardsModal = lazyWithRetry(() =>
   }))
 );
 
-const loadBiggsRoom = () =>
-  import('../components/BiggsRoom3DModal').then((m) => ({
-    default: m.BiggsRoom3DModal,
-  }));
+let biggsRoomPromise: Promise<{ default: typeof import('../components/BiggsRoom3DModal').BiggsRoom3DModal }> | null = null;
+const loadBiggsRoom = () => {
+  if (!biggsRoomPromise) {
+    biggsRoomPromise = import('../components/BiggsRoom3DModal')
+      .then((m) => ({
+        default: m.BiggsRoom3DModal,
+      }))
+      .catch((err) => {
+        biggsRoomPromise = null;
+        throw err;
+      });
+  }
+  return biggsRoomPromise;
+};
 export const BiggsRoom3DModal = lazyWithRetry(loadBiggsRoom);
-/** Intent prefetch: start chunk+three download/parse on press/hover, before click. */
+/** Intent prefetch: start chunk+three download/parse on idle, press, or hover, before click. */
 export const preloadBiggsRoom = () => {
   void loadBiggsRoom().catch(() => {});
 };
